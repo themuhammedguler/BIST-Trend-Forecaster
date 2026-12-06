@@ -8,4 +8,7 @@ mlflow.db
 mlflow.db-*
 mlruns/
 mlartifacts/
+.env
+.env.*
+.streamlit/secrets.toml
 
