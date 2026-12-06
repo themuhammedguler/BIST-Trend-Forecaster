@@ -6,6 +6,13 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_PATH = os.path.join(BASE_DIR, "data", "bist30_combined.csv")
 MODEL_PATH = os.path.join(BASE_DIR, "models", "xgb_bist_model.json")
 MODEL_META_PATH = os.path.join(BASE_DIR, "models", "xgb_bist_model_meta.json")
+EXPERIMENT_HISTORY_PATH = os.path.join(BASE_DIR, "models", "experiment_history.json")
+
+# MLOps: MLflow Tracking & Champion/Challenger Terfi Ayarları
+MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "")
+MLFLOW_EXPERIMENT_NAME = os.getenv("MLFLOW_EXPERIMENT_NAME", "BIST-Trend-Forecaster")
+MLFLOW_MODEL_NAME = os.getenv("MLFLOW_MODEL_NAME", "bist30-trend-xgb")
+PROMOTION_TOLERANCE = 0.003
 
 # BIST 30 Hisseleri (Likiditesi yüksek, manipülasyonu zor)
 TICKERS = [

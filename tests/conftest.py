@@ -51,13 +51,23 @@ def no_retry_delay(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolate_audit_log(tmp_path, monkeypatch):
-    """Testlerin gerçek data/prediction_audit.json dosyasını kirletmesini önler."""
+    """Testlerin gerçek data/prediction_audit.json, mlflow.db ve experiment_history.json
+    dosyalarını kirletmesini önler."""
+    import config
     import tracker
+    from src import config as src_config
     from src import tracker as src_tracker
 
-    isolated_path = str(tmp_path / "prediction_audit.json")
+    isolated_audit = str(tmp_path / "prediction_audit.json")
     for module in (tracker, src_tracker):
-        monkeypatch.setattr(module, "DEFAULT_AUDIT_LOG_PATH", isolated_path)
+        monkeypatch.setattr(module, "DEFAULT_AUDIT_LOG_PATH", isolated_audit)
+
+    isolated_history = str(tmp_path / "experiment_history.json")
+    isolated_mlflow = f"sqlite:///{(tmp_path / 'test_mlflow.db').as_posix()}"
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", isolated_mlflow)
+    for cfg in (config, src_config):
+        monkeypatch.setattr(cfg, "EXPERIMENT_HISTORY_PATH", isolated_history)
+        monkeypatch.setattr(cfg, "MLFLOW_TRACKING_URI", isolated_mlflow)
 
 
 @pytest.fixture
