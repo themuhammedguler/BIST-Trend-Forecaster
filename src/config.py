@@ -7,6 +7,7 @@ DATA_PATH = os.path.join(BASE_DIR, "data", "bist30_combined.csv")
 MODEL_PATH = os.path.join(BASE_DIR, "models", "xgb_bist_model.json")
 MODEL_META_PATH = os.path.join(BASE_DIR, "models", "xgb_bist_model_meta.json")
 EXPERIMENT_HISTORY_PATH = os.path.join(BASE_DIR, "models", "experiment_history.json")
+MODEL_PLOTS_DIR = os.path.join(BASE_DIR, "models", "plots")
 
 # MLOps: MLflow Tracking & Champion/Challenger Terfi Ayarları
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "")

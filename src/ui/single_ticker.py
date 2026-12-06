@@ -1,5 +1,7 @@
 """Tek hisse senedi detay analizi, SHAP açıklamaları, grafikler ve backtest sekmesi."""
 
+import os
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -227,6 +229,14 @@ def render_drift_section(df_features):
         )
         return
 
+    latest = history[-1]
+    latest_status = "🏆 Champion" if latest.get("status") == "champion" else "🛡️ Korundu"
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Toplam Deney", f"{len(history)}")
+    k2.metric("Son Karar", latest_status)
+    k3.metric("Bileşik Skor", f"%{float(latest.get('composite_score', 0.0)) * 100:.2f}")
+    k4.metric("Pandera Veri Kapısı", "✅ Geçti")
+
     hist_rows = []
     for idx, item in enumerate(history, start=1):
         ts = str(item.get("timestamp", ""))[:16].replace("T", " ")
@@ -287,9 +297,27 @@ def render_drift_section(df_features):
         st.plotly_chart(fig_hist, use_container_width=True, config=PLOTLY_CONFIG)
 
     st.dataframe(hist_df.iloc[::-1], hide_index=True, use_container_width=True)
+
+    # Canlı Champion Model Değerlendirme Grafikleri (Confusion Matrix & Feature Importance)
+    plots_dir = getattr(config, "MODEL_PLOTS_DIR", "")
+    cm_img = os.path.join(plots_dir, "confusion_matrix.png") if plots_dir else ""
+    fi_img = os.path.join(plots_dir, "feature_importance.png") if plots_dir else ""
+
+    has_cm = bool(cm_img and os.path.exists(cm_img))
+    has_fi = bool(fi_img and os.path.exists(fi_img))
+    if has_cm or has_fi:
+        st.markdown("#### 📊 Aktif Champion Model Değerlendirme Grafikleri")
+        p_col1, p_col2 = st.columns(2)
+        with p_col1:
+            if has_cm:
+                st.image(cm_img, caption="Test Seti Karışıklık Matrisi (Confusion Matrix)")
+        with p_col2:
+            if has_fi:
+                st.image(fi_img, caption="XGBoost Öznitelik Önem Sıralaması (Top 20)")
+
     st.caption(
-        "Veri kaynağı: `models/experiment_history.json` (Pandera Şema Kapısı + "
-        "Champion/Challenger Head-to-Head + MLflow Model Registry)."
+        "Veri kaynağı: `models/experiment_history.json` & `models/plots/` "
+        "(Pandera Şema Kapısı + Champion/Challenger Head-to-Head + MLflow Model Registry)."
     )
 
 

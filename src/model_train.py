@@ -284,6 +284,14 @@ def train_model(
             print(f"✅ Model meta-verisi kaydedildi: {config.MODEL_META_PATH}")
             artifact_paths.append(config.MODEL_META_PATH)
 
+            # Canlı Streamlit MLOps vitrini için Champion grafiklerini kaydet (models/plots/)
+            plots_dir = os.path.join(models_dir, "plots")
+            try:
+                mlflow_tracking.generate_evaluation_plots(y_test, proba, importance, plots_dir)
+                print(f"✅ Champion değerlendirme grafikleri kaydedildi: {plots_dir}")
+            except Exception as exc:
+                print(f"⚠️ Değerlendirme grafikleri üretilemedi: {exc}")
+
             # 7. İsteğe Bağlı: Topluluk (LightGBM + CatBoost + Ensemble) Eğitimi
             if include_ensemble and model_type != "ensemble":
                 print("\nÇoklu model topluluğu (LightGBM + CatBoost + Ensemble) güncelleniyor...")
