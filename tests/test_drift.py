@@ -251,3 +251,58 @@ def test_compute_series_drift_by_split_date_based_multi_ticker():
     assert summary["total_features"] == 1
     assert summary["overall_status"] == "Kritik Sapma"
     assert summary["max_psi"] == pytest.approx(1.0, abs=1e-4)
+
+
+def test_evaluate_concept_drift_healthy_and_critical():
+    """Gerçekleşen tahmin isabetinden Kavram Kayması (Concept Drift) doğru tespit edilmelidir."""
+    dates = pd.bdate_range("2026-04-01", periods=15)
+    # Sürekli yükselen fiyat serisi (her gün +2 TL)
+    closes = [100.0 + i * 2.0 for i in range(15)]
+    price_df = pd.DataFrame(
+        {
+            "Date": dates.strftime("%Y-%m-%d"),
+            "close": closes,
+        }
+    )
+
+    # 1) Sağlıklı durum: 12 tahminin 10'u doğru (signal=1), 2'si yanlış (signal=0)
+    healthy_preds = [
+        {
+            "date": dates[i].strftime("%Y-%m-%d"),
+            "ticker": "THYAO",
+            "signal": 1 if i < 10 else 0,
+            "entry_price": closes[i],
+        }
+        for i in range(12)
+    ]
+    res_healthy = drift.evaluate_concept_drift(
+        healthy_preds, price_df, window_days=30, min_samples=10
+    )
+    assert res_healthy["status"] == "Sağlıklı"
+    assert res_healthy["needs_retraining"] is False
+    assert res_healthy["sample_count"] == 12
+    assert res_healthy["hit_rate_1d_pct"] == pytest.approx(83.33, abs=0.05)
+
+    # 2) Kritik Kavram Kayması: 12 tahminin sadece 3'ü doğru (%25 < %45)
+    drifted_preds = [
+        {
+            "date": dates[i].strftime("%Y-%m-%d"),
+            "ticker": "THYAO",
+            "signal": 1 if i < 3 else 0,
+            "entry_price": closes[i],
+        }
+        for i in range(12)
+    ]
+    res_drift = drift.evaluate_concept_drift(
+        drifted_preds, price_df, window_days=30, min_samples=10
+    )
+    assert res_drift["status"] == "Kavram Kayması"
+    assert res_drift["needs_retraining"] is True
+    assert res_drift["hit_rate_1d_pct"] == pytest.approx(25.0, abs=0.05)
+
+    # 3) Yetersiz örnek durumu
+    res_small = drift.evaluate_concept_drift(
+        healthy_preds[:3], price_df, window_days=30, min_samples=10
+    )
+    assert res_small["status"] == "Yetersiz Veri"
+    assert res_small["needs_retraining"] is False

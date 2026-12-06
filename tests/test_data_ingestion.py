@@ -105,7 +105,7 @@ def test_fetch_incremental_appends_only_new_dates_without_duplicates(two_tickers
         download_calls.append((ticker, start, end))
         new_dates = pd.bdate_range(start or "2025-01-04", periods=2)
         return pd.DataFrame(
-            {"Open": 2.0, "High": 3.0, "Low": 1.5, "Close": 2.5, "Volume": 200.0},
+            {"Open": 1.50, "High": 1.60, "Low": 1.48, "Close": 1.55, "Volume": 200.0},
             index=pd.Index(new_dates, name="Date"),
         )
 
@@ -157,3 +157,78 @@ def test_fetch_incremental_does_nothing_when_already_up_to_date(two_tickers, mon
     result_df = data_ingestion.fetch_incremental(end_date="2025-05-10")
     assert not downloaded
     assert len(result_df) == 1
+
+
+def test_detect_corporate_action_jumps_flags_split_cliff():
+    existing = pd.DataFrame(
+        [
+            {"Date": "2025-01-03", "ticker": "THYAO", "close": 300.0},
+            {"Date": "2025-01-03", "ticker": "AKBNK", "close": 60.0},
+        ]
+    )
+    incoming = pd.DataFrame(
+        [
+            {"Date": "2025-01-06", "ticker": "THYAO", "close": 150.0},  # %50 bedelsiz bölünme
+            {"Date": "2025-01-06", "ticker": "AKBNK", "close": 61.2},  # %2 normal hareket
+        ]
+    )
+    flagged = data_ingestion.detect_corporate_action_jumps(existing, incoming, threshold=0.18)
+    assert flagged == ["THYAO"]
+
+
+def test_fetch_incremental_rebuilds_ticker_on_corporate_action_jump(two_tickers, monkeypatch):
+    import os
+
+    existing_dates = pd.bdate_range("2025-01-01", periods=3)
+    existing_rows = [
+        {
+            "Date": d.strftime("%Y-%m-%d"),
+            "open": 100.0,
+            "high": 102.0,
+            "low": 99.0,
+            "close": 100.0,
+            "volume": 1000.0,
+            "ticker": t,
+        }
+        for t in ["AKBNK", "GARAN"]
+        for d in existing_dates
+    ]
+    os.makedirs(os.path.dirname(config.DATA_PATH), exist_ok=True)
+    pd.DataFrame(existing_rows).to_csv(config.DATA_PATH, index=False)
+
+    download_calls = []
+
+    def mock_download(ticker, start=None, end=None, **kwargs):
+        download_calls.append((ticker, start, end))
+        if ticker == "AKBNK.IS" and start == "2025-01-04":
+            # %50 bölünme düşüşü (100 -> 50)
+            new_dates = pd.bdate_range("2025-01-06", periods=2)
+            return pd.DataFrame(
+                {"Open": 50.0, "High": 51.0, "Low": 49.0, "Close": 50.0, "Volume": 2000.0},
+                index=pd.Index(new_dates, name="Date"),
+            )
+        if ticker == "AKBNK.IS":
+            # Tam geçmiş yeniden indirme (split-adjusted 50 TL bandında)
+            full_dates = pd.bdate_range("2025-01-01", periods=5)
+            return pd.DataFrame(
+                {"Open": 50.0, "High": 51.0, "Low": 49.0, "Close": 50.0, "Volume": 2000.0},
+                index=pd.Index(full_dates, name="Date"),
+            )
+        # GARAN normal seyir (+%2)
+        new_dates = pd.bdate_range("2025-01-06", periods=2)
+        return pd.DataFrame(
+            {"Open": 101.0, "High": 103.0, "Low": 100.0, "Close": 102.0, "Volume": 1000.0},
+            index=pd.Index(new_dates, name="Date"),
+        )
+
+    monkeypatch.setattr(yfinance, "download", mock_download)
+    result_df = data_ingestion.fetch_data(
+        incremental=True, start_date="2025-01-01", end_date="2025-01-10"
+    )
+
+    # AKBNK iki kez (incremental + split rebuild), GARAN bir kez indirilmeli
+    akbnk_starts = [s for t, s, _ in download_calls if t == "AKBNK.IS"]
+    garan_starts = [s for t, s, _ in download_calls if t == "GARAN.IS"]
+    assert akbnk_starts == ["2025-01-04", "2025-01-01"]
+    assert garan_starts == ["2025-01-04"]
+    assert (result_df[result_df["ticker"] == "AKBNK"]["close"] == 50.0).all()

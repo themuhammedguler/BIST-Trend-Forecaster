@@ -147,6 +147,29 @@ def is_live_frame_recent(full_df: Any, max_age_days: int = 10) -> bool:
         return False
 
 
+def project_intraday_volume(raw_volume: float, now_tr: Any = None) -> float:
+    """Seans içi anlık hacmi geçen seans süresine oranlayarak tam gün eşdeğerine ölçekler.
+
+    BIST pay piyasası seansı 10:00 - 18:00 TRT (480 dk) sürer. Gün ortasında henüz
+    tamamlanmamış hacmin modele yapay 'hacim kuruması' (Training-Serving Skew) olarak
+    girmesini önlemek için geçen dakika oranına göre projeksiyon yapılır (tavan 8x).
+    Hafta sonu ve seans dışı saatlerde hacim değiştirilmeden (1x) döndürülür.
+    """
+    import pandas as pd
+
+    if raw_volume <= 0:
+        return 0.0
+    ts = now_tr if now_tr is not None else pd.Timestamp.now(tz="Europe/Istanbul").tz_localize(None)
+    ts = pd.Timestamp(ts)
+    if ts.weekday() >= 5:
+        return float(raw_volume)
+    minutes_since_open = (ts.hour - 10) * 60 + ts.minute
+    if minutes_since_open <= 0 or minutes_since_open >= 480:
+        return float(raw_volume)
+    elapsed_frac = max(0.125, min(1.0, minutes_since_open / 480.0))
+    return float(raw_volume / elapsed_frac)
+
+
 def apply_live_quote_to_frames(
     df_processed: Any,
     full_df: Any,
@@ -201,7 +224,11 @@ def apply_live_quote_to_frames(
         if quote.low > 0
         else float(quote.last_price)
     )
-    vol_val = max(0.0, float(quote.volume))
+    raw_vol_val = max(0.0, float(quote.volume))
+    is_live_intraday_row = should_append_new_day or last_date_ts.date() == today_date
+    vol_val = (
+        project_intraday_volume(raw_vol_val, now_tr=now_tr) if is_live_intraday_row else raw_vol_val
+    )
 
     if should_append_new_day:
         new_row = df_updated.iloc[[-1]].copy()

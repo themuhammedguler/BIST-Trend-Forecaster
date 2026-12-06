@@ -268,6 +268,99 @@ def compute_series_drift_by_split(
     return drift_df, summary
 
 
+def evaluate_concept_drift(
+    predictions: list[dict],
+    price_frame: pd.DataFrame,
+    window_days: int = 14,
+    min_samples: int = 10,
+    warning_hit_rate: float = 50.0,
+    critical_hit_rate: float = 45.0,
+) -> dict:
+    """Gerçekleşen son N günlük tahmin isabet oranından Kavram Kayması (Concept Drift) tespit eder.
+
+    Girdi dağılımı (PSI) sabit kalsa bile piyasa rejimi değiştiğinde modelin gerçekleşen
+    isabet oranı düşebilir. Bu fonksiyon gerçek piyasa sonuçlarını izleyerek uyarı üretir.
+    """
+    try:
+        from src import tracker
+    except ImportError:
+        import tracker  # type: ignore
+
+    if not predictions or price_frame is None or price_frame.empty:
+        return {
+            "status": "Yetersiz Veri",
+            "badge": "⚪ Yetersiz Veri",
+            "sample_count": 0,
+            "hit_rate_1d_pct": None,
+            "avg_return_1d_pct": None,
+            "needs_retraining": False,
+        }
+
+    eval_df = tracker.evaluate_realization(predictions, price_frame, horizons=(1,))
+    if eval_df.empty or "1G İsabet" not in eval_df.columns:
+        return {
+            "status": "Yetersiz Veri",
+            "badge": "⚪ Yetersiz Veri",
+            "sample_count": 0,
+            "hit_rate_1d_pct": None,
+            "avg_return_1d_pct": None,
+            "needs_retraining": False,
+        }
+
+    completed = eval_df[eval_df["1G İsabet"].isin(["✅ Başarılı", "❌ Yanılgı"])].copy()
+    if completed.empty:
+        return {
+            "status": "Yetersiz Veri",
+            "badge": "⚪ Yetersiz Veri",
+            "sample_count": 0,
+            "hit_rate_1d_pct": None,
+            "avg_return_1d_pct": None,
+            "needs_retraining": False,
+        }
+
+    completed["Tarih_dt"] = pd.to_datetime(completed["Tarih"])
+    latest_dt = completed["Tarih_dt"].max()
+    cutoff_dt = latest_dt - pd.Timedelta(days=int(window_days))
+    window_df = completed[completed["Tarih_dt"] >= cutoff_dt]
+    sample_count = len(window_df)
+
+    if sample_count < min_samples:
+        return {
+            "status": "Yetersiz Veri",
+            "badge": f"⚪ Yetersiz Örnek ({sample_count}/{min_samples})",
+            "sample_count": sample_count,
+            "hit_rate_1d_pct": None,
+            "avg_return_1d_pct": None,
+            "needs_retraining": False,
+        }
+
+    hits = int((window_df["1G İsabet"] == "✅ Başarılı").sum())
+    hit_rate = round((hits / sample_count) * 100.0, 2)
+    avg_ret = round(float(window_df["1G Getiri (%)"].mean()), 2)
+
+    if hit_rate < critical_hit_rate:
+        status = "Kavram Kayması"
+        badge = "🔴 Kavram Kayması (Yeniden Eğitim Gerekli)"
+        needs_retrain = True
+    elif hit_rate < warning_hit_rate:
+        status = "İzlenmeli"
+        badge = "🟡 Performans Zayıflaması (İzlenmeli)"
+        needs_retrain = False
+    else:
+        status = "Sağlıklı"
+        badge = "🟢 Model İsabeti Sağlıklı"
+        needs_retrain = False
+
+    return {
+        "status": status,
+        "badge": badge,
+        "sample_count": sample_count,
+        "hit_rate_1d_pct": hit_rate,
+        "avg_return_1d_pct": avg_ret,
+        "needs_retraining": needs_retrain,
+    }
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         try:
