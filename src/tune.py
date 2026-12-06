@@ -6,8 +6,9 @@ import xgboost as xgb
 
 try:
     import metrics  # type: ignore
+    import mlflow_tracking  # type: ignore
 except ImportError:
-    from src import metrics
+    from src import metrics, mlflow_tracking
 
 # model_train.py'deki manuel parametreler: optimizasyon bu noktadan başlar
 DEFAULT_PARAMS = {
@@ -73,7 +74,15 @@ def class_weight_params(y, balance):
     return {"scale_pos_weight": metrics.scale_pos_weight(y)}
 
 
-def make_objective(X, y, dates, n_splits=3, metric="accuracy", balance_classes=False):
+def make_objective(
+    X,
+    y,
+    dates,
+    n_splits=3,
+    metric="accuracy",
+    balance_classes=False,
+    log_mlflow=False,
+):
     """Zaman serisi CV'sindeki seçilen metriğin ortalamasını maksimize eden objective fonksiyonu."""
     if metric not in METRICS:
         raise ValueError(f"Bilinmeyen metric: {metric!r}. Seçenekler: {', '.join(METRICS)}")
@@ -96,7 +105,15 @@ def make_objective(X, y, dates, n_splits=3, metric="accuracy", balance_classes=F
             trial.report(float(np.mean(scores)), step)
             if trial.should_prune():
                 raise optuna.TrialPruned()
-        return float(np.mean(scores))
+        mean_score = float(np.mean(scores))
+        if log_mlflow:
+            mlflow_tracking.log_optuna_trial(
+                trial_number=trial.number,
+                params=params,
+                score=mean_score,
+                metric_name=metric,
+            )
+        return mean_score
 
     return objective
 
@@ -111,6 +128,7 @@ def run_study(
     timeout=None,
     metric="accuracy",
     balance_classes=False,
+    log_mlflow=False,
 ):
     """
     Optuna çalışmasını başlatır ve tamamlanmış study nesnesini döndürür.
@@ -126,7 +144,7 @@ def run_study(
     # Mevcut manuel parametreleri ilk deneme olarak ekle (baseline)
     study.enqueue_trial(DEFAULT_PARAMS)
     study.optimize(
-        make_objective(X, y, dates, n_splits, metric, balance_classes),
+        make_objective(X, y, dates, n_splits, metric, balance_classes, log_mlflow=log_mlflow),
         n_trials=n_trials,
         timeout=timeout,
     )

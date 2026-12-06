@@ -17,6 +17,7 @@ from src import (
     kap_llm,
     kap_news,
     live_market,
+    mlflow_tracking,
     model_metadata,
     multi_horizon,
     patterns,
@@ -214,6 +215,82 @@ def render_drift_section(df_features):
         st.write("**Model Motoru:** 🌲 XGBoost · ⚡ LightGBM · 🐱 CatBoost")
     else:
         st.write("Model meta-verisi bulunamadı.")
+
+    st.markdown("---")
+    st.subheader("🧪 MLOps Deney Geçmişi & Champion/Challenger Evrimi", anchor=False)
+    history = mlflow_tracking.load_experiment_history()
+    if not history:
+        st.info(
+            "Henüz kaydedilmiş bir MLOps deney tarihçesi bulunmuyor. "
+            "Haftalık `retrain.yml` veya yerel `src/model_train.py` çalıştırıldığında "
+            "Champion vs. Challenger sonuçları burada listelenecektir."
+        )
+        return
+
+    hist_rows = []
+    for idx, item in enumerate(history, start=1):
+        ts = str(item.get("timestamp", ""))[:16].replace("T", " ")
+        status_raw = str(item.get("status", "champion"))
+        status_badge = "🏆 Champion" if status_raw == "champion" else "🛡️ Reddedildi"
+        delta_c = item.get("delta_composite")
+        delta_str = f"{delta_c:+.4f}" if isinstance(delta_c, (int, float)) else "-"
+        hist_rows.append(
+            {
+                "Run #": idx,
+                "Tarih (UTC)": ts or "-",
+                "Veri Kesimi": str(item.get("cutoff_date", "-")),
+                "Terfi Durumu": status_badge,
+                "Doğruluk (%)": round(float(item.get("accuracy", 0.0)) * 100.0, 2),
+                "ROC-AUC (%)": round(float(item.get("roc_auc", 0.0)) * 100.0, 2),
+                "Macro-F1 (%)": round(float(item.get("f1_macro", 0.0)) * 100.0, 2),
+                "Δ Skor": delta_str,
+            }
+        )
+
+    hist_df = pd.DataFrame(hist_rows)
+    if len(hist_df) >= 2:
+        fig_hist = go.Figure()
+        fig_hist.add_trace(
+            go.Scatter(
+                x=hist_df["Run #"],
+                y=hist_df["Doğruluk (%)"],
+                mode="lines+markers",
+                name="Test Doğruluğu (%)",
+                line=dict(color="#10B981", width=2.5),
+            )
+        )
+        fig_hist.add_trace(
+            go.Scatter(
+                x=hist_df["Run #"],
+                y=hist_df["ROC-AUC (%)"],
+                mode="lines+markers",
+                name="ROC-AUC (%)",
+                line=dict(color="#38BDF8", width=2.2),
+            )
+        )
+        fig_hist.add_trace(
+            go.Scatter(
+                x=hist_df["Run #"],
+                y=hist_df["Macro-F1 (%)"],
+                mode="lines+markers",
+                name="Macro-F1 (%)",
+                line=dict(color="#F59E0B", width=2.0, dash="dot"),
+            )
+        )
+        fig_hist.update_layout(
+            height=300,
+            xaxis_title="Eğitim Döngüsü (Run #)",
+            yaxis_title="Skor (%)",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+            margin=dict(l=20, r=20, t=30, b=20),
+        )
+        st.plotly_chart(fig_hist, use_container_width=True, config=PLOTLY_CONFIG)
+
+    st.dataframe(hist_df.iloc[::-1], hide_index=True, use_container_width=True)
+    st.caption(
+        "Veri kaynağı: `models/experiment_history.json` (Pandera Şema Kapısı + "
+        "Champion/Challenger Head-to-Head + MLflow Model Registry)."
+    )
 
 
 @st.cache_data(ttl=900, show_spinner=False)

@@ -2,7 +2,7 @@
 # (Tek hisse analizi ve BIST 30 taraması aynı işlem hattını kullanır.)
 import pandas as pd
 
-from src import config, features, network
+from src import config, data_validation, features, network
 
 # İndikatörlerin ısınması (sma_50) sonrası 6 aylık backtest için son 1 yılın verisi çekilir
 LIVE_PERIOD = "1y"
@@ -70,6 +70,10 @@ def prepare_live_frame(raw, ticker, macro_data=None):
     # kullanmasına yol açtığı için atılır; hepsi son tam işlem gününü kullanır.
     price_cols = [c for c in ("open", "high", "low", "close") if c in df.columns]
     df = df.dropna(subset=price_cols).reset_index(drop=True)
+    if "volume" in df.columns:
+        df["volume"] = df["volume"].fillna(0.0)
+    if not df.empty:
+        data_validation.validate_ohlcv_frame(df, context=f"live:{ticker}")
 
     # drop_incomplete_target=False: canlı tahminde bugünün hedefi (yarının kapanışı)
     # henüz bilinmez; bu normalde eğitimde düşürülen son günü burada tutar.
@@ -78,6 +82,7 @@ def prepare_live_frame(raw, ticker, macro_data=None):
         raise ValueError(
             f"'{ticker}' verisi teknik indikatörler hesaplandıktan sonra yetersiz kaldı."
         )
+    data_validation.validate_features_frame(df_processed, context=f"live_features:{ticker}")
 
     return df_processed, df
 
