@@ -71,6 +71,11 @@ def isolate_audit_log(tmp_path, monkeypatch):
         monkeypatch.setattr(cfg, "MODEL_PLOTS_DIR", isolated_plots)
         monkeypatch.setattr(cfg, "MLFLOW_TRACKING_URI", isolated_mlflow)
 
+    # Yerel .env içindeki gerçek GEMINI_API_KEY'in birim testlerinde ağ çağrısı yapmasını önle
+    from src import kap_llm
+
+    monkeypatch.setattr(kap_llm, "_read_key_from_dotenv", lambda *args, **kwargs: "")
+
 
 @pytest.fixture
 def small_dataset(tmp_path, monkeypatch):
