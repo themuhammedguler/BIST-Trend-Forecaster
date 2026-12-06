@@ -272,54 +272,80 @@ def fallback_rule_based_analysis(
     )
 
 
+def get_gemini_model_chain(primary_model: Optional[str] = None) -> List[str]:
+    """Birincil model (`gemini-3.5-flash-lite`) ve 3.1 yedek zincirini sırayla döner."""
+    primary = (
+        primary_model or getattr(config, "GEMINI_MODEL", "") or "gemini-3.5-flash-lite"
+    ).strip()
+    fallbacks = getattr(
+        config,
+        "GEMINI_FALLBACK_MODELS",
+        ("gemini-3.1-flash-lite-preview", "gemini-3.1-flash-lite"),
+    )
+    chain: List[str] = []
+    for candidate in (primary, *fallbacks):
+        clean = str(candidate).strip()
+        if clean and clean not in chain:
+            chain.append(clean)
+    return chain
+
+
 def call_gemini_api(
     prompt: str,
     api_key: str,
     model: Optional[str] = None,
     timeout: Optional[int] = None,
 ) -> str:
-    """Google Gemini REST API üzerinden istemi çalıştırır."""
+    """Google Gemini REST API üzerinden istemi çalıştırır (3.5-flash-lite -> 3.1 fallback)."""
     if not api_key:
         raise ValueError("Google Gemini API anahtarı boş olamaz.")
 
-    chosen_model = model or config.GEMINI_MODEL or "gemini-3.5-flash"
+    model_chain = get_gemini_model_chain(primary_model=model)
     timeout_sec = timeout or config.GEMINI_TIMEOUT_SECONDS or 20
-
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{chosen_model}:generateContent?key={api_key}"
-    )
-
-    gen_config: dict[str, object] = {
-        "temperature": 0.2,
-        "maxOutputTokens": 2048,
-        "responseMimeType": "application/json",
-    }
-    if "lite" not in chosen_model.lower():
-        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
-
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": gen_config,
-    }
     headers = {"Content-Type": "application/json"}
+    last_error: Optional[Exception] = None
 
-    response = requests.post(url, json=payload, headers=headers, timeout=timeout_sec)
-    if response.status_code != 200:
-        raise RuntimeError(
-            f"Gemini API yanıt hatası (HTTP {response.status_code}): {response.text[:200]}"
+    for chosen_model in model_chain:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{chosen_model}:generateContent?key={api_key}"
         )
 
-    data = response.json()
-    candidates = data.get("candidates", [])
-    if not candidates:
-        raise ValueError("Gemini API boş aday listesi döndürdü.")
+        gen_config: dict[str, object] = {
+            "temperature": 0.2,
+            "maxOutputTokens": 2048,
+            "responseMimeType": "application/json",
+        }
+        if "lite" not in chosen_model.lower():
+            gen_config["thinkingConfig"] = {"thinkingBudget": 0}
 
-    parts = candidates[0].get("content", {}).get("parts", [])
-    if not parts or "text" not in parts[0]:
-        raise ValueError("Gemini API yanıtında metin alanı bulunamadı.")
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": gen_config,
+        }
 
-    return parts[0]["text"]
+        try:
+            response = requests.post(url, json=payload, headers=headers, timeout=timeout_sec)
+            if response.status_code != 200:
+                raise RuntimeError(
+                    f"Gemini API yanıt hatası (HTTP {response.status_code}): {response.text[:200]}"
+                )
+
+            data = response.json()
+            candidates = data.get("candidates", [])
+            if not candidates:
+                raise ValueError("Gemini API boş aday listesi döndürdü.")
+
+            parts = candidates[0].get("content", {}).get("parts", [])
+            if not parts or "text" not in parts[0]:
+                raise ValueError("Gemini API yanıtında metin alanı bulunamadı.")
+
+            return parts[0]["text"]
+        except Exception as exc:
+            last_error = exc
+            continue
+
+    raise last_error if last_error is not None else RuntimeError("Gemini API yanıt veremedi.")
 
 
 def analyze_disclosures_with_llm(
