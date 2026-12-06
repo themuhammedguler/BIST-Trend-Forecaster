@@ -36,8 +36,27 @@ class LLMAnalysisResult:
     error_message: Optional[str] = None
 
 
+def _read_key_from_dotenv(key_name: str = "GEMINI_API_KEY") -> str:
+    """Yerel geliştirme ortamında proje kökündeki `.env` dosyasından anahtarı okur."""
+    env_path = os.path.join(config.BASE_DIR, ".env")
+    if not os.path.isfile(env_path):
+        return ""
+    try:
+        with open(env_path, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                if k.strip() == key_name:
+                    return v.strip().strip('"').strip("'")
+    except OSError:
+        return ""
+    return ""
+
+
 def get_gemini_api_key() -> str:
-    """Ortam değişkenlerinden veya Streamlit gizli dizilerinden API anahtarını çeker."""
+    """Ortam değişkenlerinden, Streamlit secrets'tan veya yerel `.env`'den API anahtarını çeker."""
     env_key = os.getenv("GEMINI_API_KEY", "") or config.GEMINI_API_KEY
     if env_key:
         return env_key.strip()
@@ -52,7 +71,7 @@ def get_gemini_api_key() -> str:
         except Exception:
             pass
 
-    return ""
+    return _read_key_from_dotenv("GEMINI_API_KEY")
 
 
 def get_impact_badge(rating: str, score: float) -> str:
@@ -264,20 +283,24 @@ def call_gemini_api(
         raise ValueError("Google Gemini API anahtarı boş olamaz.")
 
     chosen_model = model or config.GEMINI_MODEL or "gemini-3.5-flash"
-    timeout_sec = timeout or config.GEMINI_TIMEOUT_SECONDS or 10
+    timeout_sec = timeout or config.GEMINI_TIMEOUT_SECONDS or 20
 
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{chosen_model}:generateContent?key={api_key}"
     )
 
+    gen_config: dict[str, object] = {
+        "temperature": 0.2,
+        "maxOutputTokens": 2048,
+        "responseMimeType": "application/json",
+    }
+    if "lite" not in chosen_model.lower():
+        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
+
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "maxOutputTokens": 800,
-            "responseMimeType": "application/json",
-        },
+        "generationConfig": gen_config,
     }
     headers = {"Content-Type": "application/json"}
 

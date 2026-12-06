@@ -1427,7 +1427,7 @@ def _build_offline_analyst_answer(question: str, ticker: str | None) -> str:
 def _query_gemini_analyst(
     prompt: str,
     system_prompt: str,
-    timeout: float = 15.0,
+    timeout: float = 25.0,
 ) -> str | None:
     """GEMINI_API_KEY yapılandırılmışsa Google Gemini Flash üzerinden analist yanıtı üretir."""
     from src import kap_llm
@@ -1441,6 +1441,13 @@ def _query_gemini_analyst(
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model_name}:generateContent?key={api_key}"
     )
+    gen_config: dict[str, Any] = {
+        "temperature": 0.25,
+        "maxOutputTokens": 2048,
+    }
+    if "lite" not in model_name.lower():
+        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
+
     payload = json.dumps(
         {
             "contents": [
@@ -1450,10 +1457,7 @@ def _query_gemini_analyst(
                     ]
                 }
             ],
-            "generationConfig": {
-                "temperature": 0.25,
-                "maxOutputTokens": 1024,
-            },
+            "generationConfig": gen_config,
         }
     ).encode("utf-8")
     req = urllib.request.Request(
@@ -1552,7 +1556,7 @@ def ask_hybrid_analyst(
         gemini_answer = _query_gemini_analyst(
             enriched_prompt,
             system_prompt=active_sys_prompt,
-            timeout=min(timeout, 15.0),
+            timeout=min(timeout, 25.0),
         )
         if gemini_answer:
             return {
