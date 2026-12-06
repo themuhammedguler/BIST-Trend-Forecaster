@@ -263,7 +263,7 @@ def call_gemini_api(
     if not api_key:
         raise ValueError("Google Gemini API anahtarı boş olamaz.")
 
-    chosen_model = model or config.GEMINI_MODEL or "gemini-1.5-flash"
+    chosen_model = model or config.GEMINI_MODEL or "gemini-3.5-flash"
     timeout_sec = timeout or config.GEMINI_TIMEOUT_SECONDS or 10
 
     url = (

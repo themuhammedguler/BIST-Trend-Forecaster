@@ -1436,7 +1436,7 @@ def _query_gemini_analyst(
     if not api_key:
         return None
 
-    model_name = getattr(config, "GEMINI_MODEL", "gemini-1.5-flash") or "gemini-1.5-flash"
+    model_name = getattr(config, "GEMINI_MODEL", "gemini-3.5-flash") or "gemini-3.5-flash"
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model_name}:generateContent?key={api_key}"
