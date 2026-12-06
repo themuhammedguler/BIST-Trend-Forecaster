@@ -87,3 +87,10 @@ def test_save_ensemble_models(tmp_path):
     assert os.path.exists(os.path.join(save_dir, "lgbm_bist_model.txt"))
     assert os.path.exists(os.path.join(save_dir, "catboost_bist_model.cbm"))
     assert os.path.exists(os.path.join(save_dir, "ensemble_meta.json"))
+
+    loaded_ens = ensemble.load_ensemble_predictor(models_dir=save_dir)
+    assert loaded_ens is not None
+    assert set(loaded_ens.models.keys()) == {"xgboost", "lightgbm", "catboost"}
+    votes = loaded_ens.predict_model_votes(X_test.iloc[[0]])
+    assert {"xgboost", "lightgbm", "catboost", "ensemble"} <= set(votes.keys())
+    assert all(0.0 <= v <= 1.0 for v in votes.values())

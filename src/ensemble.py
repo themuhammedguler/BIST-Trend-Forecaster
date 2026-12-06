@@ -111,6 +111,108 @@ class EnsemblePredictor:
         probs = self.predict_proba(X)[:, 1]
         return (probs >= threshold).astype(int)
 
+    def predict_model_votes(self, X: pd.DataFrame) -> dict[str, float]:
+        """Tek satırlık veri için her alt modelin ve topluluğun yükseliş olasılığını döner."""
+        try:
+            from src import features as feat_mod
+        except ImportError:
+            import features as feat_mod  # type: ignore
+
+        votes: dict[str, float] = {}
+        weighted_sum = 0.0
+        total_w = 0.0
+        for name, model in self.models.items():
+            w = self.weights.get(name, 0.0)
+            if w <= 0:
+                continue
+            X_in = feat_mod.align_model_features(model, X) if isinstance(X, pd.DataFrame) else X
+            probs = model.predict_proba(X_in)
+            p1 = float(probs[0, 1] if probs.ndim == 2 else probs[0])
+            votes[name] = round(p1, 4)
+            weighted_sum += w * p1
+            total_w += w
+        votes["ensemble"] = round(weighted_sum / total_w, 4) if total_w > 0 else 0.5
+        return votes
+
+
+class _LGBMBoosterAdapter:
+    """Diskten yüklenen LightGBM Booster nesnesine scikit-learn predict_proba arayüzü kazandırır."""
+
+    def __init__(self, booster: Any):
+        self._booster = booster
+        try:
+            self.feature_names_in_ = list(booster.feature_name())
+        except Exception:
+            self.feature_names_in_ = None
+
+    def predict_proba(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
+        raw = np.asarray(self._booster.predict(X), dtype=float)
+        if raw.ndim == 2 and raw.shape[1] >= 2:
+            return raw
+        p1 = np.clip(raw.ravel(), 0.0, 1.0)
+        return np.column_stack([1.0 - p1, p1])
+
+
+def load_ensemble_predictor(
+    models_dir: str | None = None,
+    xgb_model: Any = None,
+    weights: dict[str, float] | None = None,
+) -> EnsemblePredictor | None:
+    """Diskteki XGBoost, LightGBM ve CatBoost modellerini canlı EnsemblePredictor olarak yükler."""
+    import os
+
+    try:
+        from src import config as cfg
+    except ImportError:
+        import config as cfg  # type: ignore
+
+    target_dir = models_dir or os.path.dirname(cfg.MODEL_PATH)
+    loaded: dict[str, Any] = {}
+
+    if xgb_model is not None:
+        loaded["xgboost"] = xgb_model
+    else:
+        xgb_path = os.path.join(target_dir, "xgb_bist_model.json")
+        if os.path.exists(xgb_path):
+            try:
+                import xgboost as xgb
+
+                m_xgb = xgb.XGBClassifier()
+                m_xgb.load_model(xgb_path)
+                loaded["xgboost"] = m_xgb
+            except Exception as exc:
+                logger.debug("Ensemble XGBoost yüklenemedi: %s", exc)
+
+    lgb_path = os.path.join(target_dir, "lgbm_bist_model.txt")
+    if os.path.exists(lgb_path):
+        try:
+            import lightgbm as lgb
+
+            with open(lgb_path, "r", encoding="utf-8") as f:
+                model_str = f.read().replace("\r\n", "\n")
+            booster = lgb.Booster(model_str=model_str)
+            loaded["lightgbm"] = _LGBMBoosterAdapter(booster)
+        except Exception as exc:
+            logger.debug("Ensemble LightGBM yüklenemedi: %s", exc)
+
+    cb_path = os.path.join(target_dir, "catboost_bist_model.cbm")
+    if os.path.exists(cb_path):
+        try:
+            from catboost import CatBoostClassifier
+
+            m_cb = CatBoostClassifier()
+            m_cb.load_model(cb_path)
+            loaded["catboost"] = m_cb
+        except Exception as exc:
+            logger.debug("Ensemble CatBoost yüklenemedi: %s", exc)
+
+    if not loaded:
+        return None
+
+    default_w = weights or {"xgboost": 0.50, "lightgbm": 0.30, "catboost": 0.20}
+    active_w = {k: default_w.get(k, 1.0) for k in loaded}
+    return EnsemblePredictor(loaded, active_w)
+
 
 def evaluate_models_comparison(
     X_train: pd.DataFrame,
@@ -197,7 +299,7 @@ def save_ensemble_models(
         lgb_m = trained_models["lightgbm"]
         lgb_path = os.path.join(models_dir, "lgbm_bist_model.txt")
         if hasattr(lgb_m, "booster_") and hasattr(lgb_m.booster_, "model_to_string"):
-            with open(lgb_path, "w", encoding="utf-8") as f:
+            with open(lgb_path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(lgb_m.booster_.model_to_string())
 
     if "catboost" in trained_models:

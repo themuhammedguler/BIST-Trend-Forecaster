@@ -45,6 +45,37 @@ def _download_ticker_frames(start, end, include_macro=True):
     return all_data
 
 
+def detect_corporate_action_jumps(
+    existing_df: pd.DataFrame,
+    new_df: pd.DataFrame,
+    threshold: float = 0.18,
+) -> list[str]:
+    """Artımlı güncellemede bedelsiz bölünme veya yüksek temettü kaynaklı fiyat uçurumlarını bulur.
+
+    Mevcut CSV'deki son kapanış ile yeni indirilen ilk kapanış arasındaki oran `threshold`
+    (varsayılan %18) değerini aşan hisseleri döner.
+    """
+    if existing_df.empty or new_df.empty:
+        return []
+    if "ticker" not in existing_df.columns or "close" not in existing_df.columns:
+        return []
+    if "ticker" not in new_df.columns or "close" not in new_df.columns:
+        return []
+
+    old_last = existing_df.sort_values("Date").groupby("ticker")["close"].last().to_dict()
+    new_first = new_df.sort_values("Date").groupby("ticker")["close"].first().to_dict()
+
+    flagged: list[str] = []
+    for sym, new_p in new_first.items():
+        old_p = old_last.get(sym)
+        if old_p is None or old_p <= 0 or new_p is None or new_p <= 0:
+            continue
+        jump_ratio = abs(float(new_p) - float(old_p)) / float(old_p)
+        if jump_ratio > threshold:
+            flagged.append(str(sym))
+    return sorted(flagged)
+
+
 def fetch_incremental(start_date=None, end_date=None, output_path=None, include_macro=True):
     """Mevcut veri setindeki en son tarihi tespit ederek sadece eksik günleri indirir
     ve mevcut CSV'ye ekler. Dosya yoksa veya bozuksa otomatik olarak tam indirmeye döner."""
@@ -122,6 +153,34 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
         new_df = new_df.dropna(subset=price_cols)
     if "volume" in new_df.columns:
         new_df["volume"] = new_df["volume"].fillna(0.0)
+
+    # Bedelsiz bölünme / yüksek temettü fiyat uçurumu kontrolü (Training-Serving Skew koruması)
+    split_tickers = detect_corporate_action_jumps(existing_df, new_df)
+    if split_tickers:
+        print(f"⚠️ Bölünme/temettü fiyat farkı tespit edildi ({', '.join(split_tickers)}).")
+        existing_df = existing_df[~existing_df["ticker"].isin(split_tickers)].copy()
+        new_df = new_df[~new_df["ticker"].isin(split_tickers)].copy()
+        full_start = start_date or config.START_DATE
+        rebuilt_frames = []
+        for sym in split_tickers:
+            t_full = f"{sym}.IS" if not sym.endswith((".IS", "=X")) else sym
+            yahoo_t = getattr(config, "TICKER_YAHOO_MAP", {}).get(t_full, t_full)
+            try:
+                rdf = network.download_with_retry(
+                    yahoo_t, start=full_start, end=inc_end, progress=False
+                )
+                if isinstance(rdf.columns, pd.MultiIndex):
+                    rdf.columns = rdf.columns.get_level_values(0)
+                rdf["ticker"] = sym
+                rdf.reset_index(inplace=True)
+                rdf.columns = [c.lower() for c in rdf.columns]
+                rdf.rename(columns={"date": "Date"}, inplace=True)
+                rdf["Date"] = pd.to_datetime(rdf["Date"]).dt.strftime("%Y-%m-%d")
+                rebuilt_frames.append(rdf)
+            except Exception as exc:
+                print(f"❌ {sym} temiz yeniden indirme başarısız: {exc}")
+        if rebuilt_frames:
+            new_df = pd.concat([new_df] + rebuilt_frames, ignore_index=True)
 
     # Mevcut veriyi ve yeni veriyi birleştir
     combined_df = pd.concat([existing_df, new_df], ignore_index=True)

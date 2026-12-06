@@ -3,7 +3,7 @@
 import streamlit as st
 import xgboost as xgb
 
-from src import config, live_data, scanner
+from src import config, ensemble, live_data, scanner
 
 # Tarama tablolarında sayıların tutarlı ondalıkla gösterimi
 SCAN_COLUMN_CONFIG = {
@@ -20,6 +20,12 @@ def load_model():
     model = xgb.XGBClassifier()
     model.load_model(config.MODEL_PATH)
     return model
+
+
+@st.cache_resource
+def load_ensemble_model():
+    """Diskteki XGBoost + LightGBM + CatBoost topluluk modelini önbellekten yükler."""
+    return ensemble.load_ensemble_predictor(xgb_model=load_model())
 
 
 @st.cache_data(ttl=900, show_spinner=False)
