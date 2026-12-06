@@ -8,9 +8,10 @@ import pandas as pd
 
 try:
     import config  # type: ignore
+    import data_validation  # type: ignore
     import network  # type: ignore
 except ImportError:
-    from src import config, network
+    from src import config, data_validation, network
 
 
 def _download_ticker_frames(start, end, include_macro=True):
@@ -116,12 +117,22 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
     new_df.columns = [c.lower() for c in new_df.columns]
     new_df.rename(columns={"date": "Date"}, inplace=True)
     new_df["Date"] = pd.to_datetime(new_df["Date"]).dt.strftime("%Y-%m-%d")
+    price_cols = [c for c in ("open", "high", "low", "close") if c in new_df.columns]
+    if price_cols:
+        new_df = new_df.dropna(subset=price_cols)
+    if "volume" in new_df.columns:
+        new_df["volume"] = new_df["volume"].fillna(0.0)
 
     # Mevcut veriyi ve yeni veriyi birleştir
     combined_df = pd.concat([existing_df, new_df], ignore_index=True)
+    if price_cols:
+        combined_df = combined_df.dropna(subset=price_cols)
+    if "volume" in combined_df.columns:
+        combined_df["volume"] = combined_df["volume"].fillna(0.0)
     # Tarih ve ticker bazında mükerrer kayıtları temizle (yeni gelen geçerli)
     combined_df.drop_duplicates(subset=["Date", "ticker"], keep="last", inplace=True)
     combined_df.sort_values(by=["Date", "ticker"], inplace=True)
+    data_validation.validate_ohlcv_frame(combined_df, context="data_ingestion_incremental")
 
     out_dir = os.path.dirname(out_path)
     if out_dir and not os.path.exists(out_dir):
@@ -170,7 +181,13 @@ def fetch_data(
     final_df.columns = [c.lower() for c in final_df.columns]
     final_df.rename(columns={"date": "Date"}, inplace=True)
     final_df["Date"] = pd.to_datetime(final_df["Date"]).dt.strftime("%Y-%m-%d")
+    price_cols = [c for c in ("open", "high", "low", "close") if c in final_df.columns]
+    if price_cols:
+        final_df = final_df.dropna(subset=price_cols)
+    if "volume" in final_df.columns:
+        final_df["volume"] = final_df["volume"].fillna(0.0)
     final_df.sort_values(by=["Date", "ticker"], inplace=True)
+    data_validation.validate_ohlcv_frame(final_df, context="data_ingestion_full")
 
     # Kaydet
     out_dir = os.path.dirname(out_path)

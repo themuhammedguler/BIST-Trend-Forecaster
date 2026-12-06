@@ -11,3 +11,4 @@ plotly
 optuna==5.0.0
 lightgbm>=4.0.0
 catboost>=1.2.0
+pandera>=0.20.0
