@@ -123,3 +123,36 @@ def test_mlflow_end_to_end_logging_and_registry(tmp_path):
     # Model Registry @champion alias doğrulaması
     mv = client.get_model_version_by_alias("test-bist30-xgb", "champion")
     assert str(mv.version) == str(info["registered_version"])
+
+
+@pytest.mark.skipif(not mlflow_tracking.HAS_MLFLOW, reason="mlflow kurulu değil")
+def test_start_run_falls_back_to_local_sqlite_on_unreachable_remote(tmp_path, monkeypatch):
+    """Uzak MLflow sunucusu erişilemezse eğitim çökmeden yerel SQLite'a düşmelidir."""
+    import mlflow
+
+    import config
+    from src import config as src_config
+
+    for cfg in (config, src_config):
+        monkeypatch.setattr(cfg, "BASE_DIR", str(tmp_path))
+
+    orig_set_exp = mlflow.set_experiment
+    calls = {"n": 0}
+
+    def flaky_set_experiment(name):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise ConnectionError("Uzak MLflow sunucusuna erişilemedi")
+        return orig_set_exp(name)
+
+    monkeypatch.setattr(mlflow, "set_experiment", flaky_set_experiment)
+
+    with mlflow_tracking.start_run_if_enabled(
+        enabled=True,
+        run_name="fallback-test",
+        tracking_uri="https://unreachable.example.com/mlflow",
+        experiment_name="Fallback-Test",
+    ) as active_run:
+        assert active_run is not None
+        assert calls["n"] == 2
+        assert (tmp_path / "mlflow.db").exists()

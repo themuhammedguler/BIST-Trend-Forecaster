@@ -63,6 +63,9 @@ def configure_mlflow(
     if not HAS_MLFLOW:
         return None
     uri = resolve_tracking_uri(tracking_uri)
+    if uri.startswith(("http://", "https://")):
+        os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "2")
+        os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "15")
     mlflow.set_tracking_uri(uri)
     exp_name = experiment_name or getattr(config, "MLFLOW_EXPERIMENT_NAME", "BIST-Trend-Forecaster")
     mlflow.set_experiment(exp_name)
@@ -77,14 +80,31 @@ def start_run_if_enabled(
     experiment_name: str | None = None,
     tags: dict[str, str] | None = None,
 ):
-    """MLflow etkin ve kuruluysa bir ana run başlatır; değilse None üretir."""
+    """MLflow etkin ve kuruluysa bir ana run başlatır; uzak sunucu düşerse yerel SQLite'a döner."""
     if not enabled or not HAS_MLFLOW:
         yield None
         return
 
-    configure_mlflow(tracking_uri=tracking_uri, experiment_name=experiment_name)
-    with mlflow.start_run(run_name=run_name, tags=tags) as run:
-        yield run
+    try:
+        configure_mlflow(tracking_uri=tracking_uri, experiment_name=experiment_name)
+        run_ctx = mlflow.start_run(run_name=run_name, tags=tags)
+        active = run_ctx.__enter__()
+    except Exception as exc:
+        logger.warning("Uzak MLflow bağlantısı başarısız (%s); yerel SQLite'a dönülüyor.", exc)
+        local_uri = f"sqlite:///{(Path(config.BASE_DIR) / 'mlflow.db').as_posix()}"
+        try:
+            configure_mlflow(tracking_uri=local_uri, experiment_name=experiment_name)
+            run_ctx = mlflow.start_run(run_name=run_name, tags=tags)
+            active = run_ctx.__enter__()
+        except Exception as fallback_exc:
+            logger.warning("MLflow başlatılamadı, loglama atlanıyor: %s", fallback_exc)
+            yield None
+            return
+
+    try:
+        yield active
+    finally:
+        run_ctx.__exit__(None, None, None)
 
 
 def _sanitize_metrics(raw_metrics: dict[str, Any]) -> dict[str, float]:
@@ -144,7 +164,7 @@ def generate_evaluation_plots(
     feature_importances: dict[str, float] | None,
     out_dir: str | Path,
 ) -> list[str]:
-    """Confusion Matrix ve Feature Importance grafiklerini PNG olarak üretir."""
+    """Koyu tema uyumlu Confusion Matrix ve Feature Importance grafiklerini PNG olarak üretir."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -155,44 +175,70 @@ def generate_evaluation_plots(
     out_path.mkdir(parents=True, exist_ok=True)
     saved: list[str] = []
 
+    bg_color = "#0B1120"
+    panel_color = "#0F172A"
+    text_color = "#F1F5F9"
+    muted_color = "#94A3B8"
+
     y_arr = np.asarray(y_true)
     preds = (np.asarray(proba, dtype=float) >= 0.5).astype(int)
     cm = confusion_matrix(y_arr, preds, labels=[0, 1])
 
-    # 1. Confusion Matrix PNG
-    fig_cm, ax_cm = plt.subplots(figsize=(5.2, 4.2), dpi=120)
-    im = ax_cm.imshow(cm, cmap="Blues")
+    # 1. Confusion Matrix PNG (Dark Theme)
+    fig_cm, ax_cm = plt.subplots(figsize=(5.4, 4.3), dpi=130)
+    fig_cm.patch.set_facecolor(bg_color)
+    ax_cm.set_facecolor(panel_color)
+    im = ax_cm.imshow(cm, cmap="YlGnBu")
     ax_cm.set_xticks([0, 1])
     ax_cm.set_yticks([0, 1])
-    ax_cm.set_xticklabels(["Tahmin: Düşüş (0)", "Tahmin: Yükseliş (1)"])
-    ax_cm.set_yticklabels(["Gerçek: Düşüş (0)", "Gerçek: Yükseliş (1)"])
-    ax_cm.set_title("BIST 30 Test Seti — Karışıklık Matrisi")
+    ax_cm.set_xticklabels(["Tahmin: Düşüş (0)", "Tahmin: Yükseliş (1)"], color=text_color)
+    ax_cm.set_yticklabels(["Gerçek: Düşüş (0)", "Gerçek: Yükseliş (1)"], color=text_color)
+    ax_cm.set_title("BIST 30 Test Seti — Karışıklık Matrisi", color=text_color, pad=12)
+    ax_cm.tick_params(colors=text_color)
+    for spine in ax_cm.spines.values():
+        spine.set_color("#1E293B")
     thresh = cm.max() / 2.0 if cm.size else 0.0
     for i in range(2):
         for j in range(2):
-            color = "white" if cm[i, j] > thresh else "black"
-            ax_cm.text(j, i, f"{cm[i, j]:,}", ha="center", va="center", color=color, fontsize=11)
-    fig_cm.colorbar(im, ax=ax_cm, fraction=0.046, pad=0.04)
+            txt_col = "#0B1120" if cm[i, j] < thresh else "#F8FAFC"
+            ax_cm.text(
+                j,
+                i,
+                f"{cm[i, j]:,}",
+                ha="center",
+                va="center",
+                color=txt_col,
+                fontsize=12,
+                fontweight="bold",
+            )
+    cbar = fig_cm.colorbar(im, ax=ax_cm, fraction=0.046, pad=0.04)
+    cbar.ax.yaxis.set_tick_params(color=muted_color)
+    plt.setp(cbar.ax.get_yticklabels(), color=muted_color)
     fig_cm.tight_layout()
     cm_file = str(out_path / "confusion_matrix.png")
-    fig_cm.savefig(cm_file)
+    fig_cm.savefig(cm_file, facecolor=bg_color)
     plt.close(fig_cm)
     saved.append(cm_file)
 
-    # 2. Feature Importance PNG
+    # 2. Feature Importance PNG (Dark Theme)
     if feature_importances:
         sorted_items = sorted(feature_importances.items(), key=lambda x: x[1], reverse=True)[:20]
         labels = [k for k, _ in reversed(sorted_items)]
         vals = [float(v) for _, v in reversed(sorted_items)]
 
-        fig_fi, ax_fi = plt.subplots(figsize=(7.2, 5.2), dpi=120)
-        ax_fi.barh(labels, vals, color="#0EA5E9")
-        ax_fi.set_xlabel("Önem Skoru (Gain / Importance)")
-        ax_fi.set_title("XGBoost Öznitelik Önem Sıralaması (Top 20)")
-        ax_fi.grid(axis="x", linestyle="--", alpha=0.35)
+        fig_fi, ax_fi = plt.subplots(figsize=(7.2, 5.2), dpi=130)
+        fig_fi.patch.set_facecolor(bg_color)
+        ax_fi.set_facecolor(panel_color)
+        ax_fi.barh(labels, vals, color="#38BDF8", edgecolor="#0284C7", linewidth=0.6)
+        ax_fi.set_xlabel("Önem Skoru (Gain / Importance)", color=muted_color)
+        ax_fi.set_title("XGBoost Öznitelik Önem Sıralaması (Top 20)", color=text_color, pad=10)
+        ax_fi.tick_params(colors=text_color, labelsize=9)
+        ax_fi.grid(axis="x", linestyle="--", color="#334155", alpha=0.5)
+        for spine in ax_fi.spines.values():
+            spine.set_color("#1E293B")
         fig_fi.tight_layout()
         fi_file = str(out_path / "feature_importance.png")
-        fig_fi.savefig(fi_file)
+        fig_fi.savefig(fi_file, facecolor=bg_color)
         plt.close(fig_fi)
         saved.append(fi_file)
 
