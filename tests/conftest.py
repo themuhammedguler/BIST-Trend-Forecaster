@@ -63,10 +63,12 @@ def isolate_audit_log(tmp_path, monkeypatch):
         monkeypatch.setattr(module, "DEFAULT_AUDIT_LOG_PATH", isolated_audit)
 
     isolated_history = str(tmp_path / "experiment_history.json")
+    isolated_plots = str(tmp_path / "plots")
     isolated_mlflow = f"sqlite:///{(tmp_path / 'test_mlflow.db').as_posix()}"
     monkeypatch.setenv("MLFLOW_TRACKING_URI", isolated_mlflow)
     for cfg in (config, src_config):
         monkeypatch.setattr(cfg, "EXPERIMENT_HISTORY_PATH", isolated_history)
+        monkeypatch.setattr(cfg, "MODEL_PLOTS_DIR", isolated_plots)
         monkeypatch.setattr(cfg, "MLFLOW_TRACKING_URI", isolated_mlflow)
 
 
