@@ -1,36 +1,36 @@
+# BIST-Trend-Forecaster — Production Container (Multi-Arch Slim Python 3.11)
 FROM python:3.11-slim
 
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    DEBIAN_FRONTEND=noninteractive
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    STREAMLIT_SERVER_HEADLESS=true \
+    STREAMLIT_SERVER_PORT=8501 \
+    STREAMLIT_SERVER_ADDRESS=0.0.0.0
 
+# XGBoost / LightGBM OpenMP çalışma zamanı (libgomp1) ve sağlık kontrolü (curl)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libgomp1 curl && \
+    rm -rf /var/lib/apt/lists/*
+
+# Güvenlik: Root olmayan uygulama kullanıcısı
+RUN useradd --create-home --shell /bin/bash appuser
 WORKDIR /app
 
-# OpenMP desteği (XGBoost/LightGBM) ve sağlık kontrolü için curl
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
-
-# Önbellek optimizasyonu için bağımlılıkları önce kopyala
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --upgrade pip && pip install -r requirements.txt
 
-# Uygulama kodlarını ve model dosyalarını kopyala
-COPY src/ ./src/
-COPY models/ ./models/
-COPY data/ ./data/
-COPY app.py .
+COPY --chown=appuser:appuser app.py ./
+COPY --chown=appuser:appuser src/ ./src/
+COPY --chown=appuser:appuser models/ ./models/
+COPY --chown=appuser:appuser data/ ./data/
+COPY --chown=appuser:appuser assets/ ./assets/
+COPY --chown=appuser:appuser .streamlit/ ./.streamlit/
 
-# Güvenlik için non-root kullanıcı
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 USER appuser
-
 EXPOSE 8501
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
     CMD curl --fail http://localhost:8501/_stcore/health || exit 1
 
-ENTRYPOINT ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0"]
-
+CMD ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0"]

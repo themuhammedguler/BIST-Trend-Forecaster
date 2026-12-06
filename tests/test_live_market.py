@@ -11,6 +11,7 @@ from src.live_market import (
     clean_ticker_name,
     fetch_live_quotes,
     is_live_frame_recent,
+    project_intraday_volume,
 )
 
 
@@ -131,3 +132,26 @@ def test_apply_live_quote_to_frames_updates_candle_and_recomputes_indicators():
     assert float(updated_full["low"].iloc[-1]) == 105.0
     assert float(updated_full["volume"].iloc[-1]) == 5_000_000.0
     assert float(updated_proc["rsi"].iloc[-1]) > orig_rsi
+
+
+def test_project_intraday_volume():
+    """Gün içi hacim projeksiyonu BIST seans saatlerine göre doğru ölçeklenmelidir."""
+    # Hafta içi 14:00 (240 / 480 dk = 0.5) -> 2x projeksiyon
+    midday = pd.Timestamp("2026-05-06 14:00:00")
+    assert project_intraday_volume(1_000_000.0, now_tr=midday) == 2_000_000.0
+
+    # Seans başı 10:15 (15 dk < 60 dk taban) -> 8x tavan koruması
+    early = pd.Timestamp("2026-05-06 10:15:00")
+    assert project_intraday_volume(1_000_000.0, now_tr=early) == 8_000_000.0
+
+    # Seans sonrası 19:00 -> 1x (ham hacim korunur)
+    after_hours = pd.Timestamp("2026-05-06 19:00:00")
+    assert project_intraday_volume(1_000_000.0, now_tr=after_hours) == 1_000_000.0
+
+    # Hafta sonu (Cumartesi 14:00) -> 1x
+    saturday = pd.Timestamp("2026-05-09 14:00:00")
+    assert project_intraday_volume(1_000_000.0, now_tr=saturday) == 1_000_000.0
+
+    # Sıfır veya negatif hacim -> 0.0
+    assert project_intraday_volume(0.0, now_tr=midday) == 0.0
+    assert project_intraday_volume(-100.0, now_tr=midday) == 0.0

@@ -67,7 +67,8 @@ def test_evaluate_extended_reports_recall_and_f1():
     proba = np.array([0.1, 0.2, 0.8, 0.9])
     ext = metrics.evaluate_extended(y, proba)
 
-    assert {"recall", "f1", "f1_macro"} <= set(ext.keys())
+    assert {"recall", "f1", "f1_macro", "brier_score"} <= set(ext.keys())
     assert ext["recall"] == pytest.approx(1.0)
     assert ext["f1"] == pytest.approx(1.0)
     assert ext["f1_macro"] == pytest.approx(1.0)
+    assert 0.0 <= ext["brier_score"] < 0.05

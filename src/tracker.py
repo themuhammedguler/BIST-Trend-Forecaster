@@ -8,6 +8,7 @@ gerçekleşen piyasa fiyatlarıyla eşleştirerek başarı karnesini ve somut ge
 
 import json
 import os
+import tempfile
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -54,8 +55,19 @@ def record_prediction(
     records.append(new_entry)
     records.sort(key=lambda r: (r.get("date", ""), r.get("ticker", "")))
 
-    with open(target_path, "w", encoding="utf-8") as f:
-        json.dump(records, f, indent=2, ensure_ascii=False)
+    # Atomik dosya yazımı: yarım yazılmış JSON bozulmasını (race condition) önler
+    target_dir = os.path.dirname(target_path) or "."
+    fd, tmp_file = tempfile.mkstemp(prefix=".audit_", suffix=".tmp", dir=target_dir)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(records, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_file, target_path)
+    except Exception:
+        if os.path.exists(tmp_file):
+            os.unlink(tmp_file)
+        raise
 
     return new_entry
 

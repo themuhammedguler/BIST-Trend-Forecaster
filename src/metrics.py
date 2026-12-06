@@ -4,6 +4,7 @@ import numpy as np
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
+    brier_score_loss,
     f1_score,
     log_loss,
     precision_score,
@@ -36,13 +37,15 @@ def evaluate(y_true, proba, threshold=0.5):
 
 
 def evaluate_extended(y_true, proba, threshold=0.5):
-    """Temel 5 metriğe ek olarak Recall (Duyarlılık), F1-Score ve Macro-F1 hesaplar."""
+    """Temel 5 metriğe ek olarak Recall, F1, Macro-F1 ve Brier kalibrasyon skorunu hesaplar."""
     base = evaluate(y_true, proba, threshold=threshold)
     y_arr = np.asarray(y_true)
-    preds = (np.asarray(proba, dtype=float) >= threshold).astype(int)
+    p_arr = np.asarray(proba, dtype=float)
+    preds = (p_arr >= threshold).astype(int)
     base["recall"] = float(recall_score(y_arr, preds, zero_division=0))
     base["f1"] = float(f1_score(y_arr, preds, zero_division=0))
     base["f1_macro"] = float(f1_score(y_arr, preds, average="macro", zero_division=0))
+    base["brier_score"] = float(brier_score_loss(y_arr, np.clip(p_arr, 0.0, 1.0)))
     return base
 
 

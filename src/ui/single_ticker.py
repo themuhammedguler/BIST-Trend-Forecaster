@@ -23,13 +23,19 @@ from src import (
     model_metadata,
     multi_horizon,
     patterns,
+    rate_limiter,
     risk_sizing,
     session_calendar,
     signals,
     simulator,
     tracker,
 )
-from src.ui.components import get_cached_macro_data, get_prediction_data, load_model
+from src.ui.components import (
+    get_cached_macro_data,
+    get_prediction_data,
+    load_ensemble_model,
+    load_model,
+)
 
 BACKTEST_MONTHS = 6
 
@@ -733,13 +739,28 @@ def render_fundamental_rag_section(
         label_visibility="collapsed",
     )
     if c_ask.button("✨ Sor", key=f"btn_ask_colab_{selected_ticker}"):
-        with st.spinner("Finansal analist yanıt üretiyor..."):
-            ask_res = fundamental_rag.ask_hybrid_analyst(
-                user_q,
-                ticker=selected_ticker,
-                base_url=custom_colab_url,
-            )
-            st.markdown(f"**✨ Model Değerlendirmesi:**\n\n{ask_res.get('answer', '')}")
+        cache_key = (selected_ticker, user_q.strip().lower(), custom_colab_url.strip())
+        answer_cache = st.session_state.setdefault("llm_answer_cache", {})
+        if cache_key in answer_cache:
+            st.markdown(f"**✨ Model Değerlendirmesi (Önbellekten):**\n\n{answer_cache[cache_key]}")
+        else:
+            limiter = rate_limiter.SlidingWindowRateLimiter(max_per_minute=4, max_per_hour=20)
+            req_ts = st.session_state.get("llm_request_timestamps", [])
+            rl_res = limiter.check_and_consume(req_ts)
+            st.session_state["llm_request_timestamps"] = rl_res.updated_timestamps
+            if not rl_res.allowed:
+                st.warning(f"⏳ {rl_res.message}")
+            else:
+                with st.spinner("Finansal analist yanıt üretiyor..."):
+                    ask_res = fundamental_rag.ask_hybrid_analyst(
+                        user_q,
+                        ticker=selected_ticker,
+                        base_url=custom_colab_url,
+                    )
+                    answer_text = ask_res.get("answer", "")
+                    if answer_text:
+                        answer_cache[cache_key] = answer_text
+                    st.markdown(f"**✨ Model Değerlendirmesi:**\n\n{answer_text}")
 
 
 def render_hybrid_decision_card(decision: hybrid_decision.HybridDecision) -> None:
@@ -1387,16 +1408,28 @@ def render_single_ticker_tab(
             )
             render_hybrid_decision_card(decision)
 
-        # Günlük Tahmin Kaydı (Forward Tracking Denetim Defteri) (#53)
-        last_date_str = str(input_data["Date"].iloc[-1]).split()[0]
-        tracker.record_prediction(
-            date=last_date_str,
-            ticker=selected_ticker,
-            signal=1 if prob >= 0.50 else 0,
-            prob=prob,
-            entry_price=current_price,
-        )
+        if is_technical:
+            ens_model = load_ensemble_model()
+            if ens_model is not None and len(ens_model.models) >= 2:
+                try:
+                    votes = ens_model.predict_model_votes(input_data)
+                    vote_parts = []
+                    if "xgboost" in votes:
+                        vote_parts.append(f"🌲 XGBoost: `%{votes['xgboost'] * 100:.1f}`")
+                    if "lightgbm" in votes:
+                        vote_parts.append(f"⚡ LightGBM: `%{votes['lightgbm'] * 100:.1f}`")
+                    if "catboost" in votes:
+                        vote_parts.append(f"🐱 CatBoost: `%{votes['catboost'] * 100:.1f}`")
+                    st.caption(
+                        "🏛️ **Canlı Topluluk Oylaması (Ensemble):** "
+                        + " &nbsp;·&nbsp; ".join(vote_parts)
+                        + f" &nbsp;→&nbsp; **Topluluk: `%{votes['ensemble'] * 100:.1f}`**"
+                    )
+                except Exception:
+                    pass
 
+        # Denetim defteri canlı UI'da salt-okunur (read-only) okunur; resmi yazımları
+        # eşzamanlılık güvenliği için yalnızca otonom daily_forecast.yml atomik olarak yapar.
         if is_technical:
             snap = tracker.get_ticker_audit_snapshot(selected_ticker, price_frame=full_df)
             if snap["completed_1d"] > 0 and snap["hit_rate_1d_pct"] is not None:
