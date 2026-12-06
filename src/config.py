@@ -112,7 +112,11 @@ PROB_THRESHOLD_LOW = 0.47
 
 # LLM ve KAP Bildirim Analizi Yapılandırması (#70)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODELS = (
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.1-flash-lite",
+)
 GEMINI_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "20"))
 
 # Financial Analyst Chatbot & RAG Entegrasyonu

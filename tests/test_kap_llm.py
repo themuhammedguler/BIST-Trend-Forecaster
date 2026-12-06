@@ -202,3 +202,26 @@ def test_analyze_disclosures_with_llm_network_error_fallback(sample_disclosures)
         assert res.provider == "rule_based"
         assert res.error_message is not None
         assert "Ağ koptu" in res.error_message
+
+
+def test_call_gemini_api_falls_back_to_3_1_flash_lite():
+    """Birincil 3.5-flash-lite başarısız olduğunda otomatik 3.1-flash-lite yedeğine düşmeli."""
+    called_urls = []
+    ok_resp = MagicMock()
+    ok_resp.status_code = 200
+    ok_resp.json.return_value = {
+        "candidates": [{"content": {"parts": [{"text": '{"impact_score": 0.40}'}]}}]
+    }
+
+    def fake_post(url, **kwargs):
+        called_urls.append(url)
+        if "gemini-3.5-flash-lite" in url:
+            raise requests.Timeout("3.5-flash-lite timeout")
+        return ok_resp
+
+    with patch("src.kap_llm.requests.post", side_effect=fake_post):
+        out = call_gemini_api("Test prompt", api_key="fake-key-123")
+        assert '{"impact_score": 0.40}' in out
+        assert len(called_urls) == 2
+        assert "gemini-3.5-flash-lite" in called_urls[0]
+        assert "gemini-3.1-flash-lite" in called_urls[1]

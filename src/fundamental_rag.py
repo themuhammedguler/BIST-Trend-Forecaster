@@ -1429,54 +1429,55 @@ def _query_gemini_analyst(
     system_prompt: str,
     timeout: float = 25.0,
 ) -> str | None:
-    """GEMINI_API_KEY yapılandırılmışsa Google Gemini Flash üzerinden analist yanıtı üretir."""
+    """GEMINI_API_KEY varsa 3.5-flash-lite (hata olursa 3.1-flash-lite yedek) ile yanıt üretir."""
     from src import kap_llm
 
     api_key = kap_llm.get_gemini_api_key()
     if not api_key:
         return None
 
-    model_name = getattr(config, "GEMINI_MODEL", "gemini-3.5-flash") or "gemini-3.5-flash"
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model_name}:generateContent?key={api_key}"
-    )
-    gen_config: dict[str, Any] = {
-        "temperature": 0.25,
-        "maxOutputTokens": 2048,
-    }
-    if "lite" not in model_name.lower():
-        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
-
-    payload = json.dumps(
-        {
-            "contents": [
-                {
-                    "parts": [
-                        {"text": f"{system_prompt}\n\n{prompt}"},
-                    ]
-                }
-            ],
-            "generationConfig": gen_config,
+    for model_name in kap_llm.get_gemini_model_chain():
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent?key={api_key}"
+        )
+        gen_config: dict[str, Any] = {
+            "temperature": 0.25,
+            "maxOutputTokens": 2048,
         }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            if resp.status == 200:
-                body = json.loads(resp.read().decode("utf-8"))
-                candidates = body.get("candidates", [])
-                if candidates:
-                    parts = candidates[0].get("content", {}).get("parts", [])
-                    if parts and parts[0].get("text"):
-                        return str(parts[0]["text"]).strip()
-    except Exception as exc:
-        logger.debug("Gemini analist çağrısı başarısız: %s", exc)
+        if "lite" not in model_name.lower():
+            gen_config["thinkingConfig"] = {"thinkingBudget": 0}
+
+        payload = json.dumps(
+            {
+                "contents": [
+                    {
+                        "parts": [
+                            {"text": f"{system_prompt}\n\n{prompt}"},
+                        ]
+                    }
+                ],
+                "generationConfig": gen_config,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if resp.status == 200:
+                    body = json.loads(resp.read().decode("utf-8"))
+                    candidates = body.get("candidates", [])
+                    if candidates:
+                        parts = candidates[0].get("content", {}).get("parts", [])
+                        if parts and parts[0].get("text"):
+                            return str(parts[0]["text"]).strip()
+        except Exception as exc:
+            logger.debug("Gemini analist çağrısı başarısız (%s): %s", model_name, exc)
+            continue
     return None
 
 
