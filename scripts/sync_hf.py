@@ -5,14 +5,27 @@ Hugging Face Spaces'e push ederken ise gerekli YAML frontmatter bloğunu
 otomatik ekleyerek Spaces uygulamasının kesintisiz çalışmasını sağlar.
 """
 
+import os
 import subprocess
 import sys
 
 
 def sync():
     try:
-        tree_sha = subprocess.check_output(["git", "rev-parse", "main^{tree}"]).decode().strip()
-        readme_content = subprocess.check_output(["git", "show", "main:README.md"]).decode("utf-8")
+        hf_token = os.getenv("HF_TOKEN", "").strip()
+        target_remote = (
+            f"https://themuhammedguler:{hf_token}@huggingface.co/spaces/"
+            "themuhammedguler/BIST-Trend-Forecaster"
+            if hf_token
+            else "space"
+        )
+        source_ref = "HEAD" if hf_token else "main"
+        tree_sha = (
+            subprocess.check_output(["git", "rev-parse", f"{source_ref}^{{tree}}"]).decode().strip()
+        )
+        readme_content = subprocess.check_output(["git", "show", f"{source_ref}:README.md"]).decode(
+            "utf-8"
+        )
 
         frontmatter = (
             "---\n"
@@ -52,7 +65,7 @@ def sync():
         new_tree_sha = new_tree_sha.decode().strip()
 
         space_head = (
-            subprocess.check_output(["git", "ls-remote", "space", "refs/heads/main"])
+            subprocess.check_output(["git", "ls-remote", target_remote, "refs/heads/main"])
             .decode()
             .split()[0]
         )
@@ -73,7 +86,7 @@ def sync():
             .strip()
         )
 
-        subprocess.check_call(["git", "push", "space", f"{commit_sha}:refs/heads/main"])
+        subprocess.check_call(["git", "push", target_remote, f"{commit_sha}:refs/heads/main"])
         print("Hugging Face Spaces ile basariyla senkronize edildi!")
     except Exception as e:
         print(f"Hata olustu: {e}", file=sys.stderr)

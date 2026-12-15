@@ -378,6 +378,46 @@ def render_drift_section(df_features):
     if not drift_df.empty:
         st.dataframe(drift_df[["Öznitelik", "Rozet", "PSI", "Öneri"]])
 
+    # Canlı Kavram Kayması (Concept Drift — Son 14 Günlük Gerçekleşen Tahmin İsabeti)
+    st.markdown("---")
+    st.subheader("🎯 Canlı Kavram Kayması (Concept Drift — Son 14 Gün)", anchor=False)
+    try:
+        audit_preds = tracker.load_predictions()
+        price_ref = (
+            pd.read_csv(config.DATA_PATH)
+            if os.path.exists(config.DATA_PATH)
+            else df_features[["Date", "close"]].copy()
+            if {"Date", "close"} <= set(df_features.columns)
+            else pd.DataFrame()
+        )
+        cd_report = drift.evaluate_concept_drift(
+            audit_preds, price_ref, window_days=14, min_samples=10
+        )
+        hit_str = (
+            f"%{cd_report['hit_rate_1d_pct']:.1f}"
+            if cd_report["hit_rate_1d_pct"] is not None
+            else "-"
+        )
+        ret_str = (
+            f"%{cd_report['avg_return_1d_pct']:+.2f}"
+            if cd_report["avg_return_1d_pct"] is not None
+            else "-"
+        )
+        st.markdown(
+            f"**Gerçekleşen Model Sağlığı:** {cd_report['badge']} | "
+            f"**14G 1-Günlük İsabet:** `{hit_str}` | "
+            f"**Ort. Sinyal Getirisi:** `{ret_str}` | "
+            f"**Değerlendirilen Örnek:** `{cd_report['sample_count']}`"
+        )
+        if cd_report["needs_retraining"]:
+            st.error(
+                "🚨 Son 14 günlük gerçekleşen isabet oranı %45 kritik eşiğinin altında! "
+                "Kapalı döngü MLOps otomasyonu (`retrain.yml`) bir sonraki çalışmada "
+                "otomatik Optuna hiperparametre optimizasyonunu (`--tune`) tetikleyecektir."
+            )
+    except Exception:
+        st.caption("Kavram kayması izleme verisi henüz oluşmadı.")
+
     st.markdown("---")
     st.subheader("ℹ️ Model Bilgisi & Mimari Özeti", anchor=False)
     model_meta = model_metadata.load_metadata(config.MODEL_META_PATH)

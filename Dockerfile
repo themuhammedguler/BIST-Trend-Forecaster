@@ -17,18 +17,22 @@ RUN apt-get update && \
 RUN useradd --create-home --shell /bin/bash appuser
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --upgrade pip && pip install -r requirements.txt
+ARG INSTALL_API=false
+
+COPY requirements.txt requirements-api.txt ./
+RUN pip install --upgrade pip && \
+    if [ "$INSTALL_API" = "true" ]; then pip install -r requirements-api.txt; else pip install -r requirements.txt; fi
 
 COPY --chown=appuser:appuser app.py ./
 COPY --chown=appuser:appuser src/ ./src/
+COPY --chown=appuser:appuser api/ ./api/
 COPY --chown=appuser:appuser models/ ./models/
 COPY --chown=appuser:appuser data/ ./data/
 COPY --chown=appuser:appuser assets/ ./assets/
 COPY --chown=appuser:appuser .streamlit/ ./.streamlit/
 
 USER appuser
-EXPOSE 8501
+EXPOSE 8501 8000
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
     CMD curl --fail http://localhost:8501/_stcore/health || exit 1
