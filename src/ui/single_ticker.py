@@ -9,6 +9,7 @@ import streamlit as st
 
 from src import (
     backtest,
+    calibration,
     colab_llm,
     config,
     drift,
@@ -138,6 +139,177 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
         f"{cost_text}"
         "Geçmiş performans gelecekteki sonuçları garanti etmez."
     )
+
+    # Kurumsal Risk Metrikleri Şeridi (CAGR / Sortino / Calmar)
+    s_m = result.strategy
+    bh_m = result.buy_hold
+    sortino_txt = f"{s_m['sortino']:.2f}" if np.isfinite(s_m["sortino"]) else "-"
+    bh_sort_txt = f"{bh_m['sortino']:.2f}" if np.isfinite(bh_m["sortino"]) else "-"
+    calmar_txt = f"{s_m['calmar']:.2f}" if np.isfinite(s_m["calmar"]) else "-"
+    bh_calm_txt = f"{bh_m['calmar']:.2f}" if np.isfinite(bh_m["calmar"]) else "-"
+    st.markdown(
+        f"**Kurumsal Risk Özeti:** "
+        f"CAGR `%{s_m['cagr'] * 100:+.1f}` *(Al-Tut: %{bh_m['cagr'] * 100:+.1f})* · "
+        f"Sortino `{sortino_txt}` *(Al-Tut: {bh_sort_txt})* · "
+        f"Calmar `{calmar_txt}` *(Al-Tut: {bh_calm_txt})*"
+    )
+
+    with st.expander(
+        "🎚️ Güven Eşiği Hassasiyet Taraması (Threshold Sweep) & Olasılık Kalibrasyonu",
+        expanded=False,
+    ):
+        sweep_df = backtest.sweep_confidence_thresholds(window, probs, cost=cost)
+        st.dataframe(sweep_df, width="stretch", hide_index=True)
+
+        if "next_close" in window.columns and window["next_close"].notna().sum() >= 10:
+            valid_mask = window["next_close"].notna().to_numpy()
+            y_real = (
+                window.loc[valid_mask, "next_close"].to_numpy(dtype=float)
+                > window.loc[valid_mask, "close"].to_numpy(dtype=float)
+            ).astype(int)
+            p_real = np.asarray(probs, dtype=float)[valid_mask]
+            cal_stats = calibration.evaluate_calibration(y_real, p_real)
+            rel_df, _ = calibration.compute_reliability_curve(y_real, p_real, n_bins=6)
+            st.markdown(
+                f"**Olasılık Kalibrasyonu:** Brier Skoru `{cal_stats['raw_brier']:.4f}` "
+                f"*(< 0.25 yazı-turadan iyi)* · "
+                f"Beklenen Kalibrasyon Hatası (ECE) `{cal_stats['raw_ece']:.4f}`"
+            )
+            if not rel_df.empty:
+                fig_rel = go.Figure()
+                fig_rel.add_trace(
+                    go.Scatter(
+                        x=[0.35, 0.65],
+                        y=[0.35, 0.65],
+                        mode="lines",
+                        name="Mükemmel Kalibrasyon (y=x)",
+                        line={"color": "#6b7280", "dash": "dash"},
+                    )
+                )
+                fig_rel.add_trace(
+                    go.Scatter(
+                        x=rel_df["mean_predicted"],
+                        y=rel_df["observed_rate"],
+                        mode="lines+markers",
+                        name="Model Kalibrasyonu",
+                        line={"color": "#38bdf8", "width": 2.5},
+                        text=[f"n={c}" for c in rel_df["count"]],
+                    )
+                )
+                fig_rel.update_layout(
+                    height=260,
+                    margin=dict(l=10, r=10, t=25, b=10),
+                    xaxis_title="Tahmin Edilen Olasılık",
+                    yaxis_title="Gerçekleşen Yükseliş Oranı",
+                )
+                st.plotly_chart(fig_rel, width="stretch", config=PLOTLY_CONFIG)
+
+    with st.expander(
+        "🏆 BIST 30 Örneklem Dışı Walk-Forward Portföy Backtesti (Top-K vs. XU100)",
+        expanded=False,
+    ):
+        st.caption(
+            "Yalnızca modelin eğitim kesiminden sonraki örneklem dışı (out-of-sample) günlerde, "
+            "her gün güven eşiğini geçen en yüksek olasılıklı ilk K BIST 30 hissesine maliyetli "
+            "(komisyon + kayma) yatırım simülasyonu yürütür."
+        )
+        pk1, pk2 = st.columns(2)
+        top_k = pk1.slider("Günlük Maks. Hisse Sayısı (Top-K)", 1, 10, 5, key="wf_port_top_k")
+        port_cost = (
+            pk2.slider(
+                "Portföy İşlem Maliyeti (bps / binde)",
+                0,
+                30,
+                max(10, int(round(cost * 10000))),
+                key="wf_port_cost_bps",
+            )
+            / 10000.0
+        )
+        if st.button("▶️ BIST 30 Portföy Backtestini Çalıştır", key="run_wf_port_btn"):
+            if not os.path.exists(config.DATA_PATH):
+                st.warning("Tarihsel BIST 30 veri seti bulunamadı.")
+            else:
+                with st.spinner("Örneklem dışı BIST 30 portföy backtesti hesaplanıyor..."):
+                    raw_all = pd.read_csv(config.DATA_PATH)
+                    macro_tbl = features.extract_macro_table(raw_all)
+                    proc_all = features.add_features(raw_all, drop_incomplete_target=False)
+                    meta_info = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
+                    cutoff_str = meta_info.get("data_cutoff_date")
+                    if cutoff_str:
+                        oos_df = proc_all[proc_all["Date"] >= pd.to_datetime(cutoff_str)].copy()
+                    else:
+                        oos_df = backtest.recent_window(proc_all, months=6)
+
+                    if len(oos_df) < 30:
+                        st.info("Örneklem dışı portföy testi için yeterli veri yok.")
+                    else:
+                        X_oos = features.align_model_features(model, oos_df)
+                        oos_df["prob"] = model.predict_proba(X_oos)[:, 1]
+                        xu_ret = (
+                            macro_tbl["xu100_ret"]
+                            if macro_tbl is not None and "xu100_ret" in macro_tbl.columns
+                            else None
+                        )
+                        port_res = backtest.run_portfolio_backtest(
+                            oos_df,
+                            prob_col="prob",
+                            threshold=threshold,
+                            top_k=top_k,
+                            cost=port_cost,
+                            xu100_returns=xu_ret,
+                        )
+                        fig_p = go.Figure()
+                        fig_p.add_trace(
+                            go.Scatter(
+                                x=port_res.curve.index,
+                                y=port_res.curve["strategy"] * 100,
+                                mode="lines",
+                                name=f"AI Top-{top_k} Portföyü (Net)",
+                                line={"color": "#22c55e", "width": 2.5},
+                            )
+                        )
+                        fig_p.add_trace(
+                            go.Scatter(
+                                x=port_res.curve.index,
+                                y=port_res.curve["equal_weight_bist30"] * 100,
+                                mode="lines",
+                                name="BIST 30 Eşit Ağırlık",
+                                line={"color": "#94a3b8", "dash": "dot"},
+                            )
+                        )
+                        if "xu100" in port_res.curve.columns:
+                            fig_p.add_trace(
+                                go.Scatter(
+                                    x=port_res.curve.index,
+                                    y=port_res.curve["xu100"] * 100,
+                                    mode="lines",
+                                    name="XU100 Al-Tut",
+                                    line={"color": "#f59e0b", "dash": "dash"},
+                                )
+                            )
+                        fig_p.update_layout(
+                            height=320,
+                            yaxis_title="Kümülatif Net Getiri (%)",
+                            hovermode="x unified",
+                        )
+                        st.plotly_chart(fig_p, width="stretch", config=PLOTLY_CONFIG)
+
+                        pm1, pm2, pm3, pm4 = st.columns(4)
+                        ew_ret = port_res.equal_weight["total_return"] * 100
+                        pm1.metric(
+                            "Portföy Net Getiri",
+                            f"%{port_res.strategy['total_return'] * 100:+.2f}",
+                            delta=f"BIST 30 EA: %{ew_ret:+.2f}",
+                        )
+                        ps_s = port_res.strategy["sharpe"]
+                        pm2.metric("Portföy Sharpe", f"{ps_s:.2f}" if np.isfinite(ps_s) else "-")
+                        ps_so = port_res.strategy["sortino"]
+                        pm3.metric("Portföy Sortino", f"{ps_so:.2f}" if np.isfinite(ps_so) else "-")
+                        pm4.metric(
+                            "Maks. Düşüş",
+                            f"%{port_res.strategy['max_drawdown'] * 100:.2f}",
+                            delta=f"Ort. Hisse: {port_res.avg_positions:.1f}",
+                        )
 
     with st.expander("💡 Bu Kıyaslama Grafiği Nasıl Okunmalı?", expanded=False):
         st.markdown(

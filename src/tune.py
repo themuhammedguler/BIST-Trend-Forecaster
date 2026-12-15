@@ -2,6 +2,7 @@
 # Optuna ile XGBoost hiperparametre optimizasyonu
 import numpy as np
 import optuna
+import pandas as pd
 import xgboost as xgb
 
 try:
@@ -10,11 +11,13 @@ try:
 except ImportError:
     from src import metrics, mlflow_tracking
 
-# model_train.py'deki manuel parametreler: optimizasyon bu noktadan başlar
+# model_train.py'deki v4.0 düzenlileştirilmiş parametreler (24 öznitelik + time-decay için kalibre)
 DEFAULT_PARAMS = {
     "n_estimators": 200,
     "learning_rate": 0.03,
-    "max_depth": 6,
+    "max_depth": 4,
+    "min_child_weight": 10,
+    "reg_lambda": 2.0,
     "subsample": 0.8,
     "colsample_bytree": 0.8,
 }
@@ -67,6 +70,31 @@ def time_series_folds(dates, n_splits=3):
         yield train_idx, val_idx
 
 
+# Zaman ağırlıklı eğitim (exponential time-decay) için varsayılan yarı ömür (gün)
+DEFAULT_HALF_LIFE_DAYS = 730.0
+
+
+def compute_time_decay_weights(dates, half_life_days: float | None = None) -> np.ndarray:
+    """Yakın dönem piyasa rejimine daha yüksek ağırlık veren üstel zaman sönümleme vektörü.
+
+    half_life_days <= 0 veya None ise tüm satırlara eşit 1.0 ağırlık döndürür.
+    Ağırlıklar ortalaması 1.0 olacak şekilde normalize edilir; böylece ağaç düğüm
+    eşikleri (min_child_weight) ve öğrenme oranı ölçeği korunur.
+    """
+    n = len(dates)
+    if n == 0:
+        return np.array([], dtype=float)
+    if half_life_days is None or float(half_life_days) <= 0.0:
+        return np.ones(n, dtype=float)
+
+    ts = pd.to_datetime(pd.Series(dates)).reset_index(drop=True)
+    max_dt = ts.max()
+    age_days = (max_dt - ts).dt.days.clip(lower=0).to_numpy(dtype=float)
+    raw = np.power(0.5, age_days / float(half_life_days))
+    mean_w = float(raw.mean())
+    return raw / mean_w if mean_w > 0 else np.ones(n, dtype=float)
+
+
 def class_weight_params(y, balance):
     """balance=True ise eğitim etiketlerinden scale_pos_weight üretir."""
     if not balance:
@@ -82,22 +110,29 @@ def make_objective(
     metric="accuracy",
     balance_classes=False,
     log_mlflow=False,
+    half_life_days: float | None = None,
 ):
     """Zaman serisi CV'sindeki seçilen metriğin ortalamasını maksimize eden objective fonksiyonu."""
     if metric not in METRICS:
         raise ValueError(f"Bilinmeyen metric: {metric!r}. Seçenekler: {', '.join(METRICS)}")
     folds = list(time_series_folds(dates, n_splits))
+    dates_series = pd.Series(dates).reset_index(drop=True)
 
     def objective(trial):
         params = suggest_params(trial)
         scores = []
         for step, (train_idx, val_idx) in enumerate(folds):
             y_train = y.iloc[train_idx]
-            # Ağırlık yalnızca bu katın eğitim etiketlerinden hesaplanır (sızıntı yok)
+            # Ağırlık yalnızca bu katın eğitim tarih/etiketlerinden hesaplanır (sızıntı yok)
+            sw = (
+                compute_time_decay_weights(dates_series.iloc[train_idx], half_life_days)
+                if half_life_days and half_life_days > 0
+                else None
+            )
             model = xgb.XGBClassifier(
                 **params, **FIXED_PARAMS, **class_weight_params(y_train, balance_classes)
             )
-            model.fit(X.iloc[train_idx], y_train)
+            model.fit(X.iloc[train_idx], y_train, sample_weight=sw)
             proba = model.predict_proba(X.iloc[val_idx])[:, 1]
             scores.append(metrics.evaluate(y.iloc[val_idx], proba)[metric])
 
@@ -129,6 +164,7 @@ def run_study(
     metric="accuracy",
     balance_classes=False,
     log_mlflow=False,
+    half_life_days: float | None = None,
 ):
     """
     Optuna çalışmasını başlatır ve tamamlanmış study nesnesini döndürür.
@@ -141,10 +177,20 @@ def run_study(
     )
     study.set_user_attr("metric", metric)
     study.set_user_attr("balance_classes", balance_classes)
+    study.set_user_attr("half_life_days", half_life_days)
     # Mevcut manuel parametreleri ilk deneme olarak ekle (baseline)
     study.enqueue_trial(DEFAULT_PARAMS)
     study.optimize(
-        make_objective(X, y, dates, n_splits, metric, balance_classes, log_mlflow=log_mlflow),
+        make_objective(
+            X,
+            y,
+            dates,
+            n_splits,
+            metric,
+            balance_classes,
+            log_mlflow=log_mlflow,
+            half_life_days=half_life_days,
+        ),
         n_trials=n_trials,
         timeout=timeout,
     )
