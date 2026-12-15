@@ -323,6 +323,53 @@ def train_model(
         else:
             model_params = params if "params" in locals() else {"model_type": model_type}
             print("🛡️ Mevcut canlı Champion ağırlıkları diskte korundu (yeni model yazılmadı).")
+            # Veri seti güncellendiğinde mevcut Champion'ın yeni zamansal test kesitindeki
+            # gerçek ölçümlerini meta-veri ve grafiklere yansıt (UI ve CI tutarlılığı için).
+            if champion_model is not None and decision.champion_scores is not None:
+                existing_meta = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
+                booster_features = (
+                    list(champion_model.get_booster().feature_names)
+                    if hasattr(champion_model, "get_booster")
+                    and champion_model.get_booster().feature_names
+                    else None
+                )
+                champ_features = (
+                    existing_meta.get("features") or booster_features or list(config.FEATURES)
+                )
+                X_champ_aligned = features.align_model_features(champion_model, X_test)
+                champ_proba = champion_model.predict_proba(X_champ_aligned)[:, 1]
+                champ_eval_scores = metrics.evaluate(y_test, champ_proba)
+                refreshed_meta = model_metadata.build_metadata(
+                    cutoff_date=cutoff_str,
+                    train_rows=len(X_train),
+                    test_rows=len(X_test),
+                    test_accuracy=champ_eval_scores["accuracy"],
+                    metrics=champ_eval_scores,
+                    features=champ_features,
+                    best_params=existing_meta.get("best_params") or {"model_type": "xgboost"},
+                    version=existing_meta.get("version", "1.0"),
+                    trained_at=existing_meta.get("trained_at"),
+                )
+                model_metadata.save_metadata(refreshed_meta, config.MODEL_META_PATH)
+                print(
+                    "✅ Mevcut Champion meta-verisi güncel test kesitine göre yenilendi: "
+                    f"{config.MODEL_META_PATH} "
+                    f"(Kesim: {cutoff_str}, Doğruluk: {champ_eval_scores['accuracy']:.4f})"
+                )
+                artifact_paths.append(config.MODEL_META_PATH)
+
+                plots_dir = os.path.join(models_dir, "plots")
+                try:
+                    champ_imp = (
+                        dict(zip(champ_features, champion_model.feature_importances_))
+                        if hasattr(champion_model, "feature_importances_")
+                        else importance
+                    )
+                    mlflow_tracking.generate_evaluation_plots(
+                        y_test, champ_proba, champ_imp, plots_dir
+                    )
+                except Exception as exc:
+                    print(f"⚠️ Champion değerlendirme grafikleri yenilenemedi: {exc}")
 
         # 9. MLflow Kayıt + Hafif JSON Deney Tarihçesi
         mlflow_info = mlflow_tracking.log_training_run_details(
