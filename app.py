@@ -320,30 +320,8 @@ for nav_key, nav_title in NAV_ITEMS:
     )
 
 selected_view = st.session_state["sidebar_analysis_view"]
-
-# Yan Menü: Sinyal & Strateji Ayarları
-st.sidebar.header("Sinyal & Strateji Ayarları")
-min_confidence = st.sidebar.slider(
-    "Minimum Güven Eşiği",
-    min_value=0.51,
-    max_value=0.70,
-    value=config.PROB_THRESHOLD_HIGH,
-    step=0.01,
-    help="Olasılık bu eşiğin üzerinde (ya da 1 - eşik altında) değilse sinyal nötr gösterilir.",
-)
-prob_low, prob_high = signals.symmetric_band(min_confidence)
-
-commission_rate = st.sidebar.slider(
-    "Komisyon & Kayma Oranı (%)",
-    min_value=0.0,
-    max_value=0.50,
-    value=0.0,
-    help=(
-        "Pozisyon değişimlerinde (alım veya satım) düşülecek işlem maliyeti "
-        "(BIST ortalaması ~%0.10)."
-    ),
-)
-cost = commission_rate / 100.0
+prob_low, prob_high = signals.symmetric_band(config.PROB_THRESHOLD_HIGH)
+cost = 0.0
 
 
 def _render_single_ticker_tab_safe():

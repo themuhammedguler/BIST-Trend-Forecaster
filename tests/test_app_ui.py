@@ -225,7 +225,8 @@ def test_min_confidence_slider_widens_neutral_band(patched_download, fixed_proba
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
 
-    slider = at.sidebar.slider[0]
+    slider = at.slider(key="min_confidence_slider")
+    assert len(at.sidebar.slider) == 0
     assert slider.value == pytest.approx(0.53)
     assert any("YÜKSELİŞ" in e.value for e in at.success)
 
@@ -297,7 +298,7 @@ def test_backtest_uses_selected_confidence_threshold(patched_download, fixed_pro
     at.run()
     assert _backtest_table(at).loc["Model Stratejisi", "Toplam Getiri (%)"] > 0
 
-    at.sidebar.slider[0].set_value(0.60).run()
+    at.slider(key="min_confidence_slider").set_value(0.60).run()
     assert _backtest_table(at).loc["Model Stratejisi", "Toplam Getiri (%)"] == 0
 
 
@@ -323,8 +324,8 @@ def test_backtest_commission_slider_reduces_net_return(patched_download, fixed_p
     table_gross = _backtest_table(at)
     gross_return = table_gross.loc["Model Stratejisi", "Toplam Getiri (%)"]
 
-    # Komisyon slider'ı ayarlanır (0.20%)
-    at.sidebar.slider[1].set_value(0.20).run()
+    # Komisyon slider'ı Backtest bölümünden ayarlanır (0.20%)
+    at.slider(key="commission_rate_slider").set_value(0.20).run()
 
     table_net = _backtest_table(at)
     net_return = table_net.loc["Model Stratejisi", "Toplam Getiri (%)"]
@@ -537,7 +538,7 @@ def test_rerun_with_same_ticker_is_served_from_cache(counted_download):
     at.run()
     assert counted_download == ["AKBNK.IS"]
 
-    at.sidebar.slider[0].set_value(0.60).run()
+    at.slider(key="min_confidence_slider").set_value(0.60).run()
 
     assert list(at.exception) == []
     assert counted_download == ["AKBNK.IS"]
