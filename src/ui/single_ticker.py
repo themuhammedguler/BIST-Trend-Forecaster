@@ -749,9 +749,13 @@ def render_fundamental_rag_section(
             f"canlı RAG analizini başlatabilirsiniz.*"
         )
 
-    # 📐 v2.0 Derin Kantitatif Karne (DuPont ROE + Altman Z-Skoru + DCF + Temettü)
-    st.markdown("---")
-    st.markdown("#### 📐 v2.0 Derin Kantitatif Karne (DuPont ROE • Altman Z • DCF • Temettü)")
+
+def render_quant_and_macro_section(selected_ticker: str) -> None:
+    """Derin Kantitatif Karne (DuPont/Altman Z/DCF/Temettü) ve Makro Şok Simülatörü."""
+    st.subheader(
+        "Derin Kantitatif Karne (DuPont ROE • Altman Z • DCF • Temettü)",
+        anchor=False,
+    )
     quant_data = fundamental_rag.fetch_quant_metrics(selected_ticker)
     dup = quant_data.get("dupont", {})
     alt = quant_data.get("altman_z", {})
@@ -803,9 +807,9 @@ def render_fundamental_rag_section(
     )
     st.caption(f"👑 **Temettü Sınıfı:** {div.get('category', '—')} — {div.get('takeaway', '')}")
 
-    # 🌪️ v2.0 Makroekonomik Şok & Tornado Duyarlılık Simülatörü
+    # Makroekonomik Şok & Tornado Duyarlılık Simülatörü
     st.markdown("---")
-    st.markdown("#### 🌪️ Makroekonomik Şok & Tornado Duyarlılık Simülatörü (v2.0)")
+    st.subheader("Makroekonomik Şok & Tornado Duyarlılık Simülatörü", anchor=False)
     s_col1, s_col2, s_col3 = st.columns(3)
     with s_col1:
         usd_shock = st.slider(
@@ -874,9 +878,7 @@ def render_fundamental_rag_section(
         xaxis=dict(fixedrange=True),
         yaxis=dict(fixedrange=True),
     )
-    st.plotly_chart(tornado_fig, width="stretch", config=PLOTLY_CONFIG)
-
-    # ⚖️ v2.0 Eşler Arası (Peer-to-Peer) Rakip Kıyaslama Matrisi
+    st.plotly_chart(tornado_fig, width="stretch", config=LOCKED_PLOTLY_CONFIG)
 
 
 def render_peer_comparison_section(selected_ticker: str) -> None:
@@ -1517,6 +1519,7 @@ def render_single_ticker_tab(
     """Tek hisse senedi detay analizi sekmesini oluşturur."""
     v = active_view.lower()
     is_rag = "bilanço" in v or "colab" in v or "kurumsal" in v or "rag" in v or "chatbot" in v
+    is_quant = "kantitatif" in v or "makro" in v or "şok" in v
     is_peer = "rakip" in v or "peer" in v or "kıyaslama" in v
     is_kap = "kap" in v
     is_paper = "paper" in v or "simülatör" in v
@@ -1524,7 +1527,9 @@ def render_single_ticker_tab(
         "audit" in v or "doğrulama" in v or "forward" in v or "takip" in v or "başarı" in v
     )
     is_drift = "drift" in v or "sapma" in v or "psi" in v
-    is_technical = not (is_rag or is_peer or is_kap or is_paper or is_tracking or is_drift)
+    is_technical = not (
+        is_rag or is_quant or is_peer or is_kap or is_paper or is_tracking or is_drift
+    )
 
     model = load_model()
     with st.spinner(f"{selected_ticker} verileri analiz ediliyor..."):
@@ -1653,6 +1658,8 @@ def render_single_ticker_tab(
         # Her menü öğesi kendine özel tam sayfa olarak render edilir (açılır/kapanır kutu olmadan)
         if is_rag:
             render_fundamental_rag_section(selected_ticker, report=report)
+        elif is_quant:
+            render_quant_and_macro_section(selected_ticker)
         elif is_peer:
             render_peer_comparison_section(selected_ticker)
         elif is_kap:
