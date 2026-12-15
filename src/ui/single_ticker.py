@@ -610,7 +610,7 @@ def render_kap_llm_section(
             f"(ihale, SPK tedbiri, geri alım vb.) bulunmamaktadır. Şirketin güncel dönem "
             f"**Bilanço Görünümü: {report.badge}** (F/K: `{pe_val}`, PD/DD: `{pb_val}`).\n\n"
             f"Dönemsel kârlılık, büyüme katalizörleri ve risk faktörleri için sol menüdeki "
-            f"**'🏢 Kurumsal Bilanço & Chatbot'** sekmesini inceleyebilirsiniz."
+            f"**'🏢 Temel Analiz & Bilanço Asistanı'** sekmesini inceleyebilirsiniz."
         )
 
     if analysis.error_message:
@@ -1555,7 +1555,7 @@ def render_single_ticker_tab(
     prob_low: float,
     prob_high: float,
     cost: float = 0.0,
-    active_view: str = "📈 Teknik Model & Grafikler",
+    active_view: str = "📈 Teknik Tahmin & Grafikler",
     *args,
     **kwargs,
 ):
