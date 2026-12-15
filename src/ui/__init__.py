@@ -1,5 +1,6 @@
 """UI modülleri ve görsel arayüz bileşenleri paketi."""
 
+from src.ui import palette
 from src.ui.components import (
     SCAN_COLUMN_CONFIG,
     get_cached_macro_data,
@@ -18,6 +19,7 @@ __all__ = [
     "get_cached_market_scan",
     "get_prediction_data",
     "load_model",
+    "palette",
     "render_market_scanner_tab",
     "render_safely",
     "render_sidebar_model_info",

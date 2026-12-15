@@ -175,10 +175,11 @@ def generate_evaluation_plots(
     out_path.mkdir(parents=True, exist_ok=True)
     saved: list[str] = []
 
-    bg_color = "#0B1120"
-    panel_color = "#0F172A"
-    text_color = "#F1F5F9"
-    muted_color = "#94A3B8"
+    bg_color = "#0E141B"
+    panel_color = "#161F28"
+    text_color = "#F2EDE4"
+    muted_color = "#9CA39B"
+    border_color = "#2C3B49"
 
     y_arr = np.asarray(y_true)
     preds = (np.asarray(proba, dtype=float) >= 0.5).astype(int)
@@ -196,11 +197,11 @@ def generate_evaluation_plots(
     ax_cm.set_title("BIST 30 Test Seti — Karışıklık Matrisi", color=text_color, pad=12)
     ax_cm.tick_params(colors=text_color)
     for spine in ax_cm.spines.values():
-        spine.set_color("#1E293B")
+        spine.set_color(border_color)
     thresh = cm.max() / 2.0 if cm.size else 0.0
     for i in range(2):
         for j in range(2):
-            txt_col = "#0B1120" if cm[i, j] < thresh else "#F8FAFC"
+            txt_col = "#0E141B" if cm[i, j] < thresh else "#F2EDE4"
             ax_cm.text(
                 j,
                 i,
@@ -229,13 +230,13 @@ def generate_evaluation_plots(
         fig_fi, ax_fi = plt.subplots(figsize=(7.2, 5.2), dpi=130)
         fig_fi.patch.set_facecolor(bg_color)
         ax_fi.set_facecolor(panel_color)
-        ax_fi.barh(labels, vals, color="#38BDF8", edgecolor="#0284C7", linewidth=0.6)
+        ax_fi.barh(labels, vals, color="#5B9AA0", edgecolor="#D49B54", linewidth=0.7)
         ax_fi.set_xlabel("Önem Skoru (Gain / Importance)", color=muted_color)
         ax_fi.set_title("XGBoost Öznitelik Önem Sıralaması (Top 20)", color=text_color, pad=10)
         ax_fi.tick_params(colors=text_color, labelsize=9)
-        ax_fi.grid(axis="x", linestyle="--", color="#334155", alpha=0.5)
+        ax_fi.grid(axis="x", linestyle="--", color=border_color, alpha=0.6)
         for spine in ax_fi.spines.values():
-            spine.set_color("#1E293B")
+            spine.set_color(border_color)
         fig_fi.tight_layout()
         fi_file = str(out_path / "feature_importance.png")
         fig_fi.savefig(fi_file, facecolor=bg_color)

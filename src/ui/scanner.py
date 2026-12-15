@@ -16,6 +16,7 @@ from src import (
     risk_sizing,
     scanner,
 )
+from src.ui import palette
 from src.ui.components import SCAN_COLUMN_CONFIG, get_cached_market_scan
 
 PLOTLY_CONFIG: dict[str, object] = {
@@ -57,8 +58,9 @@ def render_market_scanner_tab():
         gainers_html = " &nbsp;•&nbsp; ".join(top_gainers)
         losers_html = " &nbsp;•&nbsp; ".join(top_losers)
         box_style = (
-            "background: rgba(15, 23, 42, 0.7); "
-            "border: 1px solid rgba(56, 189, 248, 0.3); "
+            f"background: {palette.BG_SURFACE}; "
+            f"border: 1px solid {palette.BORDER_SUBTLE}; "
+            f"border-left: 4px solid {palette.ACCENT_OCHRE}; "
             "border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; "
             "font-size: 0.86rem;"
         )
@@ -66,14 +68,14 @@ def render_market_scanner_tab():
             f"""
             <div style="{box_style}">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <span style="color: #38BDF8; font-weight: 700;">
+                    <span style="color: {palette.ACCENT_OCHRE_LIGHT}; font-weight: 700;">
                         🔴 BIST CANLI PİYASA NABZI (0 GECİKME)
                     </span>
-                    <span style="color: #94A3B8; font-size: 0.78rem;">
+                    <span style="color: {palette.TEXT_MUTED}; font-size: 0.78rem;">
                         Anlık Son Fiyat & Değişim
                     </span>
                 </div>
-                <div style="color: #F1F5F9; line-height: 1.6;">
+                <div style="color: {palette.TEXT_PRIMARY}; line-height: 1.6;">
                     🚀 <strong>Günün Liderleri:</strong> {gainers_html}<br/>
                     ⚠️ <strong>En Çok Gerileyenler:</strong> {losers_html}
                 </div>
@@ -348,15 +350,15 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
             with w1:
                 st.markdown(
                     f"**Ortalama Model Güveni:**<br>"
-                    f"<span style='font-size:1.15rem; font-weight:800; color:#10B981;'>"
-                    f"%{avg_prob:.1f}</span>",
+                    f"<span style='font-size:1.15rem; font-weight:800; "
+                    f"color:{palette.BULL_MAIN};'>%{avg_prob:.1f}</span>",
                     unsafe_allow_html=True,
                 )
             with w2:
                 st.markdown(
                     f"**Günün Ortalama Getirisi:**<br>"
-                    f"<span style='font-size:1.15rem; font-weight:800; color:#38BDF8;'>"
-                    f"%{avg_chg:+.2f}</span>",
+                    f"<span style='font-size:1.15rem; font-weight:800; "
+                    f"color:{palette.ACCENT_PEACOCK_LIGHT};'>%{avg_chg:+.2f}</span>",
                     unsafe_allow_html=True,
                 )
             with w3:

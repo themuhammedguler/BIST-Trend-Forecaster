@@ -31,6 +31,7 @@ from src import (
     simulator,
     tracker,
 )
+from src.ui import palette
 from src.ui.components import (
     get_cached_macro_data,
     get_prediction_data,
@@ -64,8 +65,8 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
 
     fig = go.Figure()
     for column, name, color in (
-        ("strategy", "Model Stratejisi", "#1f77b4"),
-        ("buy_hold", "Al ve Tut", "#7f7f7f"),
+        ("strategy", "Model Stratejisi", palette.ACCENT_PEACOCK),
+        ("buy_hold", "Al ve Tut", palette.NEUTRAL_LINE),
     ):
         fig.add_trace(
             go.Scatter(
@@ -88,7 +89,7 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
                 y=result_kelly.curve["strategy"] * 100,
                 mode="lines",
                 name="Model (Kelly Dinamik)",
-                line={"color": "#2ca02c", "dash": "dot"},
+                line={"color": palette.BULL_MAIN, "dash": "dot"},
             )
         )
 
@@ -183,7 +184,7 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
                         y=[0.35, 0.65],
                         mode="lines",
                         name="Mükemmel Kalibrasyon (y=x)",
-                        line={"color": "#6b7280", "dash": "dash"},
+                        line={"color": palette.NEUTRAL_LINE, "dash": "dash"},
                     )
                 )
                 fig_rel.add_trace(
@@ -192,7 +193,7 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
                         y=rel_df["observed_rate"],
                         mode="lines+markers",
                         name="Model Kalibrasyonu",
-                        line={"color": "#38bdf8", "width": 2.5},
+                        line={"color": palette.ACCENT_PEACOCK, "width": 2.5},
                         text=[f"n={c}" for c in rel_df["count"]],
                     )
                 )
@@ -265,7 +266,7 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
                                 y=port_res.curve["strategy"] * 100,
                                 mode="lines",
                                 name=f"AI Top-{top_k} Portföyü (Net)",
-                                line={"color": "#22c55e", "width": 2.5},
+                                line={"color": palette.BULL_MAIN, "width": 2.5},
                             )
                         )
                         fig_p.add_trace(
@@ -274,7 +275,7 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
                                 y=port_res.curve["equal_weight_bist30"] * 100,
                                 mode="lines",
                                 name="BIST 30 Eşit Ağırlık",
-                                line={"color": "#94a3b8", "dash": "dot"},
+                                line={"color": palette.NEUTRAL_LINE, "dash": "dot"},
                             )
                         )
                         if "xu100" in port_res.curve.columns:
@@ -284,7 +285,7 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
                                     y=port_res.curve["xu100"] * 100,
                                     mode="lines",
                                     name="XU100 Al-Tut",
-                                    line={"color": "#f59e0b", "dash": "dash"},
+                                    line={"color": palette.ACCENT_OCHRE, "dash": "dash"},
                                 )
                             )
                         fig_p.update_layout(
@@ -484,7 +485,7 @@ def render_drift_section(df_features):
                 y=hist_df["Doğruluk (%)"],
                 mode="lines+markers",
                 name="Test Doğruluğu (%)",
-                line=dict(color="#10B981", width=2.5),
+                line=dict(color=palette.BULL_MAIN, width=2.5),
             )
         )
         fig_hist.add_trace(
@@ -493,7 +494,7 @@ def render_drift_section(df_features):
                 y=hist_df["ROC-AUC (%)"],
                 mode="lines+markers",
                 name="ROC-AUC (%)",
-                line=dict(color="#38BDF8", width=2.2),
+                line=dict(color=palette.ACCENT_PEACOCK, width=2.2),
             )
         )
         fig_hist.add_trace(
@@ -502,7 +503,7 @@ def render_drift_section(df_features):
                 y=hist_df["Macro-F1 (%)"],
                 mode="lines+markers",
                 name="Macro-F1 (%)",
-                line=dict(color="#F59E0B", width=2.0, dash="dot"),
+                line=dict(color=palette.ACCENT_OCHRE, width=2.0, dash="dot"),
             )
         )
         fig_hist.update_layout(
@@ -655,20 +656,21 @@ def render_fundamental_rag_section(
     chatbot_link = fundamental_rag.build_chatbot_deeplink(selected_ticker)
 
     box_style = (
-        "background-color: #0F131D; border: 1px solid #1A2233; "
+        f"background-color: {palette.BG_SURFACE}; border: 1px solid {palette.BORDER_SUBTLE}; "
+        f"border-left: 4px solid {palette.ACCENT_OCHRE}; "
         "border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; "
         "display: flex; justify-content: space-between; align-items: center; "
         "flex-wrap: wrap; gap: 8px;"
     )
     btn_style = (
-        "background-color: #2563EB; color: #FFFFFF; font-weight: 600; "
+        f"background-color: {palette.ACCENT_OCHRE}; color: {palette.BG_CANVAS}; font-weight: 700; "
         "font-size: 0.82rem; padding: 6px 14px; border-radius: 6px; "
         "text-decoration: none; display: inline-block;"
     )
     st.markdown(
         f"""
         <div style="{box_style}">
-            <span style="color: #F8FAFC; font-size: 0.90rem;">
+            <span style="color: {palette.TEXT_PRIMARY}; font-size: 0.90rem;">
                 🏢 <strong>{selected_ticker}</strong> için KAP raporları, bilanço ve dipnotları
                 analiz eden yapay zeka asistanına soru sorun.
             </span>
@@ -850,7 +852,10 @@ def render_fundamental_rag_section(
             y=["🛢️ Brent Petrol", "🏦 Politika Faizi", "💵 USD/TRY Kuru"],
             x=[oil_imp, rt_imp, fx_imp],
             orientation="h",
-            marker_color=["#10B981" if v >= 0 else "#EF4444" for v in (oil_imp, rt_imp, fx_imp)],
+            marker_color=[
+                palette.BULL_MAIN if v >= 0 else palette.BEAR_MAIN
+                for v in (oil_imp, rt_imp, fx_imp)
+            ],
             text=[f"{v:+.2f}%" for v in (oil_imp, rt_imp, fx_imp)],
             textposition="auto",
         )
@@ -979,39 +984,43 @@ def render_hybrid_decision_card(decision: hybrid_decision.HybridDecision) -> Non
     """Teknik ve temel analizi birleştiren hibrit karar rozetini ve özetini render eder."""
     verdict_colors = {
         "STRONG_BUY": {
-            "border": "#059669",
-            "badge_bg": "rgba(5, 150, 105, 0.15)",
-            "text": "#34D399",
+            "border": palette.BULL_DEEP,
+            "badge_bg": palette.BG_BULL_TINT,
+            "text": palette.BULL_LIGHT,
         },
         "VALUE_DIP": {
-            "border": "#1D4ED8",
-            "badge_bg": "rgba(29, 78, 216, 0.15)",
-            "text": "#60A5FA",
+            "border": palette.ACCENT_PEACOCK,
+            "badge_bg": palette.BG_PEACOCK_TINT,
+            "text": palette.ACCENT_PEACOCK_LIGHT,
         },
         "SPECULATIVE_MOMENTUM": {
-            "border": "#D97706",
-            "badge_bg": "rgba(217, 119, 6, 0.15)",
-            "text": "#FBBF24",
+            "border": palette.WARN_DEEP,
+            "badge_bg": palette.BG_WARN_TINT,
+            "text": palette.WARN_LIGHT,
         },
         "STRONG_SELL": {
-            "border": "#B91C1C",
-            "badge_bg": "rgba(185, 28, 28, 0.20)",
-            "text": "#F87171",
+            "border": palette.BEAR_DEEP,
+            "badge_bg": palette.BG_BEAR_TINT,
+            "text": palette.BEAR_LIGHT,
         },
         "TECHNICAL_UP": {
-            "border": "#059669",
-            "badge_bg": "rgba(5, 150, 105, 0.15)",
-            "text": "#34D399",
+            "border": palette.BULL_DEEP,
+            "badge_bg": palette.BG_BULL_TINT,
+            "text": palette.BULL_LIGHT,
         },
         "TECHNICAL_DOWN": {
-            "border": "#DC2626",
-            "badge_bg": "rgba(220, 38, 38, 0.15)",
-            "text": "#F87171",
+            "border": palette.BEAR_DEEP,
+            "badge_bg": palette.BG_BEAR_TINT,
+            "text": palette.BEAR_LIGHT,
         },
     }
     theme = verdict_colors.get(
         decision.verdict,
-        {"border": "#1A2233", "badge_bg": "rgba(26, 34, 51, 0.25)", "text": "#94A3B8"},
+        {
+            "border": palette.BORDER_SUBTLE,
+            "badge_bg": palette.BG_NEUTRAL_TINT,
+            "text": palette.TEXT_MUTED,
+        },
     )
 
     fund_text = (
@@ -1021,10 +1030,11 @@ def render_hybrid_decision_card(decision: hybrid_decision.HybridDecision) -> Non
     )
 
     card_style = (
-        f"background-color: #0F131D; border-left: 5px solid {theme['border']}; "
+        f"background-color: {palette.BG_SURFACE}; border-left: 5px solid {theme['border']}; "
         "border-radius: 8px; padding: 14px 18px; margin: 14px 0 16px 0; "
-        "border-top: 1px solid #1A2233; border-right: 1px solid #1A2233; "
-        "border-bottom: 1px solid #1A2233;"
+        f"border-top: 1px solid {palette.BORDER_SUBTLE}; "
+        f"border-right: 1px solid {palette.BORDER_SUBTLE}; "
+        f"border-bottom: 1px solid {palette.BORDER_SUBTLE};"
     )
     badge_style = (
         f"background-color: {theme['badge_bg']}; color: {theme['text']}; "
@@ -1032,7 +1042,8 @@ def render_hybrid_decision_card(decision: hybrid_decision.HybridDecision) -> Non
         f"border: 1px solid {theme['border']};"
     )
     meta_style = (
-        "font-size: 0.78rem; color: #64748B; border-top: 1px solid #1A2233; "
+        f"font-size: 0.78rem; color: {palette.TEXT_MUTED}; "
+        f"border-top: 1px solid {palette.BORDER_SUBTLE}; "
         "padding-top: 8px; display: flex; gap: 16px; flex-wrap: wrap;"
     )
     header_style = (
@@ -1044,18 +1055,20 @@ def render_hybrid_decision_card(decision: hybrid_decision.HybridDecision) -> Non
     <div style="{card_style}">
         <div style="{header_style}">
             <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="font-size: 1.02rem; font-weight: 700; color: #FFFFFF;">
+                <span style="font-size: 1.02rem; font-weight: 700; color: {palette.TEXT_PRIMARY};">
                     {decision.badge}
                 </span>
                 <span style="{badge_style}">
                     Kompozit Skor: {decision.composite_score:.1f} / 100
                 </span>
             </div>
-            <div style="font-size: 0.82rem; color: #94A3B8;">
-                Uyum Düzeyi: <strong style="color: #F8FAFC;">{decision.alignment}</strong>
+            <div style="font-size: 0.82rem; color: {palette.TEXT_MUTED};">
+                Uyum Düzeyi:
+                <strong style="color: {palette.TEXT_PRIMARY};">{decision.alignment}</strong>
             </div>
         </div>
-        <p style="color: #CBD5E1; font-size: 0.88rem; line-height: 1.45; margin: 0 0 10px 0;">
+        <p style="color: {palette.TEXT_SECONDARY}; font-size: 0.88rem;
+                  line-height: 1.45; margin: 0 0 10px 0;">
             {decision.summary}
         </p>
         <div style="{meta_style}">
@@ -1098,8 +1111,8 @@ def render_forward_tracking_section(selected_ticker: str, full_df: pd.DataFrame)
     labels = [("1G", "1 Seans"), ("3G", "3 Seans"), ("1H (5G)", "1 Hafta (5 Seans)")]
 
     badge_box_style = (
-        "background-color: #0F131D; border: 1px solid #1A2233; border-radius: 6px; "
-        "padding: 10px 14px; text-align: center; margin-bottom: 12px;"
+        f"background-color: {palette.BG_SURFACE}; border: 1px solid {palette.BORDER_SUBTLE}; "
+        "border-radius: 8px; padding: 10px 14px; text-align: center; margin-bottom: 12px;"
     )
 
     for col, (h_key, h_title) in zip(kpi_cols, labels):
@@ -1108,14 +1121,14 @@ def render_forward_tracking_section(selected_ticker: str, full_df: pd.DataFrame)
         hit_rate = h_data.get("hit_rate_pct", 0.0)
         avg_ret = h_data.get("avg_return_pct", 0.0)
 
-        ret_color = "#059669" if avg_ret >= 0 else "#DC2626"
+        ret_color = palette.BULL_LIGHT if avg_ret >= 0 else palette.BEAR_LIGHT
         title_div = (
-            f'<div style="font-size: 0.75rem; color: #94A3B8; font-weight: 600;">'
+            f'<div style="font-size: 0.75rem; color: {palette.TEXT_MUTED}; font-weight: 600;">'
             f"{h_title} İsabet</div>"
         )
         if completed > 0:
             rate_div = (
-                f'<div style="font-size: 1.25rem; font-weight: 800; color: #F8FAFC; '
+                f'<div style="font-size: 1.25rem; font-weight: 800; color: {palette.TEXT_PRIMARY}; '
                 f'margin: 2px 0;">%{hit_rate:.1f}</div>'
             )
             ret_div = (
@@ -1125,10 +1138,13 @@ def render_forward_tracking_section(selected_ticker: str, full_df: pd.DataFrame)
             html = f'<div style="{badge_box_style}">{title_div}{rate_div}{ret_div}</div>'
         else:
             pending_div = (
-                '<div style="font-size: 1.05rem; font-weight: 700; color: #F59E0B; '
+                f'<div style="font-size: 1.05rem; font-weight: 700; color: {palette.WARN_LIGHT}; '
                 'margin: 4px 0;">⏳ Bekleniyor</div>'
             )
-            wait_div = '<div style="font-size: 0.75rem; color: #64748B;">Seans tamamlanmadı</div>'
+            wait_div = (
+                f'<div style="font-size: 0.75rem; color: {palette.TEXT_MUTED};">'
+                "Seans tamamlanmadı</div>"
+            )
             html = f'<div style="{badge_box_style}">{title_div}{pending_div}{wait_div}</div>'
         col.markdown(html, unsafe_allow_html=True)
 
@@ -1200,67 +1216,77 @@ def render_multi_horizon_matrix(
             continue
 
         if fc.signal == 1:
-            bg_badge = "rgba(5, 150, 105, 0.18)"
-            border_color = "#059669"
-            text_color = "#34D399"
+            bg_badge = palette.BG_BULL_TINT
+            border_color = palette.BULL_DEEP
+            text_color = palette.BULL_LIGHT
             icon = "🚀"
         elif fc.signal == -1:
-            bg_badge = "rgba(220, 38, 38, 0.18)"
-            border_color = "#DC2626"
-            text_color = "#F87171"
+            bg_badge = palette.BG_BEAR_TINT
+            border_color = palette.BEAR_DEEP
+            text_color = palette.BEAR_LIGHT
             icon = "🔻"
         else:
-            bg_badge = "rgba(217, 119, 6, 0.18)"
-            border_color = "#D97706"
-            text_color = "#FBBF24"
+            bg_badge = palette.BG_WARN_TINT
+            border_color = palette.WARN_DEEP
+            text_color = palette.WARN_LIGHT
             icon = "⏸️"
 
         card_html = (
-            f'<div style="background-color: #0F131D; border: 1px solid #1E293B; '
+            f'<div style="background-color: {palette.BG_SURFACE}; '
+            f"border: 1px solid {palette.BORDER_SUBTLE}; "
             f"border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; "
-            f'border-top: 3px solid {border_color}; box-shadow: 0 4px 12px rgba(0,0,0,0.25);">'
-            f'<div style="font-size: 0.82rem; color: #94A3B8; font-weight: 600; '
+            f'border-top: 3px solid {border_color}; box-shadow: 0 4px 12px rgba(0,0,0,0.22);">'
+            f'<div style="font-size: 0.82rem; color: {palette.TEXT_MUTED}; font-weight: 600; '
             f'margin-bottom: 8px;">{title}</div>'
             f'<div style="display: flex; justify-content: space-between; '
             f'align-items: flex-end; margin-bottom: 10px;">'
-            f'<div><div style="font-size: 0.70rem; color: #94A3B8; text-transform: uppercase; '
-            f'font-weight: 600; letter-spacing: 0.5px;">Yükseliş İhtimali</div>'
-            f'<div style="font-size: 1.35rem; font-weight: 800; color: #F8FAFC; line-height: 1.1;">'
-            f"%{fc.probability * 100:.1f}</div></div>"
+            f'<div><div style="font-size: 0.70rem; color: {palette.TEXT_MUTED}; '
+            f'text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px;">'
+            f"Yükseliş İhtimali</div>"
+            f'<div style="font-size: 1.35rem; font-weight: 800; color: {palette.TEXT_PRIMARY}; '
+            f'line-height: 1.1;">%{fc.probability * 100:.1f}</div></div>'
             f'<span style="background-color: {bg_badge}; color: {text_color}; '
             f"font-size: 0.78rem; font-weight: 700; padding: 4px 10px; "
             f'border-radius: 6px; border: 1px solid {border_color};">'
             f"{icon} {fc.label}</span></div>"
-            f'<div style="border-top: 1px solid #1E293B; padding-top: 8px; margin-top: 4px;">'
+            f'<div style="border-top: 1px solid {palette.BORDER_SUBTLE}; '
+            f'padding-top: 8px; margin-top: 4px;">'
             f'<div style="display: flex; justify-content: space-between; '
             f'align-items: center; margin-bottom: 4px;">'
-            f'<span style="font-size: 0.82rem; color: #E2E8F0; font-weight: 600;">'
+            f'<span style="font-size: 0.82rem; color: {palette.TEXT_SECONDARY}; font-weight: 600;">'
             f"🛡️ %95 Fiyat Koridoru</span>"
-            f'<span style="font-size: 0.76rem; color: #38BDF8; font-weight: 700; '
-            f"background: rgba(56, 189, 248, 0.12); padding: 1px 7px; border-radius: 4px; "
-            f'border: 1px solid rgba(56, 189, 248, 0.25);">±%{corr["pct"]:.1f}</span></div>'
-            f'<div style="font-size: 0.95rem; font-weight: 700; color: #F8FAFC; '
+            f'<span style="font-size: 0.76rem; color: {palette.ACCENT_PEACOCK_LIGHT}; '
+            f"font-weight: 700; background: {palette.BG_PEACOCK_TINT}; padding: 1px 7px; "
+            f'border-radius: 4px; border: 1px solid {palette.ACCENT_PEACOCK};">'
+            f"±%{corr['pct']:.1f}</span></div>"
+            f'<div style="font-size: 0.95rem; font-weight: 700; color: {palette.TEXT_PRIMARY}; '
             f'letter-spacing: 0.3px;">{corr["min"]:.2f} TL '
-            f'<span style="color: #64748B; font-weight: 400; font-size: 0.85rem;">—</span> '
-            f"{corr['max']:.2f} TL</div></div></div>"
+            f'<span style="color: {palette.TEXT_MUTED}; font-weight: 400; font-size: 0.85rem;">'
+            f"—</span> {corr['max']:.2f} TL</div></div></div>"
         )
         col.markdown(card_html, unsafe_allow_html=True)
 
     # Vade Konsensüs & Konfluans Kutusu
     c_score = horizon_res.confluence_score
-    c_color = "#059669" if c_score > 0.2 else ("#DC2626" if c_score < -0.2 else "#D97706")
+    c_color = (
+        palette.BULL_MAIN
+        if c_score > 0.2
+        else (palette.BEAR_MAIN if c_score < -0.2 else palette.WARN_MAIN)
+    )
     confluence_html = (
-        f'<div style="background-color: #0F131D; border: 1px solid #1E293B; '
+        f'<div style="background-color: {palette.BG_SURFACE}; '
+        f"border: 1px solid {palette.BORDER_SUBTLE}; "
         f"border-left: 4px solid {c_color}; border-radius: 8px; padding: 12px 16px; "
         f"margin-bottom: 12px; display: flex; justify-content: space-between; "
         f'align-items: center; flex-wrap: wrap; gap: 8px;">'
-        f'<div><span style="font-size: 0.88rem; font-weight: 700; color: #F8FAFC;">'
+        f'<div><span style="font-size: 0.88rem; font-weight: 700; color: {palette.TEXT_PRIMARY};">'
         f'🏛️ Vade Konsensüsü: <span style="color: {c_color};">'
         f"{horizon_res.confluence_label}</span></span>"
-        f'<div style="font-size: 0.80rem; color: #94A3B8; margin-top: 3px;">'
+        f'<div style="font-size: 0.80rem; color: {palette.TEXT_MUTED}; margin-top: 3px;">'
         f"{horizon_res.summary}</div></div>"
-        f'<div style="font-size: 0.82rem; font-weight: 700; color: #94A3B8;">'
-        f'Uyum Skoru: <span style="color: #F8FAFC;">{c_score:+.2f}</span></div></div>'
+        f'<div style="font-size: 0.82rem; font-weight: 700; color: {palette.TEXT_MUTED};">'
+        f'Uyum Skoru: <span style="color: {palette.TEXT_PRIMARY};">'
+        f"{c_score:+.2f}</span></div></div>"
     )
     st.markdown(confluence_html, unsafe_allow_html=True)
 
@@ -1334,22 +1360,28 @@ def render_financial_tools_section(
             with sl_col:
                 st.markdown(
                     f"🛑 **Zarar Kes (Stop-Loss):** `{exits.stop_loss:.2f} TL` "
-                    f"(<span style='color:#EF4444;'>%{exits.stop_loss_pct:.1f}</span>)<br>"
-                    f"<small style='color:#94A3B8;'>1.5 × ATR Koruma Seviyesi</small>",
+                    f"(<span style='color:{palette.BEAR_LIGHT};'>%{exits.stop_loss_pct:.1f}"
+                    f"</span>)<br>"
+                    f"<small style='color:{palette.TEXT_MUTED};'>"
+                    "1.5 × ATR Koruma Seviyesi</small>",
                     unsafe_allow_html=True,
                 )
             with tp1_col:
                 st.markdown(
                     f"🎯 **Kâr Al 1 (Hedef 1):** `{exits.take_profit_1:.2f} TL` "
-                    f"(<span style='color:#10B981;'>+%{exits.take_profit_1_pct:.1f}</span>)<br>"
-                    f"<small style='color:#94A3B8;'>2.0 × ATR İlk Kâr Realizasyonu</small>",
+                    f"(<span style='color:{palette.BULL_MAIN};'>+%{exits.take_profit_1_pct:.1f}"
+                    f"</span>)<br>"
+                    f"<small style='color:{palette.TEXT_MUTED};'>"
+                    "2.0 × ATR İlk Kâr Realizasyonu</small>",
                     unsafe_allow_html=True,
                 )
             with tp2_col:
                 st.markdown(
                     f"🚀 **Kâr Al 2 (Hedef 2):** `{exits.take_profit_2:.2f} TL` "
-                    f"(<span style='color:#34D399;'>+%{exits.take_profit_2_pct:.1f}</span>)<br>"
-                    f"<small style='color:#94A3B8;'>3.0 × ATR Trend Sürme Hedefi</small>",
+                    f"(<span style='color:{palette.BULL_LIGHT};'>+%{exits.take_profit_2_pct:.1f}"
+                    f"</span>)<br>"
+                    f"<small style='color:{palette.TEXT_MUTED};'>"
+                    "3.0 × ATR Trend Sürme Hedefi</small>",
                     unsafe_allow_html=True,
                 )
 
@@ -1484,7 +1516,7 @@ def render_paper_trading_simulator_section(
                 y=sim_res.daily_timeline["portfolio_value"],
                 mode="lines",
                 name="✨ Yapay Zeka Portföyü",
-                line=dict(color="#10B981", width=2.5),
+                line=dict(color=palette.BULL_MAIN, width=2.5),
             )
         )
         fig_sim.add_trace(
@@ -1493,7 +1525,7 @@ def render_paper_trading_simulator_section(
                 y=sim_res.daily_timeline["buy_hold_value"],
                 mode="lines",
                 name="📈 Al ve Tut (Buy & Hold)",
-                line=dict(color="#64748B", width=1.5, dash="dash"),
+                line=dict(color=palette.NEUTRAL_LINE, width=1.5, dash="dash"),
             )
         )
         fig_sim.update_layout(
@@ -1723,6 +1755,8 @@ def render_single_ticker_tab(
                         low=full_df["low"][-90:],
                         close=full_df["close"][-90:],
                         name="Fiyat",
+                        increasing_line_color=palette.BULL_MAIN,
+                        decreasing_line_color=palette.BEAR_MAIN,
                     )
                 ]
             )
@@ -1735,7 +1769,7 @@ def render_single_ticker_tab(
                         x=[x_start, x_end],
                         y=[sr.resistance_1, sr.resistance_1],
                         mode="lines",
-                        line=dict(color="#EF4444", width=1.5, dash="dash"),
+                        line=dict(color=palette.BEAR_MAIN, width=1.5, dash="dash"),
                         name=f"Direnç (R1): {sr.resistance_1:.2f} TL",
                     )
                 )
@@ -1744,7 +1778,7 @@ def render_single_ticker_tab(
                         x=[x_start, x_end],
                         y=[sr.pivot, sr.pivot],
                         mode="lines",
-                        line=dict(color="#38BDF8", width=1, dash="dot"),
+                        line=dict(color=palette.ACCENT_PEACOCK, width=1, dash="dot"),
                         name=f"Pivot: {sr.pivot:.2f} TL",
                     )
                 )
@@ -1753,7 +1787,7 @@ def render_single_ticker_tab(
                         x=[x_start, x_end],
                         y=[sr.support_1, sr.support_1],
                         mode="lines",
-                        line=dict(color="#10B981", width=1.5, dash="dash"),
+                        line=dict(color=palette.BULL_MAIN, width=1.5, dash="dash"),
                         name=f"Destek (S1): {sr.support_1:.2f} TL",
                     )
                 )
@@ -1765,7 +1799,7 @@ def render_single_ticker_tab(
                             x=[x_start, x_end],
                             y=[exits.stop_loss, exits.stop_loss],
                             mode="lines",
-                            line=dict(color="#DC2626", width=1.5, dash="dot"),
+                            line=dict(color=palette.BEAR_DEEP, width=1.5, dash="dot"),
                             name=(
                                 f"Stop-Loss: {exits.stop_loss:.2f} TL (%{exits.stop_loss_pct:.1f})"
                             ),
@@ -1776,7 +1810,7 @@ def render_single_ticker_tab(
                             x=[x_start, x_end],
                             y=[exits.take_profit_1, exits.take_profit_1],
                             mode="lines",
-                            line=dict(color="#059669", width=1.5, dash="dot"),
+                            line=dict(color=palette.BULL_DEEP, width=1.5, dash="dot"),
                             name=(
                                 f"Hedef 1: {exits.take_profit_1:.2f} TL "
                                 f"(+%{exits.take_profit_1_pct:.1f})"
@@ -1807,8 +1841,9 @@ def render_single_ticker_tab(
                     text=[f"%{base_prob * 100:.1f}"]
                     + [f"{i:+.1f}" for i in impacts]
                     + [f"%{prob * 100:.1f}"],
-                    increasing={"marker": {"color": "#2ca02c"}},
-                    decreasing={"marker": {"color": "#d62728"}},
+                    increasing={"marker": {"color": palette.BULL_MAIN}},
+                    decreasing={"marker": {"color": palette.BEAR_MAIN}},
+                    totals={"marker": {"color": palette.ACCENT_OCHRE}},
                 )
             )
             low, high = min(levels.min(), base_prob * 100), max(levels.max(), base_prob * 100)
