@@ -50,6 +50,14 @@ PLOTLY_CONFIG: dict[str, object] = {
     "modeBarButtonsToRemove": ["lasso2d", "select2d"],
 }
 
+LOCKED_PLOTLY_CONFIG: dict[str, object] = {
+    "scrollZoom": False,
+    "displayModeBar": False,
+    "doubleClick": False,
+    "responsive": True,
+    "displaylogo": False,
+}
+
 
 def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, cost=0.0):
     """Modelin yükseliş sinyallerini izleyen al/nakit stratejisini al-tut ile kıyaslar."""
@@ -1533,10 +1541,12 @@ def render_paper_trading_simulator_section(
             yaxis_title="Portföy Değeri (TL)",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
             margin=dict(l=20, r=20, t=30, b=20),
-            dragmode="pan",
+            dragmode=False,
+            xaxis=dict(fixedrange=True),
+            yaxis=dict(fixedrange=True),
             hovermode="x unified",
         )
-        st.plotly_chart(fig_sim, width="stretch", config=PLOTLY_CONFIG)
+        st.plotly_chart(fig_sim, width="stretch", config=LOCKED_PLOTLY_CONFIG)
 
 
 def render_single_ticker_tab(
