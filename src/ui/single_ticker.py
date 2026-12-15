@@ -877,8 +877,11 @@ def render_fundamental_rag_section(
     st.plotly_chart(tornado_fig, width="stretch", config=PLOTLY_CONFIG)
 
     # ⚖️ v2.0 Eşler Arası (Peer-to-Peer) Rakip Kıyaslama Matrisi
-    st.markdown("---")
-    st.markdown("#### ⚖️ Eşler Arası (Peer) Rakip Kıyaslama Matrisi (v2.0)")
+
+
+def render_peer_comparison_section(selected_ticker: str) -> None:
+    """Seçili hisse ile rakip bir BIST 30 hissesinin DuPont ve Altman Z kıyaslamasını gösterir."""
+    st.subheader("Eşler Arası (Peer) Rakip Kıyaslama Matrisi", anchor=False)
     peer_candidates = [
         t.replace(".IS", "") for t in config.TICKERS if t.replace(".IS", "") != selected_ticker
     ]
@@ -926,7 +929,18 @@ def render_fundamental_rag_section(
             },
         ]
     )
-    st.table(peer_df)
+    st.dataframe(
+        peer_df,
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "ROE (%)": st.column_config.NumberColumn(format="%.2f"),
+            "Net Kâr Marjı (%)": st.column_config.NumberColumn(format="%.2f"),
+            "Aktif Devir (x)": st.column_config.NumberColumn(format="%.2f"),
+            "Finansal Kaldıraç (x)": st.column_config.NumberColumn(format="%.2f"),
+            "Altman Z-Skoru": st.column_config.NumberColumn(format="%.2f"),
+        },
+    )
 
 
 def render_hybrid_decision_card(decision: hybrid_decision.HybridDecision) -> None:
@@ -1503,13 +1517,14 @@ def render_single_ticker_tab(
     """Tek hisse senedi detay analizi sekmesini oluşturur."""
     v = active_view.lower()
     is_rag = "bilanço" in v or "colab" in v or "kurumsal" in v or "rag" in v or "chatbot" in v
+    is_peer = "rakip" in v or "peer" in v or "kıyaslama" in v
     is_kap = "kap" in v
     is_paper = "paper" in v or "simülatör" in v
     is_tracking = (
         "audit" in v or "doğrulama" in v or "forward" in v or "takip" in v or "başarı" in v
     )
     is_drift = "drift" in v or "sapma" in v or "psi" in v
-    is_technical = not (is_rag or is_kap or is_paper or is_tracking or is_drift)
+    is_technical = not (is_rag or is_peer or is_kap or is_paper or is_tracking or is_drift)
 
     model = load_model()
     with st.spinner(f"{selected_ticker} verileri analiz ediliyor..."):
@@ -1638,6 +1653,8 @@ def render_single_ticker_tab(
         # Her menü öğesi kendine özel tam sayfa olarak render edilir (açılır/kapanır kutu olmadan)
         if is_rag:
             render_fundamental_rag_section(selected_ticker, report=report)
+        elif is_peer:
+            render_peer_comparison_section(selected_ticker)
         elif is_kap:
             render_kap_llm_section(selected_ticker, report=report)
         elif is_paper:
