@@ -1,30 +1,30 @@
 [
   {
     "Model": "XGBoost",
-    "Doğruluk (Accuracy)": 0.5439,
-    "Dengeli Doğruluk": 0.5408,
-    "ROC-AUC": 0.5477,
-    "Log Loss": 0.6899
+    "Doğruluk (Accuracy)": 0.5267,
+    "Dengeli Doğruluk": 0.5284,
+    "ROC-AUC": 0.5322,
+    "Log Loss": 0.7003
   },
   {
     "Model": "LightGBM",
-    "Doğruluk (Accuracy)": 0.5316,
-    "Dengeli Doğruluk": 0.529,
-    "ROC-AUC": 0.538,
-    "Log Loss": 0.6925
+    "Doğruluk (Accuracy)": 0.5442,
+    "Dengeli Doğruluk": 0.5452,
+    "ROC-AUC": 0.5436,
+    "Log Loss": 0.6991
   },
   {
     "Model": "CatBoost",
-    "Doğruluk (Accuracy)": 0.516,
-    "Dengeli Doğruluk": 0.5137,
-    "ROC-AUC": 0.5305,
-    "Log Loss": 0.6903
+    "Doğruluk (Accuracy)": 0.5355,
+    "Dengeli Doğruluk": 0.536,
+    "ROC-AUC": 0.5459,
+    "Log Loss": 0.6907
   },
   {
     "Model": "Topluluk (Ensemble)",
-    "Doğruluk (Accuracy)": 0.5436,
-    "Dengeli Doğruluk": 0.5402,
-    "ROC-AUC": 0.5458,
-    "Log Loss": 0.6895
+    "Doğruluk (Accuracy)": 0.5377,
+    "Dengeli Doğruluk": 0.5394,
+    "ROC-AUC": 0.539,
+    "Log Loss": 0.6957
   }
 ]
