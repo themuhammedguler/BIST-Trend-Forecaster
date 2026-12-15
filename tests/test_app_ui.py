@@ -543,26 +543,25 @@ def test_rerun_with_same_ticker_is_served_from_cache(counted_download):
     assert counted_download == ["AKBNK.IS"]
 
 
-def test_refresh_data_button_refetches_selected_ticker(counted_download):
+def test_sidebar_has_no_manual_refresh_button(counted_download):
+    """Manuel 'Verileri Yenile' butonu kaldırılmış, canlı veri akışı rozeti aktif olmalıdır."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
 
-    at.sidebar.button(key="btn_refresh_data").click().run()
-
     assert list(at.exception) == []
-    assert counted_download == ["AKBNK.IS", "AKBNK.IS"]
+    assert not any(b.key == "btn_refresh_data" for b in at.sidebar.button)
+    assert any("Canlı Veri Akışı Aktif" in m.value for m in at.sidebar.markdown)
 
 
-def test_refresh_data_button_keeps_other_tickers_cached(counted_download):
+def test_switching_tickers_fetches_live_and_reuses_short_window(counted_download):
+    """Hisse değiştirildiğinde yeni hisse canlı çekilir, kısa pencere içinde tekrar indirilmez."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     at.sidebar.selectbox[0].select("GARAN").run()
-    at.sidebar.button(key="btn_refresh_data").click().run()
-
     at.sidebar.selectbox[0].select("AKBNK").run()
 
     assert list(at.exception) == []
-    assert counted_download == ["AKBNK.IS", "GARAN.IS", "GARAN.IS"]
+    assert counted_download == ["AKBNK.IS", "GARAN.IS"]
 
 
 def test_app_renders_macro_indicators_expander(monkeypatch):
