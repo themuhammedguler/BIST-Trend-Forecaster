@@ -736,6 +736,7 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
     for key in (
         "nav_card_technical",
         "nav_card_fundamental",
+        "nav_card_quant",
         "nav_card_peer",
         "nav_card_kap",
         "nav_card_simulator",
@@ -743,6 +744,11 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
         "nav_card_drift",
     ):
         assert at.sidebar.button(key=key) is not None
+
+    at.sidebar.button(key="nav_card_quant").click().run()
+    assert list(at.exception) == []
+    assert any("Derin Kantitatif Karne" in s.value for s in at.subheader)
+    assert any("Makroekonomik Şok" in s.value for s in at.subheader)
 
     at.sidebar.button(key="nav_card_peer").click().run()
     assert list(at.exception) == []
