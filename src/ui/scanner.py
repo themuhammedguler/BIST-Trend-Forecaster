@@ -29,9 +29,9 @@ PLOTLY_CONFIG: dict[str, object] = {
 }
 
 
-@st.cache_data(ttl=30, show_spinner=False)
+@st.cache_data(ttl=15, show_spinner=False)
 def get_cached_live_market_quotes() -> dict[str, live_market.LiveQuote]:
-    """BIST 30 hisselerinin anlık canlı kotasyonlarını 30 saniye boyunca önbellekte tutar."""
+    """BIST 30 hisselerinin 0 gecikmeli canlı kotasyonlarını 15 saniyede bir tazeler."""
     return live_market.fetch_live_quotes()
 
 

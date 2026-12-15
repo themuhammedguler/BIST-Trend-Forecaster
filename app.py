@@ -297,12 +297,13 @@ selected_ticker = st.sidebar.selectbox(
 st.query_params["ticker"] = selected_ticker
 selected_ticker_full = selected_ticker + ".IS"
 
-# Veriler 15 dk önbellekte tutulur; buton yalnızca seçili hissenin kaydını temizler (#11)
-st.sidebar.button(
-    "🔄 Verileri Yenile",
-    key="btn_refresh_data",
-    help="Seçili hissenin verisini önbelleği atlayarak yeniden indirir.",
-    on_click=lambda: get_prediction_data.clear(selected_ticker_full),
+st.sidebar.markdown(
+    f"<div style='font-size: 0.76rem; color: {palette.BULL_LIGHT}; "
+    f"background: {palette.BG_BULL_TINT}; border: 1px solid {palette.BULL_DEEP}; "
+    "border-radius: 6px; padding: 6px 10px; margin: 4px 0 10px 0;'>"
+    "● <strong>Canlı Veri Akışı Aktif</strong> · Otomatik Güncel"
+    "</div>",
+    unsafe_allow_html=True,
 )
 
 # Yan Menü: Analiz Modülü Seçimi (Tıklanabilir Kart Navigasyonu — Radyo Dairesi Yok)
