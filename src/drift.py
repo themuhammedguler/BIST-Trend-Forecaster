@@ -12,6 +12,7 @@ PSI Eşikleri:
 """
 
 import argparse
+import os
 import sys
 from typing import Optional
 
@@ -387,7 +388,36 @@ def main():
         action="store_true",
         help="Kritik sapma tespit edildiğinde çıkış kodunu 1 yap",
     )
+    parser.add_argument(
+        "--check-concept-drift",
+        action="store_true",
+        help="Son 14 günlük denetim defterinden kavram kayması (Concept Drift) değerlendir",
+    )
     args = parser.parse_args()
+
+    if args.check_concept_drift:
+        try:
+            from src import tracker
+        except ImportError:
+            import tracker  # type: ignore
+
+        preds = tracker.load_predictions()
+        try:
+            price_df = pd.read_csv(args.data_path)
+        except Exception:
+            price_df = pd.DataFrame()
+        cd = evaluate_concept_drift(preds, price_df, window_days=14, min_samples=10)
+        print(
+            f"🎯 Kavram Kayması (14G): {cd['badge']} | Örnek: {cd['sample_count']} | "
+            f"İsabet: {cd['hit_rate_1d_pct']} | Yeniden Eğitim: {cd['needs_retraining']}"
+        )
+        gh_out = os.getenv("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"needs_retraining={'true' if cd['needs_retraining'] else 'false'}\n")
+                fh.write(f"concept_drift_status={cd['status']}\n")
+                fh.write(f"hit_rate_1d_pct={cd['hit_rate_1d_pct'] or ''}\n")
+        return
 
     print("🔍 BIST 30 Veri ve Öznitelik Sapması (Data Drift) Analizi Başlatılıyor...")
     try:
