@@ -60,11 +60,30 @@ LOCKED_PLOTLY_CONFIG: dict[str, object] = {
 def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, cost=0.0):
     """Modelin yükseliş sinyallerini izleyen al/nakit stratejisini al-tut ile kıyaslar."""
     st.subheader(f"Geçmiş Strateji Getirisi (Backtest, Son {BACKTEST_MONTHS} Ay)", anchor=False)
-    use_kelly = st.checkbox(
-        "🎯 Dinamik Kelly Boyutlandırmalı Backtest Göster",
-        value=False,
-        help="Sermayeyi sabit %100 yerine güven skoru ve oynaklığa göre dinamik tahsis eder (#71).",
-    )
+    bt_c1, bt_c2 = st.columns([5, 5], vertical_alignment="center")
+    with bt_c1:
+        use_kelly = st.checkbox(
+            "🎯 Dinamik Kelly Boyutlandırmalı Backtest Göster",
+            value=False,
+            help=(
+                "Sermayeyi sabit %100 yerine güven skoru ve oynaklığa göre "
+                "dinamik tahsis eder (#71)."
+            ),
+        )
+    with bt_c2:
+        commission_rate = st.slider(
+            "Komisyon & Kayma Oranı (%)",
+            min_value=0.0,
+            max_value=0.50,
+            value=round(float(cost) * 100.0, 2),
+            step=0.01,
+            key="commission_rate_slider",
+            help=(
+                "Pozisyon değişimlerinde (alım veya satım) düşülecek işlem maliyeti "
+                "(BIST ortalaması ~%0.10)."
+            ),
+        )
+        cost = commission_rate / 100.0
     window = backtest.recent_window(df_processed, months=BACKTEST_MONTHS)
     probs = model.predict_proba(features.align_model_features(model, window))[:, 1]
     result = backtest.run_backtest(window, probs, threshold=threshold, cost=cost)
@@ -1406,7 +1425,7 @@ def render_paper_trading_simulator_section(
         f"sağlandığını simüle edin."
     )
 
-    c_cap, c_thr = st.columns(2)
+    c_cap, c_thr, c_cost = st.columns(3)
     with c_cap:
         init_cap = st.number_input(
             "Başlangıç Sermayesi (TL)",
@@ -1427,6 +1446,17 @@ def render_paper_trading_simulator_section(
             key=f"sim_thresh_slider_{selected_ticker}",
             help="Model güveni bu değerin üzerine çıktığında AL, altına düştüğünde NAKDE GEÇ.",
         )
+    with c_cost:
+        sim_comm = st.slider(
+            "Komisyon & Kayma Oranı (%)",
+            min_value=0.0,
+            max_value=0.50,
+            value=round(float(cost) * 100.0, 2),
+            step=0.01,
+            key=f"sim_cost_slider_{selected_ticker}",
+            help="Alım/satım işlemlerinde düşülecek maliyet (BIST ortalaması ~%0.10).",
+        )
+        cost = sim_comm / 100.0
 
     window = backtest.recent_window(full_df, months=BACKTEST_MONTHS)
     if len(window) < 10:
@@ -1552,6 +1582,22 @@ def render_single_ticker_tab(
 
         # Gerekli Featurelar (Modele dinamik hizalanır)
         X_pred = features.align_model_features(model, input_data)
+
+        # Sinyal güven eşiği kontrolü doğrudan Teknik Tahmin sayfasında (etkilediği yerde)
+        if is_technical:
+            min_confidence = st.slider(
+                "Minimum Güven Eşiği",
+                min_value=0.51,
+                max_value=0.70,
+                value=float(prob_high),
+                step=0.01,
+                key="min_confidence_slider",
+                help=(
+                    "Olasılık bu eşiğin üzerinde (ya da 1 - eşik altında) değilse "
+                    "sinyal nötr gösterilir; Çoklu Vade ve Backtest eşiği de buna göre güncellenir."
+                ),
+            )
+            prob_low, prob_high = signals.symmetric_band(min_confidence)
 
         # Tahmin
         prob = model.predict_proba(X_pred)[0][1]  # Artış olasılığı
