@@ -708,13 +708,13 @@ def test_app_renders_hybrid_decision_card(patched_download):
     assert any("Uyum Düzeyi:" in t for t in markdown_texts)
 
 
-def test_app_renders_analytics_badge_in_sidebar(patched_download):
-    """Yan menüde ziyaretçi/oturum analitiği durumu render edilmeli."""
+def test_sidebar_hides_analytics_badge_text(patched_download):
+    """Yan menüde ziyaretçi analitiği metni gösterilmemeli; takip arka planda sürmelidir."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert list(at.exception) == []
     sidebar_captions = [c.value for c in at.sidebar.caption]
-    assert any("Oturum Sayacı" in c or "Ziyaretçi Analitiği" in c for c in sidebar_captions)
+    assert not any("Ziyaretçi Analitiği" in c for c in sidebar_captions)
 
 
 def test_app_renders_forward_tracking_expander(patched_download):

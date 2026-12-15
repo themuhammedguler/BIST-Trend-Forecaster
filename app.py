@@ -345,9 +345,6 @@ commission_rate = st.sidebar.slider(
 )
 cost = commission_rate / 100.0
 
-# Yan Menü: Analitik Durumu
-analytics.render_analytics_status()
-
 
 def _render_single_ticker_tab_safe():
     try:
