@@ -10,7 +10,6 @@ import streamlit as st
 from src import (
     backtest,
     calibration,
-    colab_llm,
     config,
     drift,
     explain,
@@ -24,7 +23,6 @@ from src import (
     model_metadata,
     multi_horizon,
     patterns,
-    rate_limiter,
     risk_sizing,
     session_calendar,
     signals,
@@ -929,63 +927,6 @@ def render_fundamental_rag_section(
         ]
     )
     st.table(peer_df)
-
-    # 🚀 Google Colab Pro Fine-Tuned Canlı BIST LLM & Hibrit RAG Soru-Cevap
-    st.markdown("---")
-    st.markdown("#### 🚀 Canlı Fine-Tuned BIST LLM & Hibrit RAG Soru-Cevap (Colab Pro GPU — A100)")
-    st.caption(
-        "Colab notebook'unuz açıkken ürettiği `ngrok` URL'sini aşağıya yapıştırarak doğrudan "
-        "A100 GPU üzerindeki `bist-financial-llm` modeline bağlanabilirsiniz. Colab kapalıysa "
-        "sistem otomatik olarak **Yerleşik Kantitatif Analist Motoru** ile yanıt üretir."
-    )
-    custom_colab_url = st.text_input(
-        "🔗 Colab ngrok / Özel Model Sunucu URL'si (İsteğe Bağlı):",
-        value=config.COLAB_LLM_URL,
-        placeholder="https://xxxx-xx-xx.ngrok-free.dev",
-        key=f"colab_url_input_{selected_ticker}",
-        help="Colab'da son hücreyi çalıştırdığınızda verilen ngrok adresi.",
-    )
-    colab_active = colab_llm.check_colab_health(base_url=custom_colab_url)
-    colab_badge = (
-        "🟢 Çevrimiçi (Colab ngrok Aktif: bist-financial-llm)"
-        if colab_active
-        else "🟡 Yerleşik Kantitatif Analist Aktif (Colab/ngrok kapalıyken otomatik yanıt verir)"
-    )
-    st.markdown(f"**Model Sunucusu Durumu:** `{colab_badge}`")
-
-    c_prompt, c_ask = st.columns([8, 2])
-    default_prompt = (
-        f"{selected_ticker} için 2024 yılı finansal karne, DuPont ROE ve riskleri özetle."
-    )
-    user_q = c_prompt.text_input(
-        "Soru:",
-        value=default_prompt,
-        key=f"colab_q_{selected_ticker}",
-        label_visibility="collapsed",
-    )
-    if c_ask.button("✨ Sor", key=f"btn_ask_colab_{selected_ticker}"):
-        cache_key = (selected_ticker, user_q.strip().lower(), custom_colab_url.strip())
-        answer_cache = st.session_state.setdefault("llm_answer_cache", {})
-        if cache_key in answer_cache:
-            st.markdown(f"**✨ Model Değerlendirmesi (Önbellekten):**\n\n{answer_cache[cache_key]}")
-        else:
-            limiter = rate_limiter.SlidingWindowRateLimiter(max_per_minute=4, max_per_hour=20)
-            req_ts = st.session_state.get("llm_request_timestamps", [])
-            rl_res = limiter.check_and_consume(req_ts)
-            st.session_state["llm_request_timestamps"] = rl_res.updated_timestamps
-            if not rl_res.allowed:
-                st.warning(f"⏳ {rl_res.message}")
-            else:
-                with st.spinner("Finansal analist yanıt üretiyor..."):
-                    ask_res = fundamental_rag.ask_hybrid_analyst(
-                        user_q,
-                        ticker=selected_ticker,
-                        base_url=custom_colab_url,
-                    )
-                    answer_text = ask_res.get("answer", "")
-                    if answer_text:
-                        answer_cache[cache_key] = answer_text
-                    st.markdown(f"**✨ Model Değerlendirmesi:**\n\n{answer_text}")
 
 
 def render_hybrid_decision_card(decision: hybrid_decision.HybridDecision) -> None:
