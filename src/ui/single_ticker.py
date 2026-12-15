@@ -365,7 +365,7 @@ def render_risk_sizing_section(selected_ticker: str, prob: float, volatility: fl
 
 def render_drift_section(df_features):
     """Öznitelik sapmasını (Data Drift / PSI) ve model bilgisini özetler (#13, #45, #69)."""
-    st.subheader("🔬 Veri & Öznitelik Sapması (Data Drift / PSI)", anchor=False)
+    st.subheader("Veri & Öznitelik Sapması (Data Drift / PSI)", anchor=False)
     drift_df, summary = drift.compute_series_drift_by_split(df_features, recent_rows=60)
     cyclical_text = (
         f" · Takvim Döngüsü: `{summary['max_cyclical_psi']:.2f}`"
@@ -610,7 +610,7 @@ def render_kap_llm_section(
             f"(ihale, SPK tedbiri, geri alım vb.) bulunmamaktadır. Şirketin güncel dönem "
             f"**Bilanço Görünümü: {report.badge}** (F/K: `{pe_val}`, PD/DD: `{pb_val}`).\n\n"
             f"Dönemsel kârlılık, büyüme katalizörleri ve risk faktörleri için sol menüdeki "
-            f"**'🏢 Temel Analiz & Bilanço Asistanı'** sekmesini inceleyebilirsiniz."
+            f"**'Temel Analiz & Bilanço Asistanı'** sekmesini inceleyebilirsiniz."
         )
 
     if analysis.error_message:
@@ -1555,7 +1555,7 @@ def render_single_ticker_tab(
     prob_low: float,
     prob_high: float,
     cost: float = 0.0,
-    active_view: str = "📈 Teknik Tahmin & Grafikler",
+    active_view: str = "Teknik Tahmin & Grafikler",
     *args,
     **kwargs,
 ):

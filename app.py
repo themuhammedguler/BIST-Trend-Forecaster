@@ -289,12 +289,12 @@ selected_ticker_full = selected_ticker + ".IS"
 # Yan Menü: Analiz Modülü Seçimi (Tıklanabilir Kart Navigasyonu — Radyo Dairesi Yok)
 st.sidebar.header("Analiz Menüsü")
 NAV_ITEMS = [
-    ("nav_card_technical", "📈 Teknik Tahmin & Grafikler"),
-    ("nav_card_fundamental", "🏢 Temel Analiz & Bilanço Asistanı"),
-    ("nav_card_kap", "📑 KAP Haberleri & Duygu Analizi"),
-    ("nav_card_simulator", "💼 Sanal Portföy Simülatörü"),
-    ("nav_card_audit", "🎯 Tahmin Başarı Takibi"),
-    ("nav_card_drift", "🔬 Model Sağlığı & MLOps (PSI)"),
+    ("nav_card_technical", "Teknik Tahmin & Grafikler"),
+    ("nav_card_fundamental", "Temel Analiz & Bilanço Asistanı"),
+    ("nav_card_kap", "KAP Haberleri & Duygu Analizi"),
+    ("nav_card_simulator", "Sanal Portföy Simülatörü"),
+    ("nav_card_audit", "Tahmin Başarı Takibi"),
+    ("nav_card_drift", "Model Sağlığı & MLOps (PSI)"),
 ]
 VIEW_OPTIONS = [item[1] for item in NAV_ITEMS]
 if st.session_state.get("sidebar_analysis_view") not in VIEW_OPTIONS:
