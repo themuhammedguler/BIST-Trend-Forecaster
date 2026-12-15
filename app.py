@@ -192,7 +192,7 @@ st.markdown(
         border-left: 3px solid transparent !important;
         border-radius: 10px !important;
         padding: 10px 13px !important;
-        min-height: 54px !important;
+        min-height: 44px !important;
         width: 100% !important;
         display: flex !important;
         justify-content: flex-start !important;
@@ -228,22 +228,11 @@ st.markdown(
     }}
 
     div[data-testid="stSidebar"] div[class*="st-key-nav_card_"] button p {{
-        font-size: 0.86rem !important;
-        line-height: 1.35 !important;
+        font-size: 0.87rem !important;
+        line-height: 1.3 !important;
         margin: 0 !important;
         text-align: left !important;
         color: {palette.TEXT_PRIMARY} !important;
-    }}
-
-    div[data-testid="stSidebar"] div[class*="st-key-nav_card_"] button p em {{
-        font-style: normal !important;
-        font-size: 0.72rem !important;
-        color: {palette.TEXT_MUTED} !important;
-        font-weight: 400 !important;
-    }}
-
-    div[data-testid="stSidebar"] div[class*="st-key-nav_card_"] button[kind="primary"] p em {{
-        color: {palette.ACCENT_OCHRE_LIGHT} !important;
     }}
     </style>
     """,
@@ -300,36 +289,12 @@ selected_ticker_full = selected_ticker + ".IS"
 # Yan Menü: Analiz Modülü Seçimi (Tıklanabilir Kart Navigasyonu — Radyo Dairesi Yok)
 st.sidebar.header("Analiz Menüsü")
 NAV_ITEMS = [
-    (
-        "nav_card_technical",
-        "📈 Teknik Model & Grafikler",
-        "Sinyal, SHAP, Çoklu Vade & Backtest",
-    ),
-    (
-        "nav_card_fundamental",
-        "🏢 Kurumsal Bilanço & Chatbot",
-        "DuPont, DCF, Makro & Hibrit Analist",
-    ),
-    (
-        "nav_card_kap",
-        "📑 KAP Bildirimleri & Analiz",
-        "Anlık KAP Akışı & Yapay Zekâ Özeti",
-    ),
-    (
-        "nav_card_simulator",
-        "💼 Paper Trading Simülatörü",
-        "Sanal Sermaye & Alfa Simülasyonu",
-    ),
-    (
-        "nav_card_audit",
-        "🎯 Model Doğrulama (Audit)",
-        "Gerçekleşen Tahmin Sicil Defteri",
-    ),
-    (
-        "nav_card_drift",
-        "🔬 Veri Sapması & Kararlılık (PSI)",
-        "PSI, Concept Drift & MLOps Geçmişi",
-    ),
+    ("nav_card_technical", "📈 Teknik Model & Grafikler"),
+    ("nav_card_fundamental", "🏢 Kurumsal Bilanço & Chatbot"),
+    ("nav_card_kap", "📑 KAP Bildirimleri & Analiz"),
+    ("nav_card_simulator", "💼 Paper Trading Simülatörü"),
+    ("nav_card_audit", "🎯 Model Doğrulama (Audit)"),
+    ("nav_card_drift", "🔬 Veri Sapması & Kararlılık (PSI)"),
 ]
 VIEW_OPTIONS = [item[1] for item in NAV_ITEMS]
 if st.session_state.get("sidebar_analysis_view") not in VIEW_OPTIONS:
@@ -340,10 +305,10 @@ def _select_analysis_view(view_name: str) -> None:
     st.session_state["sidebar_analysis_view"] = view_name
 
 
-for nav_key, nav_title, nav_subtitle in NAV_ITEMS:
+for nav_key, nav_title in NAV_ITEMS:
     is_active = st.session_state["sidebar_analysis_view"] == nav_title
     st.sidebar.button(
-        f"**{nav_title}**  \n*{nav_subtitle}*",
+        f"**{nav_title}**",
         key=nav_key,
         width="stretch",
         type="primary" if is_active else "secondary",
