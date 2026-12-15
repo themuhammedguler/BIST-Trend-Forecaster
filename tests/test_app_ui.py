@@ -507,9 +507,7 @@ def test_app_renders_weekend_notice_on_weekends(patched_download, monkeypatch):
 def test_app_renders_model_metadata_in_sidebar(patched_download):
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
-    at.sidebar.radio(key="sidebar_analysis_view").set_value(
-        "🔬 Veri Sapması & Kararlılık (PSI)"
-    ).run()
+    at.sidebar.button(key="nav_card_drift").click().run()
 
     assert list(at.exception) == []
     markdown_texts = [w.value for w in at.markdown]
@@ -595,9 +593,7 @@ def test_app_renders_data_drift_expander(patched_download):
     """Yan menüden seçildiğinde veri sapması (Drift/PSI) sayfası ve tablosu render edilmeli."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
-    at.sidebar.radio(key="sidebar_analysis_view").set_value(
-        "🔬 Veri Sapması & Kararlılık (PSI)"
-    ).run()
+    at.sidebar.button(key="nav_card_drift").click().run()
     assert list(at.exception) == []
     subheaders = [s.value for s in at.subheader]
     assert any("Veri & Öznitelik Sapması" in s for s in subheaders)
@@ -620,7 +616,7 @@ def test_app_renders_kap_llm_expander(monkeypatch, patched_download):
     )
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
-    at.sidebar.radio(key="sidebar_analysis_view").set_value("📑 KAP Bildirimleri & Analiz").run()
+    at.sidebar.button(key="nav_card_kap").click().run()
     assert list(at.exception) == []
     subheaders = [s.value for s in at.subheader]
     assert any("Yapay Zeka Temel Analiz & KAP Yorumu" in s for s in subheaders)
@@ -679,7 +675,7 @@ def test_app_renders_fundamental_rag_chatbot_expander(patched_download):
     """Yan menüden seçildiğinde Financial Analyst Chatbot RAG sayfası render edilmeli."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
-    at.sidebar.radio(key="sidebar_analysis_view").set_value("🏢 Kurumsal Bilanço & Chatbot").run()
+    at.sidebar.button(key="nav_card_fundamental").click().run()
     assert list(at.exception) == []
     subheaders = [s.value for s in at.subheader]
     assert any("Kurumsal Temel Analiz & Bilanço Chatbot'u" in s for s in subheaders)
@@ -726,7 +722,24 @@ def test_app_renders_forward_tracking_expander(patched_download):
     """Yan menüden seçildiğinde ileriye dönük takip (Forward Tracking) sayfası render edilmeli."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
-    at.sidebar.radio(key="sidebar_analysis_view").set_value("🎯 Model Doğrulama (Audit)").run()
+    at.sidebar.button(key="nav_card_audit").click().run()
     assert list(at.exception) == []
     subheaders = [s.value for s in at.subheader]
     assert any("Gerçekleşen Model Başarısı" in s for s in subheaders)
+
+
+def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download):
+    """Analiz Menüsü radyo butonları yerine tıklanabilir kart butonlarından oluşmalıdır."""
+    at = AppTest.from_file(APP_PATH, default_timeout=30)
+    at.run()
+    assert list(at.exception) == []
+    assert len(at.sidebar.radio) == 0
+    for key in (
+        "nav_card_technical",
+        "nav_card_fundamental",
+        "nav_card_kap",
+        "nav_card_simulator",
+        "nav_card_audit",
+        "nav_card_drift",
+    ):
+        assert at.sidebar.button(key=key) is not None
