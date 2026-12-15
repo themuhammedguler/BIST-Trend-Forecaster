@@ -28,22 +28,22 @@ def load_ensemble_model():
     return ensemble.load_ensemble_predictor(xgb_model=load_model())
 
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def get_cached_macro_data():
-    """Makro ekonomik göstergeleri (BIST 100, USD/TRY vb.) önbellekli çeker."""
+    """Makro ekonomik göstergeleri (BIST 100, USD/TRY vb.) canlı (60 sn TTL) çeker."""
     return live_data.fetch_macro_frame()
 
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def get_prediction_data(ticker):
-    """Seçili hisse için canlı fiyat ve hesaplanmış öznitelikleri döner."""
+    """Seçili hisse için canlı fiyat ve hesaplanmış öznitelikleri (60 sn TTL) döner."""
     macro_data = get_cached_macro_data()
     return live_data.fetch_live_frame(ticker, macro_data=macro_data)
 
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def get_cached_market_scan(tickers):
-    """Tüm BIST 30 hisselerini önbellekli olarak tarar ve sıralar."""
+    """Tüm BIST 30 hisselerini canlı (120 sn TTL) tarar ve sıralar."""
     model = load_model()
     return scanner.scan_market(tickers, model, include_macro=True)
 
