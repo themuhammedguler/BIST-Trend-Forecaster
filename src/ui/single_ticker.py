@@ -1642,7 +1642,7 @@ def render_single_ticker_tab(
 
         if live_q is not None:
             q_info = (
-                f"🔴 **Canlı Seans Fiyatı (0 Gecikme):** `{live_q.last_price:.2f} TL` "
+                f"🔴 **Canlı Seans Fiyatı:** `{live_q.last_price:.2f} TL` "
                 f"({live_q.badge}) &nbsp;|&nbsp; 📊 **Gün İçi:** `{live_q.low:.2f} — "
                 f"{live_q.high:.2f} TL` &nbsp;|&nbsp; ⚡ **Hacim:** `{live_q.volume:,.0f}`"
             )
