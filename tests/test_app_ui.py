@@ -584,6 +584,7 @@ def test_app_renders_macro_indicators_expander(monkeypatch):
     monkeypatch.setattr(yfinance, "download", download)
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
+    at.sidebar.button(key="nav_card_risk_desk").click().run()
     assert list(at.exception) == []
     expander_labels = [e.label for e in at.expander]
     assert any("Makro Piyasa Göstergeleri" in label for label in expander_labels)
@@ -639,9 +640,10 @@ def test_app_title_renders_correctly(patched_download):
 
 
 def test_app_renders_kelly_risk_sizing_expander(patched_download):
-    """Tekli hisse sekmesinde Kelly sermaye tahsisi expander'ı render edilmeli (#71)."""
+    """Risk Masası & Teknik Detaylar sekmesinde Kelly sermaye tahsisi render edilmeli (#71)."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
+    at.sidebar.button(key="nav_card_risk_desk").click().run()
     assert list(at.exception) == []
     expander_labels = [e.label for e in at.expander]
     assert any("Sermaye Tahsisi & Pozisyon Boyutlandırma" in label for label in expander_labels)
@@ -736,6 +738,7 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
     assert len(at.sidebar.radio) == 0
     for key in (
         "nav_card_technical",
+        "nav_card_risk_desk",
         "nav_card_fundamental",
         "nav_card_quant",
         "nav_card_peer",
@@ -745,6 +748,10 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
         "nav_card_drift",
     ):
         assert at.sidebar.button(key=key) is not None
+
+    at.sidebar.button(key="nav_card_risk_desk").click().run()
+    assert list(at.exception) == []
+    assert any("Risk Masası & Teknik Detaylar" in s.value for s in at.subheader)
 
     at.sidebar.button(key="nav_card_quant").click().run()
     assert list(at.exception) == []

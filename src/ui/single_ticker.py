@@ -1536,6 +1536,45 @@ def render_paper_trading_simulator_section(
         st.plotly_chart(fig_sim, width="stretch", config=LOCKED_PLOTLY_CONFIG)
 
 
+def render_risk_desk_section(
+    selected_ticker: str,
+    input_data: pd.DataFrame,
+    full_df: pd.DataFrame,
+    current_price: float,
+    prob: float,
+) -> None:
+    """Profesyonel göstergeler, mum formasyonları, makro veriler ve Kelly risk masası."""
+    st.subheader("Risk Masası & Teknik Detaylar", anchor=False)
+    render_financial_tools_section(
+        selected_ticker=selected_ticker,
+        full_df=full_df,
+        current_price=current_price,
+    )
+    render_patterns_and_sr_section(selected_ticker, full_df)
+
+    # Makro ve Piyasa Göstergeleri (#10)
+    macro_cols = ["xu100_ret", "rel_strength_bist", "usdtry_change"]
+    if all(col in input_data.columns for col in macro_cols):
+        with st.expander("🌐 Makro Piyasa Göstergeleri (BIST 100 & USD/TRY)", expanded=True):
+            m1, m2, m3 = st.columns(3)
+            xu_pct = input_data["xu100_ret"].iloc[-1] * 100
+            rel_pct = input_data["rel_strength_bist"].iloc[-1] * 100
+            fx_pct = input_data["usdtry_change"].iloc[-1] * 100
+            m1.write(f"**🏛️ BIST 100 Getirisi:** %{xu_pct:+.2f}")
+            m2.write(f"**💪 BIST 100 Rölatif Güç:** %{rel_pct:+.2f}")
+            m3.write(f"**💵 USD/TRY Değişimi:** %{fx_pct:+.2f}")
+
+    # Sermaye Tahsisi & Pozisyon Boyutlandırma (Kelly) (#71)
+    if len(full_df) >= 10:
+        d_vol = float(full_df["close"].pct_change(fill_method=None).tail(20).std())
+        if np.isnan(d_vol) or d_vol <= 0:
+            d_vol = 0.02
+    else:
+        d_vol = 0.02
+    annual_vol = float(np.clip(d_vol * np.sqrt(252.0), 0.10, 0.80))
+    render_risk_sizing_section(selected_ticker, prob, annual_vol)
+
+
 def render_single_ticker_tab(
     selected_ticker: str,
     selected_ticker_full: str,
@@ -1548,6 +1587,7 @@ def render_single_ticker_tab(
 ):
     """Tek hisse senedi detay analizi sekmesini oluşturur."""
     v = active_view.lower()
+    is_risk_desk = "risk masası" in v or "teknik detay" in v
     is_rag = "bilanço" in v or "colab" in v or "kurumsal" in v or "rag" in v or "chatbot" in v
     is_quant = "kantitatif" in v or "makro" in v or "şok" in v
     is_peer = "rakip" in v or "peer" in v or "kıyaslama" in v
@@ -1558,7 +1598,14 @@ def render_single_ticker_tab(
     )
     is_drift = "drift" in v or "sapma" in v or "psi" in v
     is_technical = not (
-        is_rag or is_quant or is_peer or is_kap or is_paper or is_tracking or is_drift
+        is_risk_desk
+        or is_rag
+        or is_quant
+        or is_peer
+        or is_kap
+        or is_paper
+        or is_tracking
+        or is_drift
     )
 
     model = load_model()
@@ -1702,7 +1749,15 @@ def render_single_ticker_tab(
                 )
 
         # Her menü öğesi kendine özel tam sayfa olarak render edilir (açılır/kapanır kutu olmadan)
-        if is_rag:
+        if is_risk_desk:
+            render_risk_desk_section(
+                selected_ticker=selected_ticker,
+                input_data=input_data,
+                full_df=full_df,
+                current_price=current_price,
+                prob=prob,
+            )
+        elif is_rag:
             render_fundamental_rag_section(selected_ticker, report=report)
         elif is_quant:
             render_quant_and_macro_section(selected_ticker)
@@ -1731,38 +1786,6 @@ def render_single_ticker_tab(
                 prob_low=prob_low,
                 prob_high=prob_high,
             )
-
-            # Profesyonel Finansal Göstergeler & Risk Masası (ADX, Pivotlar, R:R)
-            render_financial_tools_section(
-                selected_ticker=selected_ticker,
-                full_df=full_df,
-                current_price=current_price,
-            )
-            render_patterns_and_sr_section(selected_ticker, full_df)
-
-            # Makro ve Piyasa Göstergeleri (#10)
-            macro_cols = ["xu100_ret", "rel_strength_bist", "usdtry_change"]
-            if all(col in input_data.columns for col in macro_cols):
-                with st.expander(
-                    "🌐 Makro Piyasa Göstergeleri (BIST 100 & USD/TRY)", expanded=False
-                ):
-                    m1, m2, m3 = st.columns(3)
-                    xu_pct = input_data["xu100_ret"].iloc[-1] * 100
-                    rel_pct = input_data["rel_strength_bist"].iloc[-1] * 100
-                    fx_pct = input_data["usdtry_change"].iloc[-1] * 100
-                    m1.write(f"**🏛️ BIST 100 Getirisi:** %{xu_pct:+.2f}")
-                    m2.write(f"**💪 BIST 100 Rölatif Güç:** %{rel_pct:+.2f}")
-                    m3.write(f"**💵 USD/TRY Değişimi:** %{fx_pct:+.2f}")
-
-            # Sermaye Tahsisi & Pozisyon Boyutlandırma (Kelly) (#71)
-            if len(full_df) >= 10:
-                d_vol = float(full_df["close"].pct_change(fill_method=None).tail(20).std())
-                if np.isnan(d_vol) or d_vol <= 0:
-                    d_vol = 0.02
-            else:
-                d_vol = 0.02
-            annual_vol = float(np.clip(d_vol * np.sqrt(252.0), 0.10, 0.80))
-            render_risk_sizing_section(selected_ticker, prob, annual_vol)
 
             # GRAFİK KISMI (Candlestick & Destek/Direnç Seviyeleri)
             st.subheader(f"{selected_ticker} - Fiyat Grafiği & Kırılım Seviyeleri", anchor=False)
