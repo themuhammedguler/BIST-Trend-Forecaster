@@ -278,6 +278,7 @@ selected_ticker = st.sidebar.selectbox(
     "Hisse Senedi Seçiniz",
     ticker_list,
     index=default_idx,
+    label_visibility="collapsed",
     format_func=lambda x: (
         f"{x} (TRALT)" if x == "KOZAL" else (f"{x} (TRMET)" if x == "KOZAA" else x)
     ),
