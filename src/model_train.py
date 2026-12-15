@@ -66,6 +66,7 @@ def train_horizon_models(
     models_dir: str,
     params: dict | None = None,
     balance_classes: bool = False,
+    half_life_days: float | None = None,
 ) -> dict[str, float]:
     """5 Günlük (1 Hafta) ve 20 Günlük (1 Ay) çoklu vade XGBoost modellerini eğitir ve kaydeder."""
     os.makedirs(models_dir, exist_ok=True)
@@ -83,11 +84,18 @@ def train_horizon_models(
         df_h = df_sorted.loc[valid_mask].copy()
         df_h["target"] = (future_close.loc[valid_mask] > df_h["close"]).astype(int)
 
-        X_tr, X_te, y_tr, y_te, _, _ = get_temporal_split(df_h, config.FEATURES, train_ratio=0.9)
+        X_tr, X_te, y_tr, y_te, dates_tr, _ = get_temporal_split(
+            df_h, config.FEATURES, train_ratio=0.9
+        )
+        sw_h = (
+            tune_module.compute_time_decay_weights(dates_tr, half_life_days)
+            if half_life_days and half_life_days > 0
+            else None
+        )
         w_params = tune_module.class_weight_params(y_tr, balance_classes)
         h_model = xgb.XGBClassifier(**xgb_params, **tune_module.FIXED_PARAMS, **w_params)
         print(f"Çoklu vade ({h_key} / {days} iş günü) XGBoost modeli eğitiliyor...")
-        h_model.fit(X_tr, y_tr)
+        h_model.fit(X_tr, y_tr, sample_weight=sw_h)
 
         h_proba = h_model.predict_proba(X_te)[:, 1]
         h_acc = float(metrics.evaluate(y_te, h_proba)["accuracy"])
@@ -116,6 +124,7 @@ def train_model(
     enable_mlflow=True,
     mlflow_tracking_uri=None,
     experiment_history_path=None,
+    half_life_days: float | None = None,
 ):
     # 1. Veriyi Yükle ve Pandera Şeması ile Doğrula
     print("Veri yükleniyor...")
@@ -127,7 +136,7 @@ def train_model(
     print("Feature Engineering uygulanıyor...")
     df_processed = features.add_features(df)
     data_validation.validate_features_frame(df_processed, context="training_features")
-    print("✅ Pandera 20-öznitelik kalite doğrulaması başarılı.")
+    print(f"✅ Pandera {len(config.FEATURES)}-öznitelik kalite doğrulaması başarılı.")
 
     # 3. Eğitim Seti Hazırlığı
     # Geleceği görmeyi engellemek için tarihsel kesim yapıyoruz (TimeSeries Split mantığı)
@@ -151,6 +160,16 @@ def train_model(
 
     # Mevcut canlı Champion modelini kaydetmeden önce yükle (Head-to-Head yarış için)
     champion_model = model_promotion.load_champion_model(config.MODEL_PATH)
+    sample_weight = (
+        tune_module.compute_time_decay_weights(dates_train, half_life_days)
+        if half_life_days and half_life_days > 0
+        else None
+    )
+    if sample_weight is not None:
+        print(
+            f"⏱️ Zaman ağırlıklı eğitim etkin (half_life_days={half_life_days}, "
+            f"ağırlık aralığı: {sample_weight.min():.3f} - {sample_weight.max():.3f})"
+        )
     run_name = f"retrain-{model_type}-{cutoff_str}"
 
     with mlflow_tracking.start_run_if_enabled(
@@ -164,7 +183,7 @@ def train_model(
         if model_type == "ensemble":
             print("Çoklu model ve topluluk (XGBoost + LightGBM + CatBoost) eğitiliyor...")
             trained_models, df_comparison = ensemble.evaluate_models_comparison(
-                X_train, y_train, X_test, y_test
+                X_train, y_train, X_test, y_test, sample_weight=sample_weight
             )
             print("\n📊 Çoklu Model Karşılaştırma Karnesi:")
             print(df_comparison.to_string(index=False))
@@ -172,11 +191,11 @@ def train_model(
         elif model_type == "lgbm":
             print("LightGBM modeli eğitiliyor...")
             model = ensemble.build_lgbm_classifier()
-            model.fit(X_train, y_train)
+            model.fit(X_train, y_train, sample_weight=sample_weight)
         elif model_type == "catboost":
             print("CatBoost modeli eğitiliyor...")
             model = ensemble.build_catboost_classifier()
-            model.fit(X_train, y_train)
+            model.fit(X_train, y_train, sample_weight=sample_weight)
         else:
             # Varsayılan: XGBoost
             params = dict(tune_module.DEFAULT_PARAMS)
@@ -193,6 +212,7 @@ def train_model(
                     metric=metric,
                     balance_classes=balance_classes,
                     log_mlflow=enable_mlflow,
+                    half_life_days=half_life_days,
                 )
                 print(f"En iyi CV skoru ({metric}): {study.best_value:.4f}")
                 print(f"En iyi parametreler: {study.best_params}")
@@ -205,7 +225,7 @@ def train_model(
             model = xgb.XGBClassifier(**params, **tune_module.FIXED_PARAMS, **weight_params)
 
             print("XGBoost modeli eğitiliyor...")
-            model.fit(X_train, y_train)
+            model.fit(X_train, y_train, sample_weight=sample_weight)
 
         # 5. Değerlendirme
         proba = model.predict_proba(X_test)[:, 1]
@@ -296,7 +316,7 @@ def train_model(
             if include_ensemble and model_type != "ensemble":
                 print("\nÇoklu model topluluğu (LightGBM + CatBoost + Ensemble) güncelleniyor...")
                 trained_models, df_comparison = ensemble.evaluate_models_comparison(
-                    X_train, y_train, X_test, y_test
+                    X_train, y_train, X_test, y_test, sample_weight=sample_weight
                 )
                 print("\n📊 Çoklu Model Karşılaştırma Karnesi:")
                 print(df_comparison.to_string(index=False))
@@ -319,6 +339,7 @@ def train_model(
                     models_dir=models_dir,
                     params=active_params,
                     balance_classes=balance_classes,
+                    half_life_days=half_life_days,
                 )
         else:
             model_params = params if "params" in locals() else {"model_type": model_type}
@@ -489,6 +510,12 @@ if __name__ == "__main__":
         action="store_true",
         help="MLflow deney ve Model Registry loglamasını devre dışı bırak",
     )
+    parser.add_argument(
+        "--half-life-days",
+        type=float,
+        default=tune_module.DEFAULT_HALF_LIFE_DAYS,
+        help="Üstel zaman ağırlıklı eğitim yarı ömrü (gün; 0 ise kapalı, varsayılan: 730)",
+    )
     args = parser.parse_args()
     train_model(
         tune=args.tune,
@@ -501,4 +528,5 @@ if __name__ == "__main__":
         include_horizons=args.include_horizons,
         force_promote=args.force_promote,
         enable_mlflow=not args.no_mlflow,
+        half_life_days=args.half_life_days if args.half_life_days > 0 else None,
     )

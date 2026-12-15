@@ -18,7 +18,7 @@ def test_config_defines_macro_tickers():
 
 def test_config_defines_features_list():
     assert isinstance(config.FEATURES, list)
-    assert len(config.FEATURES) == 20
+    assert len(config.FEATURES) == 24
     assert len(config.FEATURES) == len(set(config.FEATURES))
     expected = [
         "rsi",
@@ -41,6 +41,10 @@ def test_config_defines_features_list():
         "williams_r",
         "roc_5",
         "atr_ratio",
+        "ret_vol_10",
+        "macd_ratio",
+        "dist_high_20",
+        "xu100_trend_20",
     ]
     assert config.FEATURES == expected
 

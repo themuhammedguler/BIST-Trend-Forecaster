@@ -1,16 +1,16 @@
 {
   "version": "1.0",
-  "trained_at": "2026-12-06T17:45:27.808830+00:00",
+  "trained_at": "2026-12-15T18:20:47.261162+00:00",
   "data_cutoff_date": "2026-01-26",
   "train_rows": 59029,
   "test_rows": 6474,
-  "test_accuracy": 0.5337,
+  "test_accuracy": 0.5482,
   "metrics": {
-    "accuracy": 0.5337,
-    "balanced_accuracy": 0.5299,
-    "roc_auc": 0.5351,
-    "log_loss": 0.6922,
-    "precision": 0.4935
+    "accuracy": 0.5482,
+    "balanced_accuracy": 0.5482,
+    "roc_auc": 0.5405,
+    "log_loss": 0.6945,
+    "precision": 0.5087
   },
   "features": [
     "rsi",
@@ -32,12 +32,18 @@
     "stoch_k",
     "williams_r",
     "roc_5",
-    "atr_ratio"
+    "atr_ratio",
+    "ret_vol_10",
+    "macd_ratio",
+    "dist_high_20",
+    "xu100_trend_20"
   ],
   "best_params": {
     "n_estimators": 200,
     "learning_rate": 0.03,
-    "max_depth": 6,
+    "max_depth": 4,
+    "min_child_weight": 10,
+    "reg_lambda": 2.0,
     "subsample": 0.8,
     "colsample_bytree": 0.8
   }

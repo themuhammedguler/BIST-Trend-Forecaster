@@ -50,6 +50,38 @@ def sharpe_ratio(returns, periods_per_year=TRADING_DAYS_PER_YEAR):
     return float(returns.mean() / std * np.sqrt(periods_per_year))
 
 
+def sortino_ratio(returns, periods_per_year=TRADING_DAYS_PER_YEAR):
+    """Yıllıklandırılmış Sortino oranı (yalnızca negatif sapma volatilitesine göre)."""
+    r = pd.Series(returns, dtype=float).dropna()
+    if len(r) == 0:
+        return float("nan")
+    downside = np.minimum(r.to_numpy(dtype=float), 0.0)
+    downside_dev = float(np.sqrt(np.mean(downside**2)))
+    if not downside_dev > 0:
+        return float("nan")
+    return float(r.mean() / downside_dev * np.sqrt(periods_per_year))
+
+
+def cagr(returns, periods_per_year=TRADING_DAYS_PER_YEAR):
+    """Yıllıklandırılmış bileşik büyüme oranı (CAGR)."""
+    r = pd.Series(returns, dtype=float).dropna()
+    n = len(r)
+    if n == 0:
+        return 0.0
+    equity = float((1.0 + r).prod())
+    if equity <= 0.0:
+        return -1.0
+    return float(equity ** (periods_per_year / n) - 1.0)
+
+
+def calmar_ratio(returns, periods_per_year=TRADING_DAYS_PER_YEAR):
+    """Calmar oranı: CAGR / |Maksimum Düşüş|. Düşüş 0 ise tanımsızdır (NaN)."""
+    mdd = abs(max_drawdown(returns))
+    if not mdd > 0:
+        return float("nan")
+    return float(cagr(returns, periods_per_year=periods_per_year) / mdd)
+
+
 def win_rate(returns):
     """İşlem yapılan (sıfırdan farklı) günlerde pozitif getiri oranı. Aktif gün yoksa 0.0."""
     returns = pd.Series(returns, dtype=float).dropna()
@@ -70,18 +102,24 @@ def profit_factor(returns):
 
 
 def summarize(returns):
-    """Toplam getiri, Sharpe oranı, maksimum değer kaybı, kazanma oranı ve kâr faktörü."""
+    """Toplam getiri, CAGR, Sharpe, Sortino, Calmar, maks. düşüş, isabet ve kâr faktörü."""
     if len(returns) == 0:
         return {
             "total_return": 0.0,
+            "cagr": 0.0,
             "sharpe": float("nan"),
+            "sortino": float("nan"),
+            "calmar": float("nan"),
             "max_drawdown": 0.0,
             "win_rate": 0.0,
             "profit_factor": 0.0,
         }
     return {
         "total_return": float(cumulative_returns(returns).iloc[-1]),
+        "cagr": cagr(returns),
         "sharpe": sharpe_ratio(returns),
+        "sortino": sortino_ratio(returns),
+        "calmar": calmar_ratio(returns),
         "max_drawdown": max_drawdown(returns),
         "win_rate": win_rate(returns),
         "profit_factor": profit_factor(returns),
@@ -168,3 +206,141 @@ def recent_window(frame, months=6):
     """Son `months` aylık dönemi döndürür (son tarihe göre)."""
     start = frame["Date"].max() - pd.DateOffset(months=months)
     return frame[frame["Date"] > start].reset_index(drop=True)
+
+
+def sweep_confidence_thresholds(
+    frame: pd.DataFrame,
+    probs,
+    thresholds=(0.50, 0.52, 0.54, 0.56, 0.58, 0.60),
+    cost: float = 0.001,
+    sizing: str = "binary",
+) -> pd.DataFrame:
+    """Farklı güven eşiklerinde net getiri, Sharpe, Sortino ve işlem sayısını karşılaştırır."""
+    rows = []
+    for thr in thresholds:
+        res = run_backtest(frame, probs, threshold=float(thr), cost=cost, sizing=sizing)
+        s = res.strategy
+        rows.append(
+            {
+                "Eşik": round(float(thr), 2),
+                "İşlem Sayısı": int(res.trades),
+                "Pozisyon Oranı (%)": round(res.exposure * 100.0, 1),
+                "İsabet (%)": round(s["win_rate"] * 100.0, 1),
+                "Net Getiri (%)": round(s["total_return"] * 100.0, 2),
+                "Sharpe": round(s["sharpe"], 2) if np.isfinite(s["sharpe"]) else None,
+                "Sortino": round(s["sortino"], 2) if np.isfinite(s["sortino"]) else None,
+                "Maks. Düşüş (%)": round(s["max_drawdown"] * 100.0, 2),
+                "Kâr Faktörü": (
+                    round(s["profit_factor"], 2) if np.isfinite(s["profit_factor"]) else None
+                ),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+@dataclass
+class PortfolioBacktestResult:
+    """Çoklu hisse (BIST 30) örneklem dışı Walk-Forward portföy backtest sonucu."""
+
+    daily_returns: pd.DataFrame  # strategy, equal_weight_bist30, (opsiyonel) xu100
+    curve: pd.DataFrame  # kümülatif getiri eğrileri
+    strategy: dict
+    equal_weight: dict
+    xu100: dict | None
+    avg_positions: float
+    active_day_ratio: float
+    total_turnover: float
+    threshold: float
+    top_k: int
+    cost: float
+
+
+def run_portfolio_backtest(
+    df_scored: pd.DataFrame,
+    prob_col: str = "prob",
+    threshold: float = 0.54,
+    top_k: int = 5,
+    cost: float = 0.0015,
+    xu100_returns: pd.Series | None = None,
+) -> PortfolioBacktestResult:
+    """Örneklem dışı BIST 30 skorlarından günlük maliyetli Top-K portföy backtesti yürütür.
+
+    t günü kapanışında `prob >= threshold` koşulunu sağlayan en yüksek olasılıklı en fazla
+    `top_k` hisseye eşit ağırlıkla girilir; t -> t+1 getirisi kazanılır ve günlük portföy
+    devir hızı (turnover = sum(|w_t - w_{t-1}|)) üzerinden `cost` oranında işlem maliyeti düşülür.
+    """
+    required = {"Date", "ticker", "close", prob_col}
+    missing = required - set(df_scored.columns)
+    if missing:
+        raise ValueError(f"Portföy backtesti için eksik sütunlar: {', '.join(sorted(missing))}")
+
+    df = df_scored.copy()
+    df["Date"] = pd.to_datetime(df["Date"])
+    df = df.sort_values(["ticker", "Date"]).reset_index(drop=True)
+    # Her hisse için ertesi günün gerçekleşen getirisi: close[t+1]/close[t] - 1 (look-ahead yok)
+    df["next_ret"] = df.groupby("ticker")["close"].shift(-1) / df["close"] - 1.0
+    df = df.dropna(subset=["next_ret"]).copy()
+
+    dates = sorted(df["Date"].unique())
+    if len(dates) < 2:
+        raise ValueError("Portföy backtesti için en az 2 işlem günü gereklidir.")
+
+    prev_weights: dict[str, float] = {}
+    strat_rets = []
+    ew_rets = []
+    pos_counts = []
+    turnovers = []
+
+    grouped = {d: grp for d, grp in df.groupby("Date", sort=False)}
+    for d in dates:
+        day = grouped[d]
+        ew_rets.append(float(day["next_ret"].mean()))
+
+        eligible = day[day[prob_col] >= threshold].sort_values(prob_col, ascending=False)
+        selected = eligible.head(max(1, int(top_k)))
+        if len(selected) > 0:
+            w = 1.0 / len(selected)
+            curr_weights = {str(t): w for t in selected["ticker"]}
+        else:
+            curr_weights = {}
+
+        all_tickers = set(prev_weights) | set(curr_weights)
+        turnover = sum(
+            abs(curr_weights.get(t, 0.0) - prev_weights.get(t, 0.0)) for t in all_tickers
+        )
+        ret_map = dict(zip(day["ticker"].astype(str), day["next_ret"].astype(float)))
+        gross_ret = sum(weight * ret_map.get(t, 0.0) for t, weight in curr_weights.items())
+        net_ret = gross_ret - float(cost) * turnover
+
+        strat_rets.append(net_ret)
+        pos_counts.append(len(curr_weights))
+        turnovers.append(turnover)
+        prev_weights = curr_weights
+
+    idx = pd.DatetimeIndex(dates)
+    daily_df = pd.DataFrame(
+        {"strategy": strat_rets, "equal_weight_bist30": ew_rets},
+        index=idx,
+    )
+    xu_summary = None
+    if xu100_returns is not None and len(xu100_returns) > 0:
+        xu_s = pd.Series(xu100_returns, dtype=float)
+        xu_s.index = pd.to_datetime(xu_s.index)
+        aligned_xu = xu_s.reindex(idx).fillna(0.0)
+        daily_df["xu100"] = aligned_xu.to_numpy(dtype=float)
+        xu_summary = summarize(daily_df["xu100"])
+
+    curve_df = cumulative_returns(daily_df)
+    return PortfolioBacktestResult(
+        daily_returns=daily_df,
+        curve=curve_df,
+        strategy=summarize(daily_df["strategy"]),
+        equal_weight=summarize(daily_df["equal_weight_bist30"]),
+        xu100=xu_summary,
+        avg_positions=float(np.mean(pos_counts)),
+        active_day_ratio=float(np.mean([c > 0 for c in pos_counts])),
+        total_turnover=float(np.sum(turnovers)),
+        threshold=float(threshold),
+        top_k=int(top_k),
+        cost=float(cost),
+    )

@@ -23,7 +23,9 @@ def build_xgb_classifier(params: dict[str, Any] | None = None) -> Any:
 
     default_params = {
         "n_estimators": 200,
-        "max_depth": 6,
+        "max_depth": 4,
+        "min_child_weight": 10,
+        "reg_lambda": 2.0,
         "learning_rate": 0.03,
         "subsample": 0.8,
         "colsample_bytree": 0.8,
@@ -220,6 +222,7 @@ def evaluate_models_comparison(
     X_test: pd.DataFrame,
     y_test: pd.Series,
     weights: dict[str, float] | None = None,
+    sample_weight: np.ndarray | None = None,
 ) -> tuple[dict[str, Any], pd.DataFrame]:
     """XGBoost, LightGBM ve CatBoost modellerini eğitip karşılaştırma tablosu üretir."""
     models: dict[str, Any] = {
@@ -233,7 +236,10 @@ def evaluate_models_comparison(
 
     for name, model in models.items():
         logger.info("%s modeli eğitiliyor...", name)
-        model.fit(X_train, y_train)
+        if sample_weight is not None:
+            model.fit(X_train, y_train, sample_weight=sample_weight)
+        else:
+            model.fit(X_train, y_train)
         trained_models[name.lower()] = model
 
         proba = model.predict_proba(X_test)[:, 1]

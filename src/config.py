@@ -144,8 +144,8 @@ INDEX_TICKER = "XU100.IS"
 FX_TICKER = "USDTRY=X"
 MACRO_TICKERS = [INDEX_TICKER, FX_TICKER]
 
-# Modelin girdi olarak kullandığı teknik göstergeler ve takvim öznitelikleri
-# (Single Source of Truth - 20 Feature)
+# Modelin girdi olarak kullandığı teknik göstergeler, rejim ve takvim öznitelikleri
+# (Single Source of Truth - 24 Feature, v4.0 enflasyon-bağımsız rejim katmanı dahil)
 FEATURES = [
     "rsi",
     "macd",
@@ -167,4 +167,8 @@ FEATURES = [
     "williams_r",
     "roc_5",
     "atr_ratio",
+    "ret_vol_10",
+    "macd_ratio",
+    "dist_high_20",
+    "xu100_trend_20",
 ]

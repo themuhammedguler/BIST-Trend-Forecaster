@@ -27,6 +27,10 @@ FEATURE_LABELS = {
     "williams_r": "Williams %R",
     "roc_5": "5 Günlük Getiri Hızı (ROC)",
     "atr_ratio": "Normalize ATR (Volatilite)",
+    "ret_vol_10": "10G Getiri Volatilitesi (Enflasyon-Bağımsız)",
+    "macd_ratio": "Normalize MACD (Fiyat Oranı)",
+    "dist_high_20": "20G Zirveye Uzaklık (%)",
+    "xu100_trend_20": "BIST 100 20G Trend Rejimi",
 }
 
 

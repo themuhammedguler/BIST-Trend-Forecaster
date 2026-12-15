@@ -13,6 +13,7 @@ def extract_macro_table(macro_df):
         return None
 
     xu_ret = None
+    xu_trend_20 = None
     fx_ret = None
 
     if isinstance(macro_df.columns, pd.MultiIndex):
@@ -27,7 +28,9 @@ def extract_macro_table(macro_df):
                         else ("close" if "close" in s.columns else None)
                     )
                     if col:
-                        xu_ret = s[col].ffill().pct_change(fill_method=None)
+                        xu_close = s[col].ffill()
+                        xu_ret = xu_close.pct_change(fill_method=None)
+                        xu_trend_20 = xu_close.pct_change(20, fill_method=None)
                     break
             if xu_ret is not None:
                 break
@@ -58,11 +61,9 @@ def extract_macro_table(macro_df):
                     else ("Close" if "Close" in sub.columns else None)
                 )
                 if col:
-                    xu_ret = (
-                        pd.Series(sub[col].values, index=pd.to_datetime(sub["Date"]))
-                        .ffill()
-                        .pct_change(fill_method=None)
-                    )
+                    xu_close = pd.Series(sub[col].values, index=pd.to_datetime(sub["Date"])).ffill()
+                    xu_ret = xu_close.pct_change(fill_method=None)
+                    xu_trend_20 = xu_close.pct_change(20, fill_method=None)
 
             fx_mask = macro_df["ticker"].isin(["USDTRY", "USDTRY=X"])
             if fx_mask.any():
@@ -89,6 +90,12 @@ def extract_macro_table(macro_df):
         df_out["xu100_ret"] = xu_ret
     else:
         df_out["xu100_ret"] = 0.0
+
+    if xu_trend_20 is not None:
+        xu_trend_20.index = pd.to_datetime(xu_trend_20.index)
+        df_out["xu100_trend_20"] = xu_trend_20
+    else:
+        df_out["xu100_trend_20"] = 0.0
 
     if fx_ret is not None:
         fx_ret.index = pd.to_datetime(fx_ret.index)
@@ -139,18 +146,25 @@ def add_features(df, macro_df=None, drop_incomplete_target=True):
 
     # df'e makro göstergeleri Date üzerinden birleştir
     if macro_table is not None and not macro_table.empty:
+        macro_cols = ["xu100_ret", "usdtry_change"]
+        if "xu100_trend_20" in macro_table.columns:
+            macro_cols.append("xu100_trend_20")
         df = df.merge(
-            macro_table[["xu100_ret", "usdtry_change"]],
+            macro_table[macro_cols],
             left_on="Date",
             right_index=True,
             how="left",
         )
         df["_xu100_ret"] = df["xu100_ret"].ffill().fillna(0.0)
         df["_usdtry_change"] = df["usdtry_change"].ffill().fillna(0.0)
-        df.drop(columns=["xu100_ret", "usdtry_change"], inplace=True)
+        df["_xu100_trend_20"] = (
+            df["xu100_trend_20"].ffill().fillna(0.0) if "xu100_trend_20" in df.columns else 0.0
+        )
+        df.drop(columns=macro_cols, inplace=True)
     else:
         df["_xu100_ret"] = 0.0
         df["_usdtry_change"] = 0.0
+        df["_xu100_trend_20"] = 0.0
 
     df = df.sort_values(by=["ticker", "Date"])
 
@@ -163,7 +177,7 @@ def add_features(df, macro_df=None, drop_incomplete_target=True):
         new_cols = pd.concat(
             _ticker_features(group) for _, group in df.groupby("ticker", sort=False)
         )
-    df.drop(columns=["_xu100_ret", "_usdtry_change"], inplace=True)
+    df.drop(columns=["_xu100_ret", "_usdtry_change", "_xu100_trend_20"], inplace=True)
     df = pd.concat([df, new_cols], axis=1)
 
     # --- KRİTİK DÜZELTME ---
@@ -238,6 +252,14 @@ def _ticker_features(df):
     # 12. Normalize Edilmiş Gerçek Aralık (ATR Oranı)
     atr = ta.volatility.average_true_range(high, low, close, window=14)
     out["atr_ratio"] = (atr / close).fillna(0.0)
+
+    # 13. Enflasyon-Bağımsız Rejim ve Ölçek-Duyarsız Öznitelikler (v4.0)
+    safe_close = close.replace(0, np.nan)
+    out["ret_vol_10"] = out["pct_change"].rolling(10).std().fillna(0.0)
+    out["macd_ratio"] = (out["macd"] / safe_close).fillna(0.0)
+    high_20 = high.rolling(20).max().replace(0, np.nan)
+    out["dist_high_20"] = ((close - high_20) / high_20).fillna(0.0)
+    out["xu100_trend_20"] = df["_xu100_trend_20"]
 
     # Target
     out["next_close"] = close.shift(-1)
