@@ -125,7 +125,8 @@ jobs:
             - **MLflow & Experiment Ledger:** Metrics, nested runs, plots, Model Registry (`@champion` / `@challenger-rejected`), and `models/experiment_history.json` updated.
             - **Data Drift:** Technical indicator PSI checked and validated via `src.drift`.
             - **Updated Files:**
-              - `models/xgb_bist_model.json` & `models/xgb_bist_model_meta.json` (1D Primary Model — if promoted)
+              - `models/xgb_bist_model.json` (1D Primary Model — updated if promoted, preserved if Champion wins)
+              - `models/xgb_bist_model_meta.json` (refreshed with active Champion out-of-sample metrics on latest split)
               - `models/xgb_5d_model.json` & `models/xgb_20d_model.json` (1W & 1M Multi-Horizon Models)
               - `models/lgbm_bist_model.txt`, `models/catboost_bist_model.cbm` & `models/ensemble_meta.json` (Ensemble Models)
               - `models/experiment_history.json` (MLOps Experiment Ledger)
