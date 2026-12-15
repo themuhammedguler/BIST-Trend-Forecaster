@@ -59,6 +59,11 @@ jobs:
         run: |
           python src/data_ingestion.py --incremental --end-date today
 
+      - name: Check Concept Drift (14-day realized audit hit rate)
+        id: concept_drift
+        run: |
+          python -m src.drift --check-concept-drift
+
       - name: Retrain XGBoost, Ensemble, and Multi-Horizon models with Pandera, MLflow & Champion Gate
         env:
           MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
@@ -66,12 +71,16 @@ jobs:
           MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
         run: |
           MIN_ACC="${{ inputs.min_accuracy || '0.50' }}"
-          EXTRA_FLAGS=""
+          EXTRA_FLAGS="--half-life-days 730"
           if [ "${{ inputs.balance_classes }}" = "true" ]; then
             EXTRA_FLAGS="$EXTRA_FLAGS --balance-classes"
           fi
           if [ "${{ inputs.force_promote }}" = "true" ]; then
             EXTRA_FLAGS="$EXTRA_FLAGS --force-promote"
+          fi
+          if [ "${{ steps.concept_drift.outputs.needs_retraining }}" = "true" ]; then
+            echo "🚨 Concept drift detected (<45% 14d hit rate) — enabling automated Optuna tuning!"
+            EXTRA_FLAGS="$EXTRA_FLAGS --tune --n-trials 20"
           fi
           python src/model_train.py --include-ensemble --include-horizons --min-accuracy "$MIN_ACC" $EXTRA_FLAGS
 
@@ -142,9 +151,9 @@ jobs:
             echo "ℹ️ [INFO] HF_TOKEN secret is not configured in repository settings. Hugging Face Space sync skipped."
             echo "To enable automated Space deployments, add HF_TOKEN under Settings -> Secrets and variables -> Actions."
           else
-            echo "🚀 Pushing updated model and data to Hugging Face Space..."
+            echo "🚀 Pushing updated model and data to Hugging Face Space with YAML frontmatter..."
             git config --global user.name "github-actions[bot]"
             git config --global user.email "github-actions[bot]@users.noreply.github.com"
-            git push "https://themuhammedguler:${HF_TOKEN}@huggingface.co/spaces/themuhammedguler/BIST-Trend-Forecaster" HEAD:main --force
+            python scripts/sync_hf.py
             echo "✅ Hugging Face Space successfully synchronized."
           fi

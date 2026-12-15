@@ -306,3 +306,39 @@ def test_evaluate_concept_drift_healthy_and_critical():
     )
     assert res_small["status"] == "Yetersiz Veri"
     assert res_small["needs_retraining"] is False
+
+
+def test_cli_check_concept_drift_writes_github_output(tmp_path, monkeypatch, capsys):
+    """--check-concept-drift CLI bayrağı GITHUB_OUTPUT dosyasına needs_retraining yazmalıdır."""
+    dates = pd.bdate_range("2026-04-01", periods=15)
+    closes = [100.0 + i * 2.0 for i in range(15)]
+    csv_path = tmp_path / "prices.csv"
+    pd.DataFrame({"Date": dates.strftime("%Y-%m-%d"), "close": closes}).to_csv(
+        csv_path, index=False
+    )
+
+    # 12 tahminden yalnızca 2'si doğru (%16.7 < %45) -> needs_retraining=true
+    fake_preds = [
+        {
+            "date": dates[i].strftime("%Y-%m-%d"),
+            "ticker": "THYAO",
+            "signal": 1 if i < 2 else 0,
+            "entry_price": closes[i],
+        }
+        for i in range(12)
+    ]
+    from src import tracker
+
+    monkeypatch.setattr(tracker, "load_predictions", lambda *a, **kw: fake_preds)
+    gh_out = tmp_path / "github_output.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(gh_out))
+    monkeypatch.setattr(
+        "sys.argv",
+        ["drift.py", "--data-path", str(csv_path), "--check-concept-drift"],
+    )
+
+    drift.main()
+    out = capsys.readouterr().out
+    assert "Kavram Kayması" in out
+    content = gh_out.read_text(encoding="utf-8")
+    assert "needs_retraining=true" in content
