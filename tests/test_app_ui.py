@@ -544,13 +544,13 @@ def test_rerun_with_same_ticker_is_served_from_cache(counted_download):
 
 
 def test_sidebar_has_no_manual_refresh_button(counted_download):
-    """Manuel 'Verileri Yenile' butonu kaldırılmış, canlı veri akışı rozeti aktif olmalıdır."""
+    """Manuel 'Verileri Yenile' butonu ve durum rozeti yan menüde yer almamalıdır."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
 
     assert list(at.exception) == []
     assert not any(b.key == "btn_refresh_data" for b in at.sidebar.button)
-    assert any("Canlı Veri Akışı Aktif" in m.value for m in at.sidebar.markdown)
+    assert not any("Canlı Veri Akışı Aktif" in m.value for m in at.sidebar.markdown)
 
 
 def test_switching_tickers_fetches_live_and_reuses_short_window(counted_download):
