@@ -352,7 +352,7 @@ def _render_single_ticker_tab_safe():
 
 is_main_technical_view = selected_view == VIEW_OPTIONS[0]
 
-# Ana Sayfa Başlığı, Açıklama ve Sekmeler yalnızca ana teknik görünümde gösterilir
+# Ana Sayfa Başlığı ve Sekmeler yalnızca ana teknik görünümde gösterilir
 if is_main_technical_view:
     if LOGO_B64:
         c_icon, c_title = st.columns([1, 16], vertical_alignment="center")
@@ -366,10 +366,6 @@ if is_main_technical_view:
             st.title("Borsa İstanbul Yapay Zeka Yön Tahmini", anchor=False)
     else:
         st.title("Borsa İstanbul Yapay Zeka Yön Tahmini", anchor=False)
-    st.markdown("""
-Bu platform; **CatBoost, LightGBM ve XGBoost** topluluk modelleri ile BIST 30
-hisselerinin **1 Günlük, 1 Haftalık ve 1 Aylık** yön eğilimlerini ve risk analizini sunar.
-""")
 
 # Ana Akış
 if not os.path.exists(config.MODEL_PATH):
