@@ -18,7 +18,7 @@ from typing import Any
 
 import pandas as pd
 import xgboost as xgb
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import PlainTextResponse
 
 from api.schemas import (
@@ -123,9 +123,7 @@ def _classify_signal(prob_up: float) -> tuple[str, str]:
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
-def get_health(
-    live_feed: bool = Query(default=False, description="Canlı yfinance akışını da test et"),
-) -> HealthResponse:
+def get_health(live_feed: bool = False) -> HealthResponse:
     """ControlCenter uyumlu servis, model, veri ve bileşen bazlı sağlık durumunu döndürür."""
     report = _get_cached_health(include_live_feed=live_feed)
     primary_details = report["components"].get("xgb_primary_1d", {}).get("details", {})
@@ -153,9 +151,7 @@ def get_health(
     response_model=ObservabilitySummaryResponse,
     tags=["Monitoring"],
 )
-def get_observability_summary(
-    live_feed: bool = Query(default=False, description="Canlı yfinance akışını da test et"),
-) -> ObservabilitySummaryResponse:
+def get_observability_summary(live_feed: bool = False) -> ObservabilitySummaryResponse:
     """ControlCenter `metrics_url` sözleşmesine uygun ayrıntılı bileşen & telemetri özeti."""
     report = _get_cached_health(include_live_feed=live_feed)
     total_preds = _METRICS_STATE["predictions_total"]
