@@ -12,20 +12,28 @@ Prometheus metrikleri sunar:
 from __future__ import annotations
 
 import os
+import time
 from functools import lru_cache
 from typing import Any
 
 import pandas as pd
 import xgboost as xgb
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 
-from api.schemas import DriftResponse, HealthResponse, PredictionResponse
+from api.schemas import (
+    ComponentHealth,
+    DriftResponse,
+    HealthResponse,
+    ObservabilitySummaryResponse,
+    PredictionResponse,
+)
 from src import (
     config,
     drift,
     ensemble,
     features,
+    health_diagnostics,
     model_metadata,
     multi_horizon,
     tracker,
@@ -41,6 +49,26 @@ _METRICS_STATE: dict[str, int] = {
     "predictions_total": 0,
     "prediction_errors_total": 0,
 }
+
+_HEALTH_CACHE: dict[str, Any] = {"ts": 0.0, "live_feed": False, "report": None}
+_HEALTH_CACHE_TTL_SEC = 30.0
+
+
+def _get_cached_health(include_live_feed: bool = False) -> dict[str, Any]:
+    """ControlCenter /health yoklamalarını <200ms tutmak için kısa TTL önbellek."""
+    now = time.monotonic()
+    cached = _HEALTH_CACHE["report"]
+    if (
+        cached is not None
+        and (now - float(_HEALTH_CACHE["ts"])) < _HEALTH_CACHE_TTL_SEC
+        and (_HEALTH_CACHE["live_feed"] or not include_live_feed)
+    ):
+        return cached
+    report = health_diagnostics.collect_system_health(include_live_feed=include_live_feed)
+    _HEALTH_CACHE["ts"] = now
+    _HEALTH_CACHE["live_feed"] = include_live_feed
+    _HEALTH_CACHE["report"] = report
+    return report
 
 
 @lru_cache(maxsize=1)
@@ -95,19 +123,61 @@ def _classify_signal(prob_up: float) -> tuple[str, str]:
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
-def get_health() -> HealthResponse:
-    """Servis, birincil model ve 3-model Ensemble sağlık durumunu döndürür."""
-    primary = _load_primary_model()
-    ens = _load_ensemble()
-    meta = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
+def get_health(
+    live_feed: bool = Query(default=False, description="Canlı yfinance akışını da test et"),
+) -> HealthResponse:
+    """ControlCenter uyumlu servis, model, veri ve bileşen bazlı sağlık durumunu döndürür."""
+    report = _get_cached_health(include_live_feed=live_feed)
+    primary_details = report["components"].get("xgb_primary_1d", {}).get("details", {})
+    ensemble_details = report["components"].get("ensemble_3model", {}).get("details", {})
+    primary_ok = report["dependencies"].get("xgb_primary_1d") != "error"
     return HealthResponse(
-        status="ok" if primary is not None else "degraded",
-        model_loaded=primary is not None,
-        ensemble_models=sorted(ens.models.keys()) if ens is not None else [],
-        model_version=str(meta.get("version", "1.0")),
-        data_cutoff_date=meta.get("data_cutoff_date"),
-        feature_count=len(meta.get("features") or config.FEATURES),
-        test_accuracy=meta.get("test_accuracy"),
+        status=str(report["status"]),
+        version=str(report["version"]),
+        checked_at=str(report["checked_at"]),
+        model_loaded=primary_ok,
+        ensemble_models=list(ensemble_details.get("loaded_models") or []),
+        model_version=str(primary_details.get("version", "1.0")),
+        data_cutoff_date=report.get("data_cutoff_date"),
+        feature_count=int(primary_details.get("feature_count") or len(config.FEATURES)),
+        test_accuracy=primary_details.get("test_accuracy"),
+        dependencies=dict(report["dependencies"]),
+        failing_components=list(report["failing_components"]),
+        degraded_components=list(report["degraded_components"]),
+        components={name: ComponentHealth(**comp) for name, comp in report["components"].items()},
+    )
+
+
+@app.get(
+    "/api/v1/observability/summary",
+    response_model=ObservabilitySummaryResponse,
+    tags=["Monitoring"],
+)
+def get_observability_summary(
+    live_feed: bool = Query(default=False, description="Canlı yfinance akışını da test et"),
+) -> ObservabilitySummaryResponse:
+    """ControlCenter `metrics_url` sözleşmesine uygun ayrıntılı bileşen & telemetri özeti."""
+    report = _get_cached_health(include_live_feed=live_feed)
+    total_preds = _METRICS_STATE["predictions_total"]
+    err_preds = _METRICS_STATE["prediction_errors_total"]
+    err_rate = round(err_preds / total_preds, 4) if total_preds > 0 else 0.0
+    return ObservabilitySummaryResponse(
+        status=str(report["status"]),
+        service=str(report["service"]),
+        version=str(report["version"]),
+        checked_at=str(report["checked_at"]),
+        total_latency_ms=float(report["total_latency_ms"]),
+        dependencies=dict(report["dependencies"]),
+        failing_components=list(report["failing_components"]),
+        degraded_components=list(report["degraded_components"]),
+        summary=dict(report["summary"]),
+        metrics=dict(report["metrics"]),
+        inference_counters={
+            "predictions_total": float(total_preds),
+            "prediction_errors_total": float(err_preds),
+            "error_rate": err_rate,
+        },
+        components={name: ComponentHealth(**comp) for name, comp in report["components"].items()},
     )
 
 
@@ -225,6 +295,9 @@ def get_prometheus_metrics() -> str:
         except Exception:
             pass
 
+    report = _get_cached_health(include_live_feed=False)
+    overall_gauge = health_diagnostics.component_status_to_gauge(str(report["status"]))
+
     lines = [
         "# HELP bist_predictions_total Total predictions served by the FastAPI inference service.",
         "# TYPE bist_predictions_total counter",
@@ -244,5 +317,13 @@ def get_prometheus_metrics() -> str:
         "# HELP bist_concept_drift_needs_retraining 1 if 14d realized hit rate < 45% else 0.",
         "# TYPE bist_concept_drift_needs_retraining gauge",
         f"bist_concept_drift_needs_retraining {cd_retrain}",
+        "# HELP bist_system_health_status Overall service health (1=ok, 0.5=degraded, 0=error).",
+        "# TYPE bist_system_health_status gauge",
+        f"bist_system_health_status {overall_gauge:.1f}",
+        "# HELP bist_component_health Per-subsystem health (1=ok, 0.5=degraded, 0=error).",
+        "# TYPE bist_component_health gauge",
     ]
+    for comp_name, comp_status in sorted(report["dependencies"].items()):
+        gauge_val = health_diagnostics.component_status_to_gauge(comp_status)
+        lines.append(f'bist_component_health{{component="{comp_name}"}} {gauge_val:.1f}')
     return "\n".join(lines) + "\n"
