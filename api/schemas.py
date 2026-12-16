@@ -6,8 +6,19 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 
+class ComponentHealth(BaseModel):
+    status: str = Field(..., description="Bileşen durumu (ok | degraded | error)")
+    latency_ms: float = Field(..., description="Kontrol süresi (ms)")
+    message: str = Field(..., description="İnsan tarafından okunabilir teşhis özeti")
+    details: dict[str, object] = Field(
+        default_factory=dict, description="Bileşene özel ek metrikler"
+    )
+
+
 class HealthResponse(BaseModel):
-    status: str = Field(..., description="Servis sağlık durumu (ok | degraded)")
+    status: str = Field(..., description="Servis sağlık durumu (ok | degraded | error)")
+    version: str = Field(default="4.0.0", description="Servis sürümü")
+    checked_at: str | None = Field(None, description="Kontrol zaman damgası (UTC ISO)")
     model_loaded: bool = Field(..., description="Birincil XGBoost modelinin yüklü olup olmadığı")
     ensemble_models: list[str] = Field(
         default_factory=list, description="Aktif topluluk (Ensemble) alt modelleri"
@@ -16,6 +27,34 @@ class HealthResponse(BaseModel):
     data_cutoff_date: str | None = Field(None, description="Model eğitim veri kesim tarihi")
     feature_count: int = Field(..., description="Model girdi öznitelik sayısı")
     test_accuracy: float | None = Field(None, description="Örneklem dışı test doğruluğu")
+    dependencies: dict[str, str] = Field(
+        default_factory=dict,
+        description="ControlCenter alt sistem sağlık haritası (component -> ok|degraded|error)",
+    )
+    failing_components: list[str] = Field(
+        default_factory=list, description="Hata (error) veren bileşen adları"
+    )
+    degraded_components: list[str] = Field(
+        default_factory=list, description="Uyarı (degraded) veren bileşen adları"
+    )
+    components: dict[str, ComponentHealth] = Field(
+        default_factory=dict, description="Bileşen bazlı ayrıntılı teşhis sonuçları"
+    )
+
+
+class ObservabilitySummaryResponse(BaseModel):
+    status: str = Field(..., description="Genel sistem durumu (ok | degraded | error)")
+    service: str = Field(default="bist-trend-forecaster", description="Servis kimliği")
+    version: str = Field(default="4.0.0", description="Servis sürümü")
+    checked_at: str = Field(..., description="Teşhis zaman damgası (UTC ISO)")
+    total_latency_ms: float = Field(..., description="Toplam öz-teşhis süresi (ms)")
+    dependencies: dict[str, str] = Field(default_factory=dict)
+    failing_components: list[str] = Field(default_factory=list)
+    degraded_components: list[str] = Field(default_factory=list)
+    summary: dict[str, int] = Field(default_factory=dict)
+    metrics: dict[str, float] = Field(default_factory=dict)
+    inference_counters: dict[str, float] = Field(default_factory=dict)
+    components: dict[str, ComponentHealth] = Field(default_factory=dict)
 
 
 class PredictionResponse(BaseModel):
