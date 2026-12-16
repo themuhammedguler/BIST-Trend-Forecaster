@@ -151,8 +151,19 @@ def render_market_scanner_tab():
                     column_config=SCAN_COLUMN_CONFIG,
                 )
 
-            # Sektörel Ağaç Haritası (Treemap) & Göreceli Güç
-            with st.expander("🗺️ BIST 30 Sektörel Görünüm & Isı Haritası (Treemap)", expanded=True):
+            # Alt Modüller: Açılır-kapanır yığılma yerine temiz sekmeler (emojisiz)
+            st.markdown("---")
+            tab_treemap, tab_alloc, tab_watchlist, tab_ops = st.tabs(
+                [
+                    "Sektörel Isı Haritası",
+                    "Portföy Dağılımı",
+                    "İzleme Sepetim",
+                    "Model & E-Posta Bülteni",
+                ]
+            )
+
+            with tab_treemap:
+                st.markdown("#### BIST 30 Sektörel Görünüm & Isı Haritası (Treemap)")
                 st.markdown(
                     "Sektörlerin ve hisselerin yapay zeka modeline göre toplu görünümü "
                     "(Yeşil: Yükseliş Beklentisi / Kırmızı: Zayıf veya Düşüş Beklentisi):"
@@ -170,7 +181,7 @@ def render_market_scanner_tab():
                         top_sec = sec_avg.index[0]
                         top_val = sec_avg.iloc[0]
                         st.info(
-                            f"🏆 **Günün En Güçlü Sektörü: {top_sec}** "
+                            f"**Günün En Güçlü Sektörü: {top_sec}** "
                             f"(Ortalama Model Güveni: **%{top_val:.1f}** &nbsp;|&nbsp; "
                             f"Taranan Sektör Sayısı: **{len(sec_avg)}**)"
                         )
@@ -192,16 +203,13 @@ def render_market_scanner_tab():
                 )
                 st.plotly_chart(fig_treemap, use_container_width=True, config=PLOTLY_CONFIG)
 
-            with st.expander(
-                "💼 Önerilen Portföy Sermaye Dağılımı (Markowitz MPT & Kelly)", expanded=False
-            ):
+            with tab_alloc:
+                st.markdown("#### Önerilen Portföy Sermaye Dağılımı (Markowitz MPT & Kelly)")
                 st.markdown(
                     "Yükseliş potansiyeli en yüksek hisseler arasında modern portföy teorisi "
                     "ve dinamik sermaye bütçelemesine göre optimize edilmiş dağılım (#71):"
                 )
-                tab_markowitz, tab_kelly = st.tabs(
-                    ["📊 Markowitz (Maksimum Sharpe)", "🛡️ Kelly Kriteri"]
-                )
+                tab_markowitz, tab_kelly = st.tabs(["Markowitz (Maksimum Sharpe)", "Kelly Kriteri"])
 
                 with tab_markowitz:
                     st.caption(
@@ -239,9 +247,9 @@ def render_market_scanner_tab():
                         exp_pct = mpt_res.expected_annual_return * 100.0
                         vol_pct = mpt_res.annual_volatility * 100.0
                         st.markdown(
-                            f"📈 **Beklenen Yıllık Getiri:** `%{exp_pct:.1f}` "
-                            f"&nbsp;|&nbsp; ⚡ **Yıllık Volatilite:** `%{vol_pct:.1f}` "
-                            f"&nbsp;|&nbsp; 🎯 **Sharpe Oranı:** `{mpt_res.sharpe_ratio:.2f}`"
+                            f"**Beklenen Yıllık Getiri:** `%{exp_pct:.1f}` "
+                            f"&nbsp;|&nbsp; **Yıllık Volatilite:** `%{vol_pct:.1f}` "
+                            f"&nbsp;|&nbsp; **Sharpe Oranı:** `{mpt_res.sharpe_ratio:.2f}`"
                         )
                         c_chart, c_table = st.columns([4, 6])
                         with c_chart:
@@ -270,19 +278,22 @@ def render_market_scanner_tab():
                     else:
                         st.caption("Eşik üzeri yükseliş sinyali veren hisse bulunamadı.")
 
-            # Kişisel İzleme Listesi & Portföy Sepetim
-            render_custom_watchlist_section(filtered_scan_df)
+            with tab_watchlist:
+                render_custom_watchlist_section(filtered_scan_df)
 
-            # Otonom Seans Kapanış E-Posta Alarm Robotu (#71, #80)
-            render_email_alert_section(filtered_scan_df)
+            with tab_ops:
+                render_model_diagnostics_section()
+                st.markdown("---")
+                render_email_alert_section(filtered_scan_df)
 
+            st.markdown("---")
             c_head1, c_head2 = st.columns([7, 3])
             with c_head1:
-                st.markdown("### 📋 Tüm BIST 30 Liderlik Tablosu")
+                st.markdown("### Tüm BIST 30 Liderlik Tablosu")
             with c_head2:
                 csv_bytes = filtered_scan_df.to_csv(index=False).encode("utf-8-sig")
                 st.download_button(
-                    label="📥 CSV / Excel Olarak İndir",
+                    label="CSV / Excel Olarak İndir",
                     data=csv_bytes,
                     file_name=f"BIST30_Firsat_Radari_{pd.Timestamp.now().strftime('%Y%m%d')}.csv",
                     mime="text/csv",
@@ -304,240 +315,209 @@ def render_market_scanner_tab():
                 hide_index=True,
                 column_config=SCAN_COLUMN_CONFIG,
             )
-
-            # Model Mimarisi & Performans İncelemesi
-            render_model_diagnostics_section()
         else:
             st.warning("Piyasa verileri taranırken veri alınamadı.")
 
 
 def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
     """Kullanıcının seçtiği hisselerden oluşan ve URL ile kalıcılaştırılan kişisel izleme sepeti."""
-    with st.expander("⭐ Kişisel İzleme Listesi & Portföy Sepetim", expanded=False):
-        st.markdown(
-            "Takip etmek istediğiniz hisseleri seçin. Seçiminiz tarayıcı adresine "
-            "(**URL parametresi**) işlenir; böylece **sayfa yenilense (F5) veya yer imlerine "
-            "eklense dahi kaybolmaz**, tamamen sizin tarayıcınıza özel kalır."
-        )
+    st.markdown("#### Kişisel İzleme Listesi & Portföy Sepetim")
+    st.markdown(
+        "Takip etmek istediğiniz hisseleri seçin. Seçiminiz tarayıcı adresine "
+        "(**URL parametresi**) işlenir; böylece **sayfa yenilense (F5) veya yer imlerine "
+        "eklense dahi kaybolmaz**, tamamen sizin tarayıcınıza özel kalır."
+    )
 
-        all_tickers = sorted(scan_df["Hisse"].unique()) if "Hisse" in scan_df.columns else []
+    all_tickers = sorted(scan_df["Hisse"].unique()) if "Hisse" in scan_df.columns else []
 
-        raw_param = st.query_params.get("watchlist", "")
-        url_defaults = [
-            t.strip().upper() for t in raw_param.split(",") if t.strip().upper() in all_tickers
-        ]
+    raw_param = st.query_params.get("watchlist", "")
+    url_defaults = [
+        t.strip().upper() for t in raw_param.split(",") if t.strip().upper() in all_tickers
+    ]
 
-        selected_watchlist = st.multiselect(
-            "Sepete Hisse Ekle / Çıkar:",
-            options=all_tickers,
-            default=url_defaults,
-            key="ms_custom_watchlist",
-            help="İzleme sepetinize dahil etmek istediğiniz BIST 30 hisselerini seçin.",
-        )
+    selected_watchlist = st.multiselect(
+        "Sepete Hisse Ekle / Çıkar:",
+        options=all_tickers,
+        default=url_defaults,
+        key="ms_custom_watchlist",
+        help="İzleme sepetinize dahil etmek istediğiniz BIST 30 hisselerini seçin.",
+    )
 
-        if selected_watchlist:
-            st.query_params["watchlist"] = ",".join(selected_watchlist)
-        elif "watchlist" in st.query_params:
-            del st.query_params["watchlist"]
+    if selected_watchlist:
+        st.query_params["watchlist"] = ",".join(selected_watchlist)
+    elif "watchlist" in st.query_params:
+        del st.query_params["watchlist"]
 
-        if selected_watchlist:
-            wl_df = scan_df[scan_df["Hisse"].isin(selected_watchlist)].copy()
-            avg_prob = wl_df["Yükseliş Olasılığı (%)"].mean()
-            avg_chg = wl_df["Günlük Değişim (%)"].mean()
+    if selected_watchlist:
+        wl_df = scan_df[scan_df["Hisse"].isin(selected_watchlist)].copy()
+        avg_prob = wl_df["Yükseliş Olasılığı (%)"].mean()
+        avg_chg = wl_df["Günlük Değişim (%)"].mean()
 
-            st.markdown("##### 📊 Kişisel Sepet Analizi:")
-            w1, w2, w3 = st.columns(3)
-            with w1:
-                st.markdown(
-                    f"**Ortalama Model Güveni:**<br>"
-                    f"<span style='font-size:1.15rem; font-weight:800; "
-                    f"color:{palette.BULL_MAIN};'>%{avg_prob:.1f}</span>",
-                    unsafe_allow_html=True,
-                )
-            with w2:
-                st.markdown(
-                    f"**Günün Ortalama Getirisi:**<br>"
-                    f"<span style='font-size:1.15rem; font-weight:800; "
-                    f"color:{palette.ACCENT_PEACOCK_LIGHT};'>%{avg_chg:+.2f}</span>",
-                    unsafe_allow_html=True,
-                )
-            with w3:
-                badge = (
-                    "🟢 Güçlü Alım"
-                    if avg_prob >= 55.0
-                    else ("🟡 Nötr" if avg_prob >= 48.0 else "🔴 Temkinli")
-                )
-                st.markdown(
-                    f"**Sepet Görünümü:**<br>"
-                    f"<span style='font-size:1.15rem; font-weight:800;'>{badge}</span>",
-                    unsafe_allow_html=True,
-                )
+        st.markdown("##### Kişisel Sepet Analizi:")
+        w1, w2, w3 = st.columns(3)
+        with w1:
+            st.markdown(
+                f"**Ortalama Model Güveni:**<br>"
+                f"<span style='font-size:1.15rem; font-weight:800; "
+                f"color:{palette.BULL_MAIN};'>%{avg_prob:.1f}</span>",
+                unsafe_allow_html=True,
+            )
+        with w2:
+            st.markdown(
+                f"**Günün Ortalama Getirisi:**<br>"
+                f"<span style='font-size:1.15rem; font-weight:800; "
+                f"color:{palette.ACCENT_PEACOCK_LIGHT};'>%{avg_chg:+.2f}</span>",
+                unsafe_allow_html=True,
+            )
+        with w3:
+            badge = (
+                "Güçlü Alım" if avg_prob >= 55.0 else ("Nötr" if avg_prob >= 48.0 else "Temkinli")
+            )
+            st.markdown(
+                f"**Sepet Görünümü:**<br>"
+                f"<span style='font-size:1.15rem; font-weight:800;'>{badge}</span>",
+                unsafe_allow_html=True,
+            )
 
-            st.table(
-                wl_df[
-                    [
-                        "Hisse",
-                        "Sektör",
-                        "Son Fiyat (TL)",
-                        "Günlük Değişim (%)",
-                        "Yükseliş Olasılığı (%)",
-                        "Tahmin",
-                    ]
+        st.table(
+            wl_df[
+                [
+                    "Hisse",
+                    "Sektör",
+                    "Son Fiyat (TL)",
+                    "Günlük Değişim (%)",
+                    "Yükseliş Olasılığı (%)",
+                    "Tahmin",
                 ]
-            )
-        else:
-            st.caption(
-                "ℹ️ Henüz hisse seçilmedi. Yukarıdan hisse seçerek sepetinizi oluşturabilirsiniz."
-            )
+            ]
+        )
+    else:
+        st.caption("Henüz hisse seçilmedi. Yukarıdan hisse seçerek sepetinizi oluşturabilirsiniz.")
 
 
 def render_model_diagnostics_section() -> None:
     """Yapay Zeka model mimarisi, doğruluk metrikleri ve denetim defteri özetini render eder."""
-    with st.expander("⚙️ Yapay Zeka Model Mimarisi & Performans İncelemesi", expanded=False):
-        st.markdown(
-            """
-            BIST Trend Forecaster, çoklu makine öğrenimi modellerinin ağırlıklı birleşimi olan
-            **v2.1-ensemble** (XGBoost, LightGBM, CatBoost) mimarisiyle çalışır.
-            Aşağıda test seti üzerinde ölçülen başarı metrikleri ve günlük tahmin denetim defteri
-            özeti yer almaktadır:
-            """
-        )
+    st.markdown("#### Yapay Zeka Model Mimarisi & Performans İncelemesi")
+    st.markdown(
+        """
+        BIST Trend Forecaster, çoklu makine öğrenimi modellerinin ağırlıklı birleşimi olan
+        **v4.0-ensemble** (XGBoost, LightGBM, CatBoost) mimarisiyle çalışır.
+        Aşağıda test seti üzerinde ölçülen başarı metrikleri ve günlük tahmin denetim defteri
+        özeti yer almaktadır:
+        """
+    )
 
-        c_meta1, c_meta2 = st.columns([6, 4])
-        with c_meta1:
-            st.markdown("##### 🏆 Model Topluluğu Başarı Kıyaslaması (Test Seti)")
-            meta_path = "models/ensemble_meta.json"
-            if os.path.exists(meta_path):
-                try:
-                    with open(meta_path, "r", encoding="utf-8") as f:
-                        meta_data = json.load(f)
-                    df_meta = pd.DataFrame(meta_data)
-                    st.table(df_meta)
-                except Exception:
-                    st.caption("Model metaveri dosyası okunamadı.")
-            else:
-                st.caption("ensemble_meta.json bulunamadı.")
+    c_meta1, c_meta2 = st.columns([6, 4])
+    with c_meta1:
+        st.markdown("##### Model Topluluğu Başarı Kıyaslaması (Test Seti)")
+        meta_path = "models/ensemble_meta.json"
+        if os.path.exists(meta_path):
+            try:
+                with open(meta_path, "r", encoding="utf-8") as f:
+                    meta_data = json.load(f)
+                df_meta = pd.DataFrame(meta_data)
+                st.table(df_meta)
+            except Exception:
+                st.caption("Model metaveri dosyası okunamadı.")
+        else:
+            st.caption("ensemble_meta.json bulunamadı.")
 
-        with c_meta2:
-            st.markdown("##### 📋 Otonom Tahmin Defteri (Audit Ledger)")
-            audit_path = "data/prediction_audit.json"
-            if os.path.exists(audit_path):
-                try:
-                    with open(audit_path, "r", encoding="utf-8") as f:
-                        audit_data = json.load(f)
-                    total_records = len(audit_data)
-                    bull_count = sum(
-                        1
-                        for r in audit_data
-                        if r.get("signal") == 1 or "YÜKSELİŞ" in r.get("direction", "")
-                    )
-                    bear_count = total_records - bull_count
-                    last_record = audit_data[-1] if audit_data else {}
-                    last_date = last_record.get("date", "—")
+    with c_meta2:
+        st.markdown("##### Otonom Tahmin Defteri (Audit Ledger)")
+        audit_path = "data/prediction_audit.json"
+        if os.path.exists(audit_path):
+            try:
+                with open(audit_path, "r", encoding="utf-8") as f:
+                    audit_data = json.load(f)
+                total_records = len(audit_data)
+                bull_count = sum(
+                    1
+                    for r in audit_data
+                    if r.get("signal") == 1 or "YÜKSELİŞ" in r.get("direction", "")
+                )
+                bear_count = total_records - bull_count
+                last_record = audit_data[-1] if audit_data else {}
+                last_date = last_record.get("date", "—")
 
-                    st.markdown(
-                        f"* **Toplam Denetlenen Tahmin:** `{total_records} Adet`\n"
-                        f"* **Son Güncelleme:** `{last_date}`\n"
-                        f"* **Sinyal Dağılımı:** 🟢 {bull_count} Alım · 🔴 {bear_count} Satış/Nötr"
-                    )
-                except Exception:
-                    st.caption("Denetim defteri okunamadı.")
-            else:
-                st.caption("prediction_audit.json bulunamadı.")
+                st.markdown(
+                    f"* **Toplam Denetlenen Tahmin:** `{total_records} Adet`\n"
+                    f"* **Son Güncelleme:** `{last_date}`\n"
+                    f"* **Sinyal Dağılımı:** {bull_count} Alım · {bear_count} Satış/Nötr"
+                )
+            except Exception:
+                st.caption("Denetim defteri okunamadı.")
+        else:
+            st.caption("prediction_audit.json bulunamadı.")
 
-        st.info(
-            "🔄 **Otonom Model Yeniden Eğitimi (Retrain):** Sistem, GitHub Actions "
-            "(`retrain.yml`) iş akışı üzerinden her hafta sonu yeni gelen seans verilerini "
-            "otomatik olarak veri tabanına işler, hiperparametreleri optimize eder ve "
-            "model ağırlıklarını günceller."
-        )
+    st.info(
+        "**Otonom Model Yeniden Eğitimi (Retrain):** Sistem, GitHub Actions "
+        "(`retrain.yml`) iş akışı üzerinden her hafta sonu yeni gelen seans verilerini "
+        "otomatik olarak veri tabanına işler ve Champion/Challenger kapısıyla "
+        "model ağırlıklarını günceller."
+    )
 
 
 def render_email_alert_section(filtered_scan_df: pd.DataFrame) -> None:
     """Otonom seans kapanış e-posta bülteni test ve önizleme bileşeni."""
-    with st.expander("📬 Otonom Seans Kapanış E-Posta Alarm Robotu", expanded=False):
-        st.markdown(
-            """
-            **BIST Trend Forecaster Otonom Alarm Robotu**, her iş günü BIST seansı kapandıktan sonra
-            (**18:30 TRT / 15:30 UTC**) GitHub Actions üzerinde otomatik olarak devreye girer.
+    st.markdown("#### Otonom Seans Kapanış E-Posta Alarm Robotu")
+    st.markdown(
+        """
+        **BIST Trend Forecaster Otonom Alarm Robotu**, her iş günü BIST seansı kapandıktan sonra
+        (**18:30 TRT / 15:30 UTC**) GitHub Actions üzerinde otomatik olarak devreye girer.
 
-            * 🌲 **Çoklu Vade Taraması:** 1 Günlük, 1 Haftalık ve 1 Aylık modelleri çalıştırır.
-            * 🏛️ **Vade Konsensüsü:** *GÜÇLÜ BOĞA* ve *DİP ALIM FIRSATI* veren hisseleri filtreler.
-            * 🛡️ **Risk & Fiyat Koridoru:** %95 fiyat koridorunu ve Kelly sermaye payını hesaplar.
-            * ✉️ **Yönetici Bülteni:** Derin Obsidyen temalı raporu e-posta adresinize ulaştırır.
-            """
+        * **Çoklu Vade Taraması:** 1 Günlük, 1 Haftalık ve 1 Aylık modelleri çalıştırır.
+        * **Vade Konsensüsü:** *GÜÇLÜ BOĞA* ve *DİP ALIM FIRSATI* veren hisseleri filtreler.
+        * **Risk & Fiyat Koridoru:** %95 fiyat koridorunu ve Kelly sermaye payını hesaplar.
+        * **Yönetici Bülteni:** Günlük özet raporu e-posta adresinize ulaştırır.
+        """
+    )
+
+    c_prev, c_send = st.columns([1, 1], gap="medium")
+
+    with c_prev:
+        st.markdown("##### Canlı Bülten Önizleme")
+        st.caption("Bugünün piyasa tarama verileriyle hazırlanan e-posta bülteninin tam görünümü:")
+        if st.button("Bugünün Bültenini Önizle", key="btn_preview_newsletter"):
+            st.session_state["show_newsletter_preview"] = True
+
+    with c_send:
+        st.markdown("##### Test E-Postası Gönder")
+        recipient_input = st.text_input(
+            "Alıcı E-Posta Adresi",
+            value=os.getenv("ALERT_RECIPIENT_EMAIL", ""),
+            placeholder="ornek@alanadi.com",
+            key="input_alert_email",
+            help="Bültenin ulaştırılacağı e-posta adresini girin.",
         )
-
-        c_prev, c_send = st.columns([1, 1], gap="medium")
-
-        with c_prev:
-            st.markdown("#### 👁️ Canlı Bülten Önizleme")
-            st.caption(
-                "Bugünün piyasa tarama verileriyle hazırlanan e-posta bülteninin tam görünümü:"
-            )
-            if st.button("📄 Bugünün Bültenini Önizle", key="btn_preview_newsletter"):
-                st.session_state["show_newsletter_preview"] = True
-
-        with c_send:
-            st.markdown("#### 📨 Test E-Postası Gönder")
-            recipient_input = st.text_input(
-                "Alıcı E-Posta Adresi",
-                value=os.getenv("ALERT_RECIPIENT_EMAIL", ""),
-                placeholder="ornek@alanadi.com",
-                key="input_alert_email",
-                help="Bültenin ulaştırılacağı e-posta adresini girin.",
-            )
-            if st.button("🚀 Test Gönderimi Yap", key="btn_send_test_email"):
-                if not recipient_input:
-                    st.warning("Lütfen geçerli bir alıcı e-posta adresi giriniz.")
+        if st.button("Test Gönderimi Yap", key="btn_send_test_email"):
+            if not recipient_input:
+                st.warning("Lütfen geçerli bir alıcı e-posta adresi giriniz.")
+            else:
+                html_content, picks = daily_updater.build_daily_newsletter(filtered_scan_df)
+                if not picks:
+                    st.warning("Bültene eklenebilecek yükseliş sinyalli hisse bulunamadı.")
                 else:
-                    html_content, picks = daily_updater.build_daily_newsletter(filtered_scan_df)
-                    if not picks:
-                        st.warning("Bültene eklenebilecek yükseliş sinyalli hisse bulunamadı.")
+                    with st.spinner("E-posta gönderiliyor..."):
+                        success = email_alerts.send_email_alert(
+                            subject="[TEST] BIST 30 Seans Kapanış ve Çoklu Vade Bülteni",
+                            html_content=html_content,
+                            recipient_email=recipient_input,
+                        )
+                    if success:
+                        st.success(f"Test e-postası başarıyla iletildi: {recipient_input}")
                     else:
-                        with st.spinner("E-posta gönderiliyor..."):
-                            success = email_alerts.send_email_alert(
-                                subject="🏛️ [TEST] BIST 30 Seans Kapanış ve Çoklu Vade Bülteni",
-                                html_content=html_content,
-                                recipient_email=recipient_input,
-                            )
-                        if success:
-                            st.success(f"✅ Test e-postası başarıyla iletildi: {recipient_input}")
-                        else:
-                            st.error(
-                                "❌ E-posta gönderilemedi! Sunucu veya SMTP yapılandırması eksik."
-                            )
-                            with st.expander("🛠️ 2 Dakikada Kolay SMTP Kurulum Rehberi"):
-                                st.markdown(
-                                    """
-                                    **Seçenek 1: Resend (Önerilen, Hızlı ve Güvenli)**
-                                    1. [resend.com](https://resend.com) üzerinden ücretsiz hesap
-                                       açın ve bir API Key alın (`re_...`).
-                                    2. GitHub deponuzda **Settings &rarr; Secrets &rarr; Actions**
-                                       menüsüne şu değerleri ekleyin:
-                                       * `SMTP_SERVER`: `smtp.resend.com`
-                                       * `SMTP_PORT`: `465` (veya `587`)
-                                       * `SMTP_USER`: `resend`
-                                       * `SMTP_PASSWORD`: *(Resend API Key'iniz)*
-                                       * `ALERT_RECIPIENT_EMAIL`: *(Kayıtlı e-postanız)*
+                        st.error("E-posta gönderilemedi! Sunucu veya SMTP yapılandırması eksik.")
+                        st.markdown(
+                            """
+                            **2 Dakikada Kolay SMTP Kurulum Rehberi (Resend / Gmail):**
+                            GitHub deponuzda **Settings -> Secrets and variables -> Actions**
+                            altına `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` ve
+                            `ALERT_RECIPIENT_EMAIL` değerlerini eklemeniz yeterlidir.
+                            """
+                        )
 
-                                    ---
-                                    **Seçenek 2: Gmail ile Gönderim Adımları**
-                                    1. Google Hesabınız &rarr; **Güvenlik** &rarr;
-                                       **2 Adımlı Doğrulama**'yı açın.
-                                    2. Sayfanın altındaki **Uygulama Şifreleri** bölümüne gidin.
-                                    3. *"BIST Forecaster"* adında yeni şifre üretin (16 hane).
-                                    4. GitHub repository secrets'a ekleyin:
-                                       * `SMTP_SERVER`: `smtp.gmail.com`
-                                       * `SMTP_PORT`: `587`
-                                       * `SMTP_USER`: `epostaniz@gmail.com`
-                                       * `SMTP_PASSWORD`: *(16 haneli uygulama şifresi)*
-                                       * `ALERT_RECIPIENT_EMAIL`: *(Raporun gideceği adres)*
-                                    """
-                                )
-
-        if st.session_state.get("show_newsletter_preview", False):
-            html_preview, _ = daily_updater.build_daily_newsletter(filtered_scan_df)
-            st.markdown("---")
-            st.markdown("##### 📱 Bülten Önizleme Penceresi (HTML Responsive):")
-            components.html(html_preview, height=620, scrolling=True)
+    if st.session_state.get("show_newsletter_preview", False):
+        html_preview, _ = daily_updater.build_daily_newsletter(filtered_scan_df)
+        st.markdown("---")
+        st.markdown("##### Bülten Önizleme Penceresi (HTML Responsive):")
+        components.html(html_preview, height=620, scrolling=True)
