@@ -356,10 +356,26 @@ def _check_feature_pipeline(raw_df: pd.DataFrame | None) -> dict[str, Any]:
 def _check_audit_ledger(max_stale_hours: float = 120.0) -> tuple[dict[str, Any], list[dict]]:
     t0 = time.perf_counter()
     try:
+        ledger_path = tracker.DEFAULT_AUDIT_LOG_PATH
+        if not os.path.exists(ledger_path):
+            return (
+                _component_result(
+                    "ok",
+                    "Denetim defteri henüz başlatılmadı (ilk seans bekleniyor)",
+                    t0,
+                    {"total_entries": 0, "initialized": False},
+                ),
+                [],
+            )
         preds = tracker.load_predictions()
         if not preds:
             return (
-                _component_result("degraded", "Denetim defterinde henüz tahmin kaydı yok", t0),
+                _component_result(
+                    "degraded",
+                    "Denetim defteri dosyası mevcut ancak kayıt içermiyor",
+                    t0,
+                    {"total_entries": 0, "initialized": True},
+                ),
                 [],
             )
 
