@@ -1312,12 +1312,45 @@ def render_multi_horizon_matrix(
         )
 
 
+def _build_kv_group_card(
+    title: str,
+    rows: list[tuple[str, str, str]],
+    accent_color: str,
+) -> str:
+    """Sanzo Wada stilinde anahtar-değer satırlarından oluşan gruplanmış kart HTML'i üretir."""
+    row_blocks: list[str] = []
+    for idx, (label, value, value_color) in enumerate(rows):
+        top_border = f"border-top: 1px solid {palette.BORDER_SUBTLE};" if idx > 0 else ""
+        row_blocks.append(
+            f'<div style="display: flex; justify-content: space-between; align-items: baseline; '
+            f'gap: 10px; padding: 7px 0; {top_border}">'
+            f'<span style="font-size: 0.80rem; color: {palette.TEXT_MUTED}; font-weight: 500;">'
+            f"{label}</span>"
+            f'<span style="font-size: 0.86rem; color: {value_color}; font-weight: 700; '
+            f'text-align: right;">{value}</span>'
+            f"</div>"
+        )
+    rows_html = "".join(row_blocks)
+    return (
+        f'<div style="background-color: {palette.BG_SURFACE}; '
+        f"border: 1px solid {palette.BORDER_SUBTLE}; "
+        f"border-top: 3px solid {accent_color}; border-radius: 10px; "
+        f"padding: 14px 16px; margin-bottom: 12px; min-height: 168px; "
+        f'box-shadow: 0 4px 12px rgba(0,0,0,0.20);">'
+        f'<div style="font-size: 0.82rem; font-weight: 700; color: {palette.TEXT_PRIMARY}; '
+        f"letter-spacing: 0.2px; padding-bottom: 8px; margin-bottom: 4px; "
+        f'border-bottom: 1px solid {palette.BORDER_SUBTLE};">{title}</div>'
+        f"{rows_html}"
+        f"</div>"
+    )
+
+
 def render_financial_tools_section(
     selected_ticker: str,
     full_df: pd.DataFrame,
     current_price: float,
 ) -> None:
-    """ADX trend gücü, Golden Cross, Pivot ve Risk/Ödül analizini render eder."""
+    """ADX trend gücü, Golden Cross, Pivot ve Risk/Ödül analizini gruplanmış kartlarla sunar."""
     pivots = multi_horizon.calculate_pivot_levels(full_df)
     trend = multi_horizon.calculate_trend_strength(full_df)
     s1 = pivots.get("s1", current_price * 0.97)
@@ -1325,70 +1358,162 @@ def render_financial_tools_section(
     rr = multi_horizon.calculate_risk_reward(current_price, s1, r1)
 
     st.markdown("#### Profesyonel Finansal Göstergeler & Risk Masası")
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        st.markdown("**Trend Gücü & İvme:**")
-        st.write(f"• **ADX (14):** `{trend['adx']}` ({trend['trend_strength']})")
-        if trend["golden_cross"]:
-            st.write("• **Golden Cross:** **Aktif (SMA 50 > SMA 200)**")
-        elif trend["death_cross"]:
-            st.write("• **Death Cross:** **Aktif (SMA 50 < SMA 200)**")
-        else:
-            st.write("• **Trend Kesişimi:** Nötr / Yeterli veri yok")
-    with c2:
-        st.markdown("**Destek & Direnç Seviyeleri (TL):**")
-        p_val = pivots.get("pivot", current_price)
-        r2_val = pivots.get("r2", current_price * 1.05)
-        s2_val = pivots.get("s2", current_price * 0.95)
-        st.write(f"• **Direnç 2 (R2):** `{r2_val:.2f}` | **R1:** `{r1:.2f}`")
-        st.write(f"• **Pivot (P):** `{p_val:.2f}`")
-        st.write(f"• **Destek 1 (S1):** `{s1:.2f}` | **S2:** `{s2_val:.2f}`")
-    with c3:
-        st.markdown("**Risk / Ödül Oranı (R:R):**")
-        st.write(f"• **R:R Oranı:** **{rr['label']}**")
-        st.write(f"• **Potansiyel Kâr (R1):** `+{rr['potential_gain_tl']:.2f} TL`")
-        st.write(f"• **Potansiyel Risk (S1):** `-{rr['potential_risk_tl']:.2f} TL`")
 
+    # Grup 1: Trend Gücü & İvme
+    if trend["golden_cross"]:
+        cross_label = "Golden Cross"
+        cross_val = "Aktif (SMA 50 > SMA 200)"
+        cross_color = palette.BULL_LIGHT
+        trend_accent = palette.BULL_MAIN
+    elif trend["death_cross"]:
+        cross_label = "Death Cross"
+        cross_val = "Aktif (SMA 50 < SMA 200)"
+        cross_color = palette.BEAR_LIGHT
+        trend_accent = palette.BEAR_MAIN
+    else:
+        cross_label = "Trend Kesişimi"
+        cross_val = "Nötr / Yeterli veri yok"
+        cross_color = palette.TEXT_MUTED
+        trend_accent = palette.ACCENT_PEACOCK
+
+    trend_card = _build_kv_group_card(
+        title="Trend Gücü & İvme",
+        rows=[
+            ("ADX (14)", f"{trend['adx']} ({trend['trend_strength']})", palette.TEXT_PRIMARY),
+            (cross_label, cross_val, cross_color),
+        ],
+        accent_color=trend_accent,
+    )
+
+    # Grup 2: Destek & Direnç Seviyeleri (TL)
+    p_val = pivots.get("pivot", current_price)
+    r2_val = pivots.get("r2", current_price * 1.05)
+    s2_val = pivots.get("s2", current_price * 0.95)
+    sr_card = _build_kv_group_card(
+        title="Destek & Direnç Seviyeleri (TL)",
+        rows=[
+            ("Direnç 2 (R2) / R1", f"{r2_val:.2f} | {r1:.2f} TL", palette.BEAR_LIGHT),
+            ("Pivot (P)", f"{p_val:.2f} TL", palette.ACCENT_OCHRE_LIGHT),
+            ("Destek 1 (S1) / S2", f"{s1:.2f} | {s2_val:.2f} TL", palette.BULL_LIGHT),
+        ],
+        accent_color=palette.ACCENT_OCHRE,
+    )
+
+    # Grup 3: Risk / Ödül Oranı (R:R)
+    rr_label = str(rr["label"])
+    rr_upper = rr_label.upper()
+    if "CAZ" in rr_upper or "GÜÇ" in rr_upper or "İYİ" in rr_upper:
+        rr_color = palette.BULL_LIGHT
+        rr_accent = palette.BULL_MAIN
+    elif "ZAYIF" in rr_upper or "RİSK" in rr_upper or "DÜŞÜK" in rr_upper:
+        rr_color = palette.BEAR_LIGHT
+        rr_accent = palette.BEAR_MAIN
+    else:
+        rr_color = palette.WARN_LIGHT
+        rr_accent = palette.WARN_MAIN
+
+    rr_card = _build_kv_group_card(
+        title="Risk / Ödül Oranı (R:R)",
+        rows=[
+            ("R:R Oranı", rr_label, rr_color),
+            ("Potansiyel Kâr (R1)", f"+{rr['potential_gain_tl']:.2f} TL", palette.BULL_LIGHT),
+            ("Potansiyel Risk (S1)", f"-{rr['potential_risk_tl']:.2f} TL", palette.BEAR_LIGHT),
+        ],
+        accent_color=rr_accent,
+    )
+
+    c1, c2, c3 = st.columns(3)
+    c1.markdown(trend_card, unsafe_allow_html=True)
+    c2.markdown(sr_card, unsafe_allow_html=True)
+    c3.markdown(rr_card, unsafe_allow_html=True)
+
+    # Grup 4: Fibonacci Düzeltme Seviyeleri
     fib_382 = pivots.get("fib_382")
     fib_500 = pivots.get("fib_500")
     fib_618 = pivots.get("fib_618")
     if fib_382 and fib_500 and fib_618:
-        st.caption(
-            f"Fibonacci Seviyeleri: %38.2 = **{fib_382:.2f} TL** · "
-            f"%50.0 (Denge) = **{fib_500:.2f} TL** · %61.8 (Altın Oran) = **{fib_618:.2f} TL**"
+        fib_html = (
+            f'<div style="background-color: {palette.BG_SURFACE}; '
+            f"border: 1px solid {palette.BORDER_SUBTLE}; "
+            f"border-left: 3px solid {palette.ACCENT_PEACOCK}; border-radius: 10px; "
+            f'padding: 12px 16px; margin-bottom: 12px;">'
+            f'<div style="font-size: 0.78rem; font-weight: 700; color: {palette.TEXT_MUTED}; '
+            f'text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 8px;">'
+            f"Fibonacci Seviyeleri</div>"
+            f'<div style="display: grid; '
+            f'grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;">'
+            f'<div style="background-color: {palette.BG_ELEVATED}; '
+            f'border: 1px solid {palette.BORDER_SUBTLE}; border-radius: 8px; padding: 8px 12px;">'
+            f'<div style="font-size: 0.75rem; color: {palette.TEXT_MUTED};">%38.2 Düzeltme</div>'
+            f'<div style="font-size: 0.96rem; font-weight: 700; color: {palette.TEXT_PRIMARY};">'
+            f"{fib_382:.2f} TL</div></div>"
+            f'<div style="background-color: {palette.BG_ELEVATED}; '
+            f'border: 1px solid {palette.BORDER_SUBTLE}; border-radius: 8px; padding: 8px 12px;">'
+            f'<div style="font-size: 0.75rem; color: {palette.TEXT_MUTED};">%50.0 (Denge)</div>'
+            f'<div style="font-size: 0.96rem; font-weight: 700; '
+            f'color: {palette.ACCENT_OCHRE_LIGHT};">{fib_500:.2f} TL</div></div>'
+            f'<div style="background-color: {palette.BG_ELEVATED}; '
+            f'border: 1px solid {palette.BORDER_SUBTLE}; border-radius: 8px; padding: 8px 12px;">'
+            f'<div style="font-size: 0.75rem; color: {palette.TEXT_MUTED};">'
+            f"%61.8 (Altın Oran)</div>"
+            f'<div style="font-size: 0.96rem; font-weight: 700; '
+            f'color: {palette.ACCENT_PEACOCK_LIGHT};">{fib_618:.2f} TL</div></div>'
+            f"</div></div>"
         )
+        st.markdown(fib_html, unsafe_allow_html=True)
 
+    # Grup 5: Dinamik ATR Tabanlı Çıkış ve Hedef Seviyeleri (14G ATR)
     exits = patterns.calculate_atr_exit_levels(full_df)
     if exits is not None:
-        st.markdown("**Dinamik ATR Tabanlı Çıkış ve Hedef Seviyeleri (14G ATR):**")
-        sl_col, tp1_col, tp2_col = st.columns(3)
-        with sl_col:
-            st.markdown(
-                f"**Zarar Kes (Stop-Loss):** `{exits.stop_loss:.2f} TL` "
-                f"(<span style='color:{palette.BEAR_LIGHT};'>%{exits.stop_loss_pct:.1f}"
-                f"</span>)<br>"
-                f"<small style='color:{palette.TEXT_MUTED};'>"
-                "1.5 × ATR Koruma Seviyesi</small>",
-                unsafe_allow_html=True,
-            )
-        with tp1_col:
-            st.markdown(
-                f"**Kâr Al 1 (Hedef 1):** `{exits.take_profit_1:.2f} TL` "
-                f"(<span style='color:{palette.BULL_MAIN};'>+%{exits.take_profit_1_pct:.1f}"
-                f"</span>)<br>"
-                f"<small style='color:{palette.TEXT_MUTED};'>"
-                "2.0 × ATR İlk Kâr Realizasyonu</small>",
-                unsafe_allow_html=True,
-            )
-        with tp2_col:
-            st.markdown(
-                f"**Kâr Al 2 (Hedef 2):** `{exits.take_profit_2:.2f} TL` "
-                f"(<span style='color:{palette.BULL_LIGHT};'>+%{exits.take_profit_2_pct:.1f}"
-                f"</span>)<br>"
-                f"<small style='color:{palette.TEXT_MUTED};'>"
-                "3.0 × ATR Trend Sürme Hedefi</small>",
-                unsafe_allow_html=True,
-            )
+        atr_html = (
+            f'<div style="background-color: {palette.BG_SURFACE}; '
+            f"border: 1px solid {palette.BORDER_SUBTLE}; "
+            f"border-top: 3px solid {palette.ACCENT_OCHRE}; border-radius: 10px; "
+            f"padding: 14px 16px; margin-bottom: 12px; "
+            f'box-shadow: 0 4px 12px rgba(0,0,0,0.20);">'
+            f'<div style="font-size: 0.84rem; font-weight: 700; color: {palette.TEXT_PRIMARY}; '
+            f"padding-bottom: 8px; margin-bottom: 12px; "
+            f'border-bottom: 1px solid {palette.BORDER_SUBTLE};">'
+            f"Dinamik ATR Tabanlı Çıkış ve Hedef Seviyeleri (14G ATR)</div>"
+            f'<div style="display: grid; '
+            f'grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;">'
+            f'<div style="background-color: {palette.BG_ELEVATED}; '
+            f"border: 1px solid {palette.BORDER_SUBTLE}; "
+            f'border-left: 3px solid {palette.BEAR_MAIN}; border-radius: 8px; padding: 10px 12px;">'
+            f'<div style="font-size: 0.78rem; color: {palette.TEXT_SECONDARY}; font-weight: 600;">'
+            f"Zarar Kes (Stop-Loss)</div>"
+            f'<div style="font-size: 1.05rem; font-weight: 800; color: {palette.TEXT_PRIMARY}; '
+            f'margin: 4px 0 2px 0;">{exits.stop_loss:.2f} TL '
+            f'<span style="font-size: 0.84rem; color: {palette.BEAR_LIGHT};">'
+            f"(%{exits.stop_loss_pct:.1f})</span></div>"
+            f'<div style="font-size: 0.74rem; color: {palette.TEXT_MUTED};">'
+            f"1.5 × ATR Koruma Seviyesi</div></div>"
+            f'<div style="background-color: {palette.BG_ELEVATED}; '
+            f"border: 1px solid {palette.BORDER_SUBTLE}; "
+            f'border-left: 3px solid {palette.BULL_MAIN}; border-radius: 8px; padding: 10px 12px;">'
+            f'<div style="font-size: 0.78rem; color: {palette.TEXT_SECONDARY}; font-weight: 600;">'
+            f"Kâr Al 1 (Hedef 1)</div>"
+            f'<div style="font-size: 1.05rem; font-weight: 800; color: {palette.TEXT_PRIMARY}; '
+            f'margin: 4px 0 2px 0;">{exits.take_profit_1:.2f} TL '
+            f'<span style="font-size: 0.84rem; color: {palette.BULL_MAIN};">'
+            f"(+%{exits.take_profit_1_pct:.1f})</span></div>"
+            f'<div style="font-size: 0.74rem; color: {palette.TEXT_MUTED};">'
+            f"2.0 × ATR İlk Kâr Realizasyonu</div></div>"
+            f'<div style="background-color: {palette.BG_ELEVATED}; '
+            f"border: 1px solid {palette.BORDER_SUBTLE}; "
+            f"border-left: 3px solid {palette.BULL_LIGHT}; "
+            f'border-radius: 8px; padding: 10px 12px;">'
+            f'<div style="font-size: 0.78rem; color: {palette.TEXT_SECONDARY}; font-weight: 600;">'
+            f"Kâr Al 2 (Hedef 2)</div>"
+            f'<div style="font-size: 1.05rem; font-weight: 800; color: {palette.TEXT_PRIMARY}; '
+            f'margin: 4px 0 2px 0;">{exits.take_profit_2:.2f} TL '
+            f'<span style="font-size: 0.84rem; color: {palette.BULL_LIGHT};">'
+            f"(+%{exits.take_profit_2_pct:.1f})</span></div>"
+            f'<div style="font-size: 0.74rem; color: {palette.TEXT_MUTED};">'
+            f"3.0 × ATR Trend Sürme Hedefi</div></div>"
+            f"</div></div>"
+        )
+        st.markdown(atr_html, unsafe_allow_html=True)
 
 
 def render_patterns_and_sr_section(

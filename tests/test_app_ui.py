@@ -641,7 +641,7 @@ def test_app_title_renders_correctly(patched_download):
 
 
 def test_app_renders_kelly_risk_sizing_expander(patched_download):
-    """Risk Masası & Teknik Detaylar sekmesinde Kelly bölümü açık (expandersiz) render edilmeli."""
+    """Risk Masası & Teknik Detaylar sekmesinde Kelly ve gruplanmış kartlar açık render edilmeli."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     at.sidebar.button(key="nav_card_risk_desk").click().run()
@@ -649,6 +649,10 @@ def test_app_renders_kelly_risk_sizing_expander(patched_download):
     assert len(at.expander) == 0
     md_texts = [m.value for m in at.markdown]
     assert any("Sermaye Tahsisi & Pozisyon Boyutlandırma" in t for t in md_texts)
+    assert any("Trend Gücü & İvme" in t for t in md_texts)
+    assert any("Destek & Direnç Seviyeleri (TL)" in t for t in md_texts)
+    assert any("Risk / Ödül Oranı (R:R)" in t for t in md_texts)
+    assert any("Dinamik ATR Tabanlı Çıkış ve Hedef Seviyeleri (14G ATR)" in t for t in md_texts)
 
 
 def test_app_backtest_with_kelly_checkbox(patched_download):
