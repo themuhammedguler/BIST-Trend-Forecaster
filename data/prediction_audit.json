@@ -11665,9 +11665,9 @@
     "ticker": "AKBNK",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.6086,
-    "entry_price": 55.95,
-    "created_at": "2026-12-16T07:26:14.871588+00:00"
+    "prob": 0.5408,
+    "entry_price": 55.2,
+    "created_at": "2026-12-16T22:43:14.577917+00:00"
   },
   {
     "id": "ARCLK_2026-12-16",
@@ -11675,39 +11675,39 @@
     "ticker": "ARCLK",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.6132,
-    "entry_price": 58.7,
-    "created_at": "2026-12-16T07:26:14.846213+00:00"
+    "prob": 0.5093,
+    "entry_price": 57.75,
+    "created_at": "2026-12-16T22:43:15.503912+00:00"
   },
   {
     "id": "ASELS_2026-12-16",
     "date": "2026-12-16",
     "ticker": "ASELS",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5636,
-    "entry_price": 353.0,
-    "created_at": "2026-12-16T07:26:15.121637+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4341,
+    "entry_price": 340.25,
+    "created_at": "2026-12-16T22:43:15.676433+00:00"
   },
   {
     "id": "BIMAS_2026-12-16",
     "date": "2026-12-16",
     "ticker": "BIMAS",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5407,
-    "entry_price": 389.0,
-    "created_at": "2026-12-16T07:26:15.168239+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4546,
+    "entry_price": 382.75,
+    "created_at": "2026-12-16T22:43:15.626534+00:00"
   },
   {
     "id": "EKGYO_2026-12-16",
     "date": "2026-12-16",
     "ticker": "EKGYO",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5672,
-    "entry_price": 15.23,
-    "created_at": "2026-12-16T07:26:15.087080+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4692,
+    "entry_price": 14.8,
+    "created_at": "2026-12-16T22:43:15.606282+00:00"
   },
   {
     "id": "ENKAI_2026-12-16",
@@ -11715,19 +11715,19 @@
     "ticker": "ENKAI",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.5773,
-    "entry_price": 76.85,
-    "created_at": "2026-12-16T07:26:15.052078+00:00"
+    "prob": 0.5156,
+    "entry_price": 75.75,
+    "created_at": "2026-12-16T22:43:15.181181+00:00"
   },
   {
     "id": "EREGL_2026-12-16",
     "date": "2026-12-16",
     "ticker": "EREGL",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5827,
-    "entry_price": 30.18,
-    "created_at": "2026-12-16T07:26:15.040291+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4914,
+    "entry_price": 29.5,
+    "created_at": "2026-12-16T22:43:15.544247+00:00"
   },
   {
     "id": "FROTO_2026-12-16",
@@ -11735,9 +11735,9 @@
     "ticker": "FROTO",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.6514,
-    "entry_price": 60.95,
-    "created_at": "2026-12-16T07:26:14.810056+00:00"
+    "prob": 0.5591,
+    "entry_price": 60.4,
+    "created_at": "2026-12-16T22:43:14.517341+00:00"
   },
   {
     "id": "GARAN_2026-12-16",
@@ -11745,9 +11745,9 @@
     "ticker": "GARAN",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.5733,
-    "entry_price": 138.1,
-    "created_at": "2026-12-16T07:26:15.075456+00:00"
+    "prob": 0.5,
+    "entry_price": 136.1,
+    "created_at": "2026-12-16T22:43:15.514174+00:00"
   },
   {
     "id": "GUBRF_2026-12-16",
@@ -11755,29 +11755,29 @@
     "ticker": "GUBRF",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.6189,
-    "entry_price": 266.25,
-    "created_at": "2026-12-16T07:26:14.823083+00:00"
+    "prob": 0.5109,
+    "entry_price": 256.5,
+    "created_at": "2026-12-16T22:43:15.483558+00:00"
   },
   {
     "id": "HALKB_2026-12-16",
     "date": "2026-12-16",
     "ticker": "HALKB",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5672,
-    "entry_price": 36.24,
-    "created_at": "2026-12-16T07:26:15.098555+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4656,
+    "entry_price": 35.64,
+    "created_at": "2026-12-16T22:43:15.616325+00:00"
   },
   {
     "id": "HEKTS_2026-12-16",
     "date": "2026-12-16",
     "ticker": "HEKTS",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.566,
-    "entry_price": 1.43,
-    "created_at": "2026-12-16T07:26:15.110159+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.476,
+    "entry_price": 1.39,
+    "created_at": "2026-12-16T22:43:15.575004+00:00"
   },
   {
     "id": "ISCTR_2026-12-16",
@@ -11785,9 +11785,9 @@
     "ticker": "ISCTR",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.6068,
-    "entry_price": 11.2,
-    "created_at": "2026-12-16T07:26:14.883142+00:00"
+    "prob": 0.5096,
+    "entry_price": 11.01,
+    "created_at": "2026-12-16T22:43:15.494057+00:00"
   },
   {
     "id": "KCHOL_2026-12-16",
@@ -11795,9 +11795,9 @@
     "ticker": "KCHOL",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.6026,
-    "entry_price": 180.3,
-    "created_at": "2026-12-16T07:26:14.894919+00:00"
+    "prob": 0.546,
+    "entry_price": 178.1,
+    "created_at": "2026-12-16T22:43:14.550263+00:00"
   },
   {
     "id": "KOZAA_2026-12-16",
@@ -11805,9 +11805,9 @@
     "ticker": "KOZAA",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.5915,
-    "entry_price": 101.0,
-    "created_at": "2026-12-16T07:26:14.929682+00:00"
+    "prob": 0.5149,
+    "entry_price": 100.6,
+    "created_at": "2026-12-16T22:43:15.320116+00:00"
   },
   {
     "id": "KOZAL_2026-12-16",
@@ -11815,39 +11815,39 @@
     "ticker": "KOZAL",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.5855,
-    "entry_price": 33.96,
-    "created_at": "2026-12-16T07:26:15.017036+00:00"
+    "prob": 0.5134,
+    "entry_price": 34.18,
+    "created_at": "2026-12-16T22:43:15.431620+00:00"
   },
   {
     "id": "KRDMD_2026-12-16",
     "date": "2026-12-16",
     "ticker": "KRDMD",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5552,
-    "entry_price": 36.16,
-    "created_at": "2026-12-16T07:26:15.156561+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.471,
+    "entry_price": 34.6,
+    "created_at": "2026-12-16T22:43:15.596545+00:00"
   },
   {
     "id": "PETKM_2026-12-16",
     "date": "2026-12-16",
     "ticker": "PETKM",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5891,
-    "entry_price": 14.48,
-    "created_at": "2026-12-16T07:26:15.004696+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4799,
+    "entry_price": 14.51,
+    "created_at": "2026-12-16T22:43:15.564883+00:00"
   },
   {
     "id": "PGSUS_2026-12-16",
     "date": "2026-12-16",
     "ticker": "PGSUS",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5381,
-    "entry_price": 166.6,
-    "created_at": "2026-12-16T07:26:15.191575+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4409,
+    "entry_price": 162.2,
+    "created_at": "2026-12-16T22:43:15.666382+00:00"
   },
   {
     "id": "SAHOL_2026-12-16",
@@ -11855,19 +11855,19 @@
     "ticker": "SAHOL",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.6088,
-    "entry_price": 73.6,
-    "created_at": "2026-12-16T07:26:14.859784+00:00"
+    "prob": 0.5231,
+    "entry_price": 72.1,
+    "created_at": "2026-12-16T22:43:15.001149+00:00"
   },
   {
     "id": "SASA_2026-12-16",
     "date": "2026-12-16",
     "ticker": "SASA",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5772,
-    "entry_price": 1.28,
-    "created_at": "2026-12-16T07:26:15.063941+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4741,
+    "entry_price": 1.22,
+    "created_at": "2026-12-16T22:43:15.586461+00:00"
   },
   {
     "id": "SISE_2026-12-16",
@@ -11875,59 +11875,59 @@
     "ticker": "SISE",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.5624,
-    "entry_price": 30.12,
-    "created_at": "2026-12-16T07:26:15.133194+00:00"
+    "prob": 0.5149,
+    "entry_price": 29.38,
+    "created_at": "2026-12-16T22:43:15.420273+00:00"
   },
   {
     "id": "TCELL_2026-12-16",
     "date": "2026-12-16",
     "ticker": "TCELL",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5124,
-    "entry_price": 82.15,
-    "created_at": "2026-12-16T07:26:15.203473+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.484,
+    "entry_price": 79.55,
+    "created_at": "2026-12-16T22:43:15.554707+00:00"
   },
   {
     "id": "THYAO_2026-12-16",
     "date": "2026-12-16",
     "ticker": "THYAO",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5386,
-    "entry_price": 337.75,
-    "created_at": "2026-12-16T07:26:15.179898+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4417,
+    "entry_price": 327.75,
+    "created_at": "2026-12-16T22:43:15.656269+00:00"
   },
   {
     "id": "TKFEN_2026-12-16",
     "date": "2026-12-16",
     "ticker": "TKFEN",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.595,
-    "entry_price": 184.2,
-    "created_at": "2026-12-16T07:26:14.918127+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4536,
+    "entry_price": 180.9,
+    "created_at": "2026-12-16T22:43:15.636658+00:00"
   },
   {
     "id": "TOASO_2026-12-16",
     "date": "2026-12-16",
     "ticker": "TOASO",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5558,
-    "entry_price": 284.75,
-    "created_at": "2026-12-16T07:26:15.144777+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4487,
+    "entry_price": 278.75,
+    "created_at": "2026-12-16T22:43:15.646431+00:00"
   },
   {
     "id": "TSKB_2026-12-16",
     "date": "2026-12-16",
     "ticker": "TSKB",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5849,
-    "entry_price": 8.7,
-    "created_at": "2026-12-16T07:26:15.028581+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4917,
+    "entry_price": 8.55,
+    "created_at": "2026-12-16T22:43:15.534371+00:00"
   },
   {
     "id": "TTKOM_2026-12-16",
@@ -11935,19 +11935,19 @@
     "ticker": "TTKOM",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.614,
-    "entry_price": 42.12,
-    "created_at": "2026-12-16T07:26:14.834714+00:00"
+    "prob": 0.5244,
+    "entry_price": 41.2,
+    "created_at": "2026-12-16T22:43:14.780037+00:00"
   },
   {
     "id": "TUPRS_2026-12-16",
     "date": "2026-12-16",
     "ticker": "TUPRS",
-    "signal": 1,
-    "direction": "YÜKSELİŞ",
-    "prob": 0.5911,
-    "entry_price": 323.75,
-    "created_at": "2026-12-16T07:26:14.941328+00:00"
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4949,
+    "entry_price": 324.75,
+    "created_at": "2026-12-16T22:43:15.524350+00:00"
   },
   {
     "id": "YKBNK_2026-12-16",
@@ -11955,8 +11955,8 @@
     "ticker": "YKBNK",
     "signal": 1,
     "direction": "YÜKSELİŞ",
-    "prob": 0.5956,
-    "entry_price": 30.92,
-    "created_at": "2026-12-16T07:26:14.906547+00:00"
+    "prob": 0.5327,
+    "entry_price": 30.6,
+    "created_at": "2026-12-16T22:43:14.599818+00:00"
   }
 ]
