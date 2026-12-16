@@ -292,6 +292,7 @@ st.sidebar.header("Analiz Menüsü")
 NAV_ITEMS = [
     ("nav_card_technical", "Teknik Tahmin & Grafikler"),
     ("nav_card_risk_desk", "Risk Masası & Teknik Detaylar"),
+    ("nav_card_backtest_lab", "Strateji & Portföy Laboratuvarı"),
     ("nav_card_fundamental", "Temel Analiz & Bilanço Asistanı"),
     ("nav_card_quant", "Kantitatif Karne & Makro Şok"),
     ("nav_card_peer", "Rakip Kıyaslama Matrisi"),

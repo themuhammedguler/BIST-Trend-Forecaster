@@ -586,8 +586,9 @@ def test_app_renders_macro_indicators_expander(monkeypatch):
     at.run()
     at.sidebar.button(key="nav_card_risk_desk").click().run()
     assert list(at.exception) == []
-    expander_labels = [e.label for e in at.expander]
-    assert any("Makro Piyasa Göstergeleri" in label for label in expander_labels)
+    assert len(at.expander) == 0
+    md_texts = [m.value for m in at.markdown]
+    assert any("Makro Piyasa Göstergeleri" in t for t in md_texts)
 
 
 def test_app_renders_data_drift_expander(patched_download):
@@ -640,13 +641,14 @@ def test_app_title_renders_correctly(patched_download):
 
 
 def test_app_renders_kelly_risk_sizing_expander(patched_download):
-    """Risk Masası & Teknik Detaylar sekmesinde Kelly sermaye tahsisi render edilmeli (#71)."""
+    """Risk Masası & Teknik Detaylar sekmesinde Kelly bölümü açık (expandersiz) render edilmeli."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     at.sidebar.button(key="nav_card_risk_desk").click().run()
     assert list(at.exception) == []
-    expander_labels = [e.label for e in at.expander]
-    assert any("Sermaye Tahsisi & Pozisyon Boyutlandırma" in label for label in expander_labels)
+    assert len(at.expander) == 0
+    md_texts = [m.value for m in at.markdown]
+    assert any("Sermaye Tahsisi & Pozisyon Boyutlandırma" in t for t in md_texts)
 
 
 def test_app_backtest_with_kelly_checkbox(patched_download):
@@ -663,14 +665,14 @@ def test_app_backtest_with_kelly_checkbox(patched_download):
 
 
 def test_scanner_renders_portfolio_allocation_expander(patched_download):
-    """Fırsat radarında tarama sonrası Kelly portföy sermaye dağılımı expander'ı görünmeli (#71)."""
+    """Fırsat radarında portföy dağılımı ve ısı haritası açık sekmelerde görünmeli."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     at.button(key="btn_start_scan").click().run()
     assert list(at.exception) == []
-    expander_labels = [e.label for e in at.expander]
-    assert any("Önerilen Portföy Sermaye Dağılımı" in label for label in expander_labels)
-    assert any("Sektörel Görünüm & Isı Haritası (Treemap)" in label for label in expander_labels)
+    md_texts = [m.value for m in at.markdown]
+    assert any("Önerilen Portföy Sermaye Dağılımı" in t for t in md_texts)
+    assert any("Sektörel Görünüm & Isı Haritası (Treemap)" in t for t in md_texts)
 
 
 def test_app_renders_fundamental_rag_chatbot_expander(patched_download):
@@ -693,12 +695,14 @@ def test_app_respects_url_query_parameter_for_ticker(patched_download):
 
 
 def test_backtest_renders_explanation_expander(patched_download):
-    """Backtest grafiğinin nasıl okunacağını açıklayan rehber expander'ı render edilmeli."""
+    """Backtest okuma rehberi açık görünmeli; ana sayfada yalnızca Çoklu Vade expander olmalı."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert list(at.exception) == []
-    expander_labels = [e.label for e in at.expander]
-    assert any("Bu Kıyaslama Grafiği Nasıl Okunmalı" in label for label in expander_labels)
+    md_texts = [m.value for m in at.markdown]
+    assert any("Bu Kıyaslama Grafiği Nasıl Okunmalı" in t for t in md_texts)
+    assert len(at.expander) == 1
+    assert "Çoklu Vade İhtimalleri ve Fiyat Koridoru" in at.expander[0].label
 
 
 def test_app_renders_hybrid_decision_card(patched_download):
@@ -739,6 +743,7 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
     for key in (
         "nav_card_technical",
         "nav_card_risk_desk",
+        "nav_card_backtest_lab",
         "nav_card_fundamental",
         "nav_card_quant",
         "nav_card_peer",
@@ -752,6 +757,11 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
     at.sidebar.button(key="nav_card_risk_desk").click().run()
     assert list(at.exception) == []
     assert any("Risk Masası & Teknik Detaylar" in s.value for s in at.subheader)
+
+    at.sidebar.button(key="nav_card_backtest_lab").click().run()
+    assert list(at.exception) == []
+    assert len(at.expander) == 0
+    assert any("Strateji & Portföy Laboratuvarı" in s.value for s in at.subheader)
 
     at.sidebar.button(key="nav_card_quant").click().run()
     assert list(at.exception) == []
