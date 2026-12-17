@@ -270,7 +270,7 @@ def _ticker_features(df):
 def align_model_features(model: Any, df: pd.DataFrame) -> pd.DataFrame:
     """Modelin eğitildiği öznitelikleri DataFrame sütunlarıyla dinamik olarak hizalar.
 
-    Model sürüm geçişlerinde (örn. 14 öznitelik -> 20 öznitelik) veya önbellek
+    Model sürüm geçişlerinde (örn. 14 öznitelik -> 24 öznitelik) veya önbellek
     uyumsuzluklarında oluşabilecek 'feature_names mismatch' hatalarını önler.
     """
     try:
