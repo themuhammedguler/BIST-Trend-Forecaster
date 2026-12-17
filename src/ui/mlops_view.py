@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from collections import Counter
 
@@ -20,7 +21,9 @@ from src import (
     tracker,
 )
 from src.ui import palette
-from src.ui.components import LOCKED_PLOTLY_CONFIG
+from src.ui.components import LOCKED_PLOTLY_CONFIG, get_cached_historical_dataset
+
+logger = logging.getLogger(__name__)
 
 _COMPONENT_LABELS: dict[str, str] = {
     "xgb_primary_1d": "XGBoost 1G Model",
@@ -43,8 +46,8 @@ def _load_or_collect_health_snapshot(force_refresh: bool = False) -> dict:
                 data = json.load(fh)
             if isinstance(data, dict) and data.get("components"):
                 return data
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("system_health.json okunamadı, canlı hesaplanıyor: %s", exc)
     return health_diagnostics.collect_system_health(include_live_feed=False)
 
 
@@ -169,9 +172,10 @@ def render_drift_section(df_features: pd.DataFrame) -> None:
     st.subheader("Canlı Kavram Kayması (Concept Drift — Son 14 Gün)", anchor=False)
     try:
         audit_preds = tracker.load_predictions()
+        hist_ref = get_cached_historical_dataset()
         price_ref = (
-            pd.read_csv(config.DATA_PATH)
-            if os.path.exists(config.DATA_PATH)
+            hist_ref
+            if not hist_ref.empty
             else df_features[["Date", "close"]].copy()
             if {"Date", "close"} <= set(df_features.columns)
             else pd.DataFrame()
@@ -339,21 +343,24 @@ def _attach_postmortem_diagnosis(
     if "1G İsabet" not in df_out.columns or "1G Getiri (%)" not in df_out.columns:
         return df_out, miss_causes
 
-    # Tarih bazlı makro & hacim referans sözlüğü (mevcutsa)
+    # Vektörel tarih bazlı makro & hacim referans sözlüğü (iterrows olmadan)
     date_ctx: dict[str, dict[str, float]] = {}
     if full_df is not None and not full_df.empty and "Date" in full_df.columns:
-        ref = full_df.copy()
-        ref["_date_str"] = pd.to_datetime(ref["Date"], errors="coerce").dt.strftime("%Y-%m-%d")
-        for _, r in ref.dropna(subset=["_date_str"]).iterrows():
-            ctx: dict[str, float] = {}
-            for k in ("xu100_ret", "usdtry_change", "vol_ratio"):
-                val = r.get(k)
-                if pd.notna(val):
-                    ctx[k] = float(val)
-            date_ctx[str(r["_date_str"])] = ctx
+        ctx_cols = [k for k in ("xu100_ret", "usdtry_change", "vol_ratio") if k in full_df.columns]
+        if ctx_cols:
+            ref = full_df[["Date"] + ctx_cols].copy()
+            ref["_date_str"] = pd.to_datetime(ref["Date"], errors="coerce").dt.strftime("%Y-%m-%d")
+            ref = ref.dropna(subset=["_date_str"]).drop_duplicates(
+                subset=["_date_str"], keep="last"
+            )
+            for date_str, vals in zip(
+                ref["_date_str"].tolist(),
+                ref[ctx_cols].to_dict(orient="records"),
+            ):
+                date_ctx[str(date_str)] = {k: float(v) for k, v in vals.items() if pd.notna(v)}
 
     causes: list[str] = []
-    for _, row in df_out.iterrows():
+    for row in df_out.to_dict(orient="records"):
         hit_label = str(row.get("1G İsabet", ""))
         raw_ret = row.get("1G Getiri (%)")
         if hit_label not in {"✅ Başarılı", "❌ Yanılgı"} or pd.isna(raw_ret):

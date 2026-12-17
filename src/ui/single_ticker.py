@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -15,6 +17,7 @@ from src import (
     live_market,
     multi_horizon,
     patterns,
+    risk_guard,
     session_calendar,
     signals,
     tracker,
@@ -52,6 +55,8 @@ from src.ui.risk_desk_view import (
     render_risk_shock_banner,
     render_risk_sizing_section,
 )
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "BACKTEST_MONTHS",
@@ -172,9 +177,9 @@ def render_hybrid_decision_card(decision: hybrid_decision.HybridDecision) -> Non
             {decision.summary}
         </p>
         <div style="{meta_style}">
-            <span>📈 <strong>Teknik Olasılık:</strong> %{decision.technical_prob * 100:.1f}</span>
-            <span>📑 <strong>KAP Temel Duygu:</strong> {fund_text}</span>
-            <span>⚖️ <strong>Ağırlık:</strong> %55 Teknik + %45 Temel</span>
+            <span><strong>Teknik Olasılık:</strong> %{decision.technical_prob * 100:.1f}</span>
+            <span><strong>KAP Temel Duygu:</strong> {fund_text}</span>
+            <span><strong>Ağırlık:</strong> %55 Teknik + %45 Temel</span>
         </div>
     </div>
     """
@@ -206,13 +211,13 @@ def render_multi_horizon_matrix(
         vol = 0.02
     corridors = multi_horizon.calculate_expected_price_corridor(current_price, vol)
 
-    st.markdown("#### 🎯 Çoklu Vade Trend Matrisi (1 Gün • 1 Hafta • 1 Ay)")
+    st.markdown("#### Çoklu Vade Trend Matrisi (1 Gün • 1 Hafta • 1 Ay)")
 
     m_col1, m_col2, m_col3 = st.columns(3)
     cards = [
-        ("1d", "📅 Yarınki Seans (1 Gün)", m_col1),
-        ("5d", "📅 Bu Hafta (5 Gün)", m_col2),
-        ("20d", "📅 Bu Ay (20 Gün)", m_col3),
+        ("1d", "Yarınki Seans (1 Gün)", m_col1),
+        ("5d", "Bu Hafta (5 Gün)", m_col2),
+        ("20d", "Bu Ay (20 Gün)", m_col3),
     ]
 
     for key, title, col in cards:
@@ -227,17 +232,14 @@ def render_multi_horizon_matrix(
             bg_badge = palette.BG_BULL_TINT
             border_color = palette.BULL_DEEP
             text_color = palette.BULL_LIGHT
-            icon = "🚀"
         elif fc.signal == -1:
             bg_badge = palette.BG_BEAR_TINT
             border_color = palette.BEAR_DEEP
             text_color = palette.BEAR_LIGHT
-            icon = "🔻"
         else:
             bg_badge = palette.BG_WARN_TINT
             border_color = palette.WARN_DEEP
             text_color = palette.WARN_LIGHT
-            icon = "⏸️"
 
         card_html = (
             f'<div style="background-color: {palette.BG_SURFACE}; '
@@ -256,13 +258,13 @@ def render_multi_horizon_matrix(
             f'<span style="background-color: {bg_badge}; color: {text_color}; '
             f"font-size: 0.78rem; font-weight: 700; padding: 4px 10px; "
             f'border-radius: 6px; border: 1px solid {border_color};">'
-            f"{icon} {fc.label}</span></div>"
+            f"{fc.label}</span></div>"
             f'<div style="border-top: 1px solid {palette.BORDER_SUBTLE}; '
             f'padding-top: 8px; margin-top: 4px;">'
             f'<div style="display: flex; justify-content: space-between; '
             f'align-items: center; margin-bottom: 4px;">'
             f'<span style="font-size: 0.82rem; color: {palette.TEXT_SECONDARY}; font-weight: 600;">'
-            f"🛡️ %95 Fiyat Koridoru</span>"
+            f"%95 Fiyat Koridoru</span>"
             f'<span style="font-size: 0.76rem; color: {palette.ACCENT_PEACOCK_LIGHT}; '
             f"font-weight: 700; background: {palette.BG_PEACOCK_TINT}; padding: 1px 7px; "
             f'border-radius: 4px; border: 1px solid {palette.ACCENT_PEACOCK};">'
@@ -287,7 +289,7 @@ def render_multi_horizon_matrix(
         f"margin-bottom: 12px; display: flex; justify-content: space-between; "
         f'align-items: center; flex-wrap: wrap; gap: 8px;">'
         f'<div><span style="font-size: 0.88rem; font-weight: 700; color: {palette.TEXT_PRIMARY};">'
-        f'🏛️ Vade Konsensüsü: <span style="color: {c_color};">'
+        f'Vade Konsensüsü: <span style="color: {c_color};">'
         f"{horizon_res.confluence_label}</span></span>"
         f'<div style="font-size: 0.80rem; color: {palette.TEXT_MUTED}; margin-top: 3px;">'
         f"{horizon_res.summary}</div></div>"
@@ -303,10 +305,10 @@ def render_multi_horizon_matrix(
             * **Yükseliş İhtimali (%):** Modelin ilgili vade sonunda hissenin bugünkü fiyatının
               üzerinde kapatma **olasılığıdır** (getiri oranı değil, ihtimaldir).
               Örneğin **%61.6**, hissenin 20 gün sonra kârda kapatma ihtimalini belirtir.
-            * **🛡️ %95 Fiyat Koridoru:** Hissenin son 20 günlük oynaklığına (volatilite) ve
+            * **%95 Fiyat Koridoru:** Hissenin son 20 günlük oynaklığına (volatilite) ve
               istatistiksel Gauss dağılımına ($\pm 1.96\sigma$) dayalı olası fiyat aralığıdır.
               Piyasa şoku olmadıkça hissenin %95 ihtimalle bu iki sınır arasında kalması beklenir.
-            * **🏛️ Vade Konsensüsü:** 1 Günlük, 1 Haftalık ve 1 Aylık vadelerin ortak sinyal yönünü
+            * **Vade Konsensüsü:** 1 Günlük, 1 Haftalık ve 1 Aylık vadelerin ortak sinyal yönünü
               sentezler (örneğin hepsi pozitifse *Güçlü Boğa*, kısa vade düşüş uzun vade yükselişse
               *Dip Alım Fırsatı*).
             """
@@ -348,6 +350,14 @@ def render_single_ticker_tab(
         or is_drift
     )
 
+    # OHLCV / model çıkarımı gerektirmeyen saf temel görünümleri anında (lazy) aç
+    if is_quant:
+        render_quant_and_macro_section(selected_ticker)
+        return
+    if is_peer:
+        render_peer_comparison_section(selected_ticker)
+        return
+
     model = load_model()
     with st.spinner(f"{selected_ticker} verileri analiz ediliyor..."):
         df_processed, full_df = get_prediction_data(selected_ticker_full)
@@ -382,22 +392,24 @@ def render_single_ticker_tab(
             )
             prob_low, prob_high = signals.symmetric_band(min_confidence)
 
-        prob = model.predict_proba(X_pred)[0][1]
+        prob = float(model.predict_proba(X_pred)[0][1])
         signal = signals.classify_signal(prob, prob_low, prob_high)
         signal_int = 1 if signal == signals.UP else 0
-        signal_box, signal_label = {
-            signals.UP: (st.success, "**YÜKSELİŞ BEKLENTİSİ** 🚀"),
-            signals.NEUTRAL: (st.warning, "**NÖTR / BELİRSİZ PİYASA** ⏸️"),
-            signals.DOWN: (st.error, "**DÜŞÜŞ / ZAYIF TREND** 🔻"),
-        }[signal]
+
+        # Piyasa Şoku Koruma Kalkanı: Gerçek şokta alım sinyalini nakit korumasına çeker
+        shock_assessment = risk_guard.detect_market_shock(df_macro=input_data, ticker_df=full_df)
+        effective_prob = prob
+        if shock_assessment.is_shock and signal == signals.UP:
+            signal_int, effective_prob, _ = risk_guard.apply_risk_guard(1, prob, shock_assessment)
+            signal_box, signal_label = st.warning, "**NAKİT / ŞOK KORUMASI**"
+        else:
+            signal_box, signal_label = {
+                signals.UP: (st.success, "**YÜKSELİŞ BEKLENTİSİ**"),
+                signals.NEUTRAL: (st.warning, "**NÖTR / BELİRSİZ PİYASA**"),
+                signals.DOWN: (st.error, "**DÜŞÜŞ / ZAYIF TREND**"),
+            }[signal]
 
         session_info = session_calendar.get_session_info(input_data["Date"].iloc[-1])
-        if is_technical:
-            if session_info.weekend_notice:
-                st.info(session_info.weekend_notice)
-            st.caption(session_info.badge_text)
-
-        col1, col2, col3 = st.columns(3)
 
         if live_q is not None and live_q.last_price > 0:
             current_price = float(live_q.last_price)
@@ -410,40 +422,67 @@ def render_single_ticker_tab(
             current_price = full_df["close"].iloc[-1]
             change_rate = 0
 
-        with col1:
-            st.metric(
-                label=f"{selected_ticker} Son Fiyat",
-                value=f"{current_price:.2f} TL",
-                delta=f"{change_rate:.2f}%",
-            )
-
-        with col2:
-            st.write(f"🎯 **Modelin Seans Tahmini ({session_info.next_session_str}):**")
-            signal_box(signal_label)
-
-        with col3:
-            st.write("📊 **Güven Skoru:**")
-            signal_box(f"%{prob * 100:.1f} Olasılıkla Yükseliş")
-
-        if live_q is not None:
-            q_info = (
-                f"🔴 **Canlı Seans Fiyatı:** `{live_q.last_price:.2f} TL` "
-                f"({live_q.badge}) &nbsp;|&nbsp; 📊 **Gün İçi:** `{live_q.low:.2f} — "
-                f"{live_q.high:.2f} TL` &nbsp;|&nbsp; ⚡ **Hacim:** `{live_q.volume:,.0f}`"
-            )
-            st.caption(q_info)
-
-        # Piyasa Şoku Koruma Kalkanı (yalnızca gerçek şok algılandığında görünür)
         if is_technical:
-            render_risk_shock_banner(input_data, full_df, prob=float(prob), signal_int=signal_int)
+            if session_info.weekend_notice:
+                st.info(session_info.weekend_notice)
+            st.caption(session_info.badge_text)
 
-        report = get_cached_fundamental_report(selected_ticker)
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.metric(
+                    label=f"{selected_ticker} Son Fiyat",
+                    value=f"{current_price:.2f} TL",
+                    delta=f"{change_rate:.2f}%",
+                )
+            with col2:
+                st.write(f"**Modelin Seans Tahmini ({session_info.next_session_str}):**")
+                signal_box(signal_label)
+            with col3:
+                st.write("**Güven Skoru:**")
+                signal_box(f"%{effective_prob * 100:.1f} Olasılıkla Yükseliş")
+
+            if live_q is not None:
+                q_info = (
+                    f"**Canlı Seans Fiyatı:** `{live_q.last_price:.2f} TL` "
+                    f"({live_q.change_pct:+.2f}%) &nbsp;|&nbsp; **Gün İçi:** `{live_q.low:.2f} — "
+                    f"{live_q.high:.2f} TL` &nbsp;|&nbsp; **Hacim:** `{live_q.volume:,.0f}`"
+                )
+                st.caption(q_info)
+
+            render_risk_shock_banner(input_data, full_df, prob=float(prob), signal_int=signal_int)
+        else:
+            # Alt sayfalarda büyük 3'lü kutu yerine tek satırlık kompakt hisse bağlam şeridi
+            chg_color = palette.BULL_LIGHT if change_rate >= 0 else palette.BEAR_LIGHT
+            clean_sig = signal_label.replace("*", "")
+            st.markdown(
+                f'<div style="background: {palette.BG_SURFACE}; '
+                f"border: 1px solid {palette.BORDER_SUBTLE}; "
+                f"border-left: 3px solid {palette.ACCENT_OCHRE}; border-radius: 8px; "
+                f"padding: 8px 14px; margin-bottom: 14px; display: flex; "
+                f'justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">'
+                f'<span style="font-size: 0.88rem; color: {palette.TEXT_PRIMARY};">'
+                f"<strong>{selected_ticker}</strong> &nbsp;·&nbsp; "
+                f"<strong>{current_price:.2f} TL</strong> "
+                f'<span style="color: {chg_color}; font-weight: 700;">'
+                f"({change_rate:+.2f}%)</span></span>"
+                f'<span style="font-size: 0.80rem; color: {palette.TEXT_MUTED};">'
+                f"Model ({session_info.next_session_str}): "
+                f'<strong style="color: {palette.TEXT_PRIMARY};">{clean_sig}</strong> '
+                f"(%{effective_prob * 100:.1f})</span></div>",
+                unsafe_allow_html=True,
+            )
+
+        report = (
+            get_cached_fundamental_report(selected_ticker)
+            if (is_technical or is_rag or is_kap)
+            else None
+        )
 
         if is_technical:
             f_score = report.sentiment_score if report is not None else None
             decision = hybrid_decision.evaluate_hybrid_decision(
                 ticker=selected_ticker,
-                technical_prob=prob,
+                technical_prob=effective_prob,
                 fundamental_score=f_score,
                 prob_high=prob_high,
                 prob_low=prob_low,
@@ -456,23 +495,23 @@ def render_single_ticker_tab(
                     votes = ens_model.predict_model_votes(input_data)
                     vote_parts = []
                     if "xgboost" in votes:
-                        vote_parts.append(f"🌲 XGBoost: `%{votes['xgboost'] * 100:.1f}`")
+                        vote_parts.append(f"XGBoost: `%{votes['xgboost'] * 100:.1f}`")
                     if "lightgbm" in votes:
-                        vote_parts.append(f"⚡ LightGBM: `%{votes['lightgbm'] * 100:.1f}`")
+                        vote_parts.append(f"LightGBM: `%{votes['lightgbm'] * 100:.1f}`")
                     if "catboost" in votes:
-                        vote_parts.append(f"🐱 CatBoost: `%{votes['catboost'] * 100:.1f}`")
+                        vote_parts.append(f"CatBoost: `%{votes['catboost'] * 100:.1f}`")
                     st.caption(
-                        "🏛️ **Canlı Topluluk Oylaması (Ensemble):** "
+                        "**Canlı Topluluk Oylaması (Ensemble):** "
                         + " &nbsp;·&nbsp; ".join(vote_parts)
                         + f" &nbsp;→&nbsp; **Topluluk: `%{votes['ensemble'] * 100:.1f}`**"
                     )
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("Ensemble oylama detayı gösterilemedi: %s", exc)
 
             snap = tracker.get_ticker_audit_snapshot(selected_ticker, price_frame=full_df)
             if snap["completed_1d"] > 0 and snap["hit_rate_1d_pct"] is not None:
                 st.caption(
-                    f"🎯 **Canlı Tahmin Sicili ({selected_ticker}):** Denetim defterinde "
+                    f"**Canlı Tahmin Sicili ({selected_ticker}):** Denetim defterinde "
                     f"`{snap['total_records']}` kayıt · Gerçekleşen 1G İsabet: "
                     f"**%{snap['hit_rate_1d_pct']:.1f}** ({snap['completed_1d']} seans) · "
                     f"Ort. Sinyal Getirisi: **%{snap['avg_return_1d_pct']:+.2f}**"
@@ -599,11 +638,14 @@ def render_single_ticker_tab(
                         )
                     )
             fig.update_layout(
+                **palette.PLOTLY_LAYOUT_DEFAULTS,
                 xaxis_rangeslider_visible=False,
-                dragmode="pan",
+                dragmode=False,
+                xaxis=dict(fixedrange=True),
+                yaxis=dict(fixedrange=True),
                 hovermode="x unified",
             )
-            st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
+            st.plotly_chart(fig, width="stretch", config=LOCKED_PLOTLY_CONFIG)
 
             st.subheader("Model Neden Bu Kararı Verdi?", anchor=False)
             explanation, base_prob = explain.explain_prediction(model, X_pred)
@@ -628,6 +670,7 @@ def render_single_ticker_tab(
             )
             low, high = min(levels.min(), base_prob * 100), max(levels.max(), base_prob * 100)
             fig_explain.update_layout(
+                **palette.PLOTLY_LAYOUT_DEFAULTS,
                 yaxis_title="Yükseliş Olasılığı (%)",
                 yaxis_range=[low - 2, high + 2],
                 showlegend=False,
@@ -635,7 +678,7 @@ def render_single_ticker_tab(
                 xaxis=dict(fixedrange=True),
                 yaxis=dict(fixedrange=True),
             )
-            st.plotly_chart(fig_explain, width="stretch", config=PLOTLY_CONFIG)
+            st.plotly_chart(fig_explain, width="stretch", config=LOCKED_PLOTLY_CONFIG)
             st.caption(
                 "Ortalama: modelin hiçbir göstergeyi bilmeden verdiği olasılık. "
                 "Her çubuk, ilgili göstergenin bugünkü değerinin olasılığı kaç puan "

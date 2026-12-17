@@ -2,232 +2,171 @@
 
 <img src="assets/logo.png" alt="BIST Trend Forecaster Logo" width="120" />
 
-# BIST Trend Forecaster
-### Borsa İstanbul (BIST 30) Yapay Zeka Tabanlı Yön Tahmin & Portföy Karar Destek Platformu
+# BIST Trend Forecaster (v4.0)
+### Borsa İstanbul (BIST 30) Yapay Zeka Tabanlı Yön Tahmin, Quant & MLOps Karar Destek Platformu
 
 [![CI Pipeline](https://img.shields.io/github/actions/workflow/status/themuhammedguler/BIST-Trend-Forecaster/ci.yml?branch=main&label=CI%20Pipeline&logo=github&style=for-the-badge)](https://github.com/themuhammedguler/BIST-Trend-Forecaster/actions)
-[![Unit Tests](https://img.shields.io/badge/Tests-362%20Passed-10B981?style=for-the-badge&logo=pytest&logoColor=white)](https://github.com/themuhammedguler/BIST-Trend-Forecaster)
-[![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
-[![Code Style](https://img.shields.io/badge/Code%20Style-Ruff-black?style=for-the-badge&logo=ruff&logoColor=white)](https://docs.astral.sh/ruff/)
-[![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
+[![Unit Tests](https://img.shields.io/badge/Tests-455%2B%20Passed-5FA881?style=for-the-badge&logo=pytest&logoColor=white)](https://github.com/themuhammedguler/BIST-Trend-Forecaster)
+[![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.13-5B9AA0?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![Code Style](https://img.shields.io/badge/Code%20Style-Ruff-161F28?style=for-the-badge&logo=ruff&logoColor=white)](https://docs.astral.sh/ruff/)
+[![License](https://img.shields.io/badge/License-MIT-D49B54?style=for-the-badge)](LICENSE)
 
 <br/>
 
-[🚀 Canlı Streamlit Uygulaması](https://bist-trend-forecaster.streamlit.app/) • [🤗 Hugging Face Space](https://huggingface.co/spaces/themuhammedguler/BIST-Trend-Forecaster) • [📊 Deney ve Kıyaslama Raporu](docs/experiments/model_benchmark_report.md)
+[Canlı Streamlit Uygulaması](https://bist-trend-forecaster.streamlit.app/) • [Hugging Face Space](https://huggingface.co/spaces/themuhammedguler/BIST-Trend-Forecaster) • [Deney ve Kıyaslama Raporu](docs/experiments/model_benchmark_report.md)
 
 </div>
 
 ---
 
-## 🌟 Proje Genel Bakışı
+## Proje Genel Bakışı
 
-**BIST Trend Forecaster**, Borsa İstanbul (BIST 30) endeksindeki hisse senetlerinin bir sonraki işlem günündeki yönünü (**Yükseliş / Düşüş**) tahmin etmek ve yatırımcılara matematiksel karar desteği sunmak amacıyla geliştirilmiş uçtan uca kurumsal bir makine öğrenimi (MLOps) platformudur.
+**BIST Trend Forecaster**, Borsa İstanbul (BIST 30) endeksindeki hisse senetlerinin **1 Günlük, 1 Haftalık (5G) ve 1 Aylık (20G)** yön eğilimlerini ve risk metriklerini tahmin eden uçtan uca bir makine öğrenimi (MLOps) karar destek platformudur.
 
-Platform; teknik analiz gürültüsünü filtreleyen **çoklu model topluluğu (Ensemble Engine)**, **Modern Portföy Teorisi (Markowitz MPT)**, **Hibrit Karar Motoru** ve insan müdahalesine gerek duymayan **otonom seans kapanış robotu** ile desteklenmiştir.
+Platform; **3-Model Topluluk Motoru (XGBoost + LightGBM + CatBoost)**, **24 enflasyon-bağımsız öznitelik**, **TreeSHAP açıklanabilirlik**, **Modern Portföy Teorisi (Markowitz MPT)**, **Kelly pozisyon boyutlandırma**, **Piyasa Şoku Koruma Kalkanı**, **bağımsız FastAPI çıkarım servisi** ve **ControlCenter 8 bileşenli sağlık/gözlemlenebilirlik köprüsü** ile donatılmıştır.
 
-### 🖥️ Canlı Demo ve Erişim
+### Canlı Demo ve Erişim
 
 | Platform | Durum | Canlı Bağlantı |
 | :--- | :---: | :--- |
-| **Streamlit Cloud** | 🟢 Yayında | [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://bist-trend-forecaster.streamlit.app/) |
-| **Hugging Face Spaces** | 🟢 Yayında | [![Hugging Face Spaces](https://img.shields.io/badge/🤗%20Hugging%20Face-Spaces-blue)](https://huggingface.co/spaces/themuhammedguler/BIST-Trend-Forecaster) |
+| **Streamlit Cloud** | Yayında | [![Streamlit App](https://static.streamlit.app/badges/streamlit_badge_black_white.svg)](https://bist-trend-forecaster.streamlit.app/) |
+| **Hugging Face Spaces** | Yayında | [![Hugging Face Spaces](https://img.shields.io/badge/Hugging%20Face-Spaces-5B9AA0)](https://huggingface.co/spaces/themuhammedguler/BIST-Trend-Forecaster) |
 
 ---
 
-## 🚀 Öne Çıkan Temel Yetenekler
+## Mimari Akış
 
 ```mermaid
 flowchart LR
-    A["📡 Veri Toplama\n(yfinance BIST 30 + Makro)"] --> B["⚙️ Feature Engineering 2.0\n(20 Teknik & Hacim Özniteliği)"]
-    B --> C["🧠 Çoklu Vade & Ensemble\n(1G, 1H, 1A Modelleri)"]
-    C --> D["⚖️ Hibrit Karar & Vade Uyum\n(Konfluans & Kelly Kriteri)"]
-    D --> E["🌲 Sektörel Isı Haritası\n(Treemap) & Markowitz MPT"]
-    D --> F["🤖 Otonom Günlük Cron\n(18:30 TRT Ledger & E-posta)"]
+    A["Veri Toplama\n(yfinance BIST 30 + Makro + Canlı Kotasyon)"] --> B["Feature Engineering v4.0\n(24 Enflasyon-Bağımsız Öznitelik + Pandera)"]
+    B --> C["3-Model Ensemble & Çoklu Vade\n(XGBoost · LightGBM · CatBoost · 1G/5G/20G)"]
+    C --> D["Karar & Risk Motoru\n(TreeSHAP · Risk Guard · Kelly · Markowitz MPT)"]
+    D --> E["Streamlit Sanzo Wada UI\n(3 Gruplu 11 Modüler Analiz Kartı)"]
+    C --> F["FastAPI + Prometheus + ControlCenter\n(/health · /predict · /drift · /metrics)"]
+    C --> G["Otonom GitHub Actions\n(18:30 TRT Günlük Tarama + Haftalık Retrain)"]
 ```
 
-### 1. 🎯 Çoklu Vade Trend Matrisi (1 Gün • 1 Hafta • 1 Ay) & Konfluans Uyum Skoru
-* **Gürültüden Arındırılmış Çoklu Zaman Pencereleri:** Yalnızca yarınki seans değil ($T+1$), **1 Haftalık ($T+5$)** ve **1 Aylık ($T+20$)** bağımsız makine öğrenimi modelleri ile swing dalga ve ana makro trend tahminleri üretilir.
-* **Vade Konfluansı & Uyum Teşhisi:** Farklı vadelerin yön uyumu analiz edilerek `GÜÇLÜ BOĞA`, `DİP ALIM FIRSATI (SAĞLIKLI DÜZELTME)`, `BOĞA TUZAĞI (RİSKLİ TEPKİ)` veya `GÜÇLÜ AYI` gibi kurumsal teşhisler sunulur.
-* **%95 Güven Fiyat Koridoru (VaR):** Tarihsel volatilite baz alınarak 1G, 1H ve 1A için beklenen asgari ve azami fiyat aralıkları hesaplanır.
+---
 
-### 2. 📐 Profesyonel Finansal Göstergeler & Risk Masası
-* **ADX (Average Directional Index):** Trendin gerçek bir yöne mi sahip olduğunu yoksa testere (yatay) piyasada mı olunduğunu ($ADX > 25$ trend var) tespit eder.
-* **Golden Cross / Death Cross Teyidi:** 50 ve 200 günlük hareketli ortalamaların orta/uzun vadeli trend yönünü denetler.
-* **Klasik & Fibonacci Pivot Seviyeleri:** Direnç ($R_1, R_2, R_3$), Destek ($S_1, S_2, S_3$) ve Fibonacci (%38.2, %50, %61.8) kritik fiyat seviyeleri.
-* **Risk / Ödül Oranı (R:R):** Hedef kar potansiyeli ile göz alınan stop-loss riski oranlanır ($R:R \ge 1.5$ cazip fırsat filtresi).
+## Öne Çıkan Yetenekler
 
-### 3. 🧠 Çoklu Model & Topluluk Tahmin Motoru (Ensemble)
-* **CatBoost, LightGBM ve XGBoost:** Farklı ağaç mimarileri birleştirilerek finansal serilerdeki aşırı uyum (overfitting) ve varyans düşürülmüştür.
-* **Yumuşak Oylama (Soft Voting):** Model olasılıkları ağırlıklandırılarak dengeli ve kararlı sinyaller üretilir.
-* **CatBoost Liderliği:** Test setinde **%52.13 doğruluk** ve **0.5327 ROC-AUC** ile en yüksek başarıma ulaşmıştır.
-
-### 4. ⚖️ Hibrit Karar Motoru (Rule-Based + AI)
-* Yalnızca makine öğrenimi sinyaline bağlı kalmaz; **BIST 100 ana trendi**, **RSI aşırı alım/satım kuralları** ve **momentum göstergelerini** birleştirir.
-* Yatırımcıya 5 kademeli net kanaat üretir:  
-  `GÜÇLÜ ALIŞ` • `TEMKİNLİ ALIŞ` • `NÖTR / NAKİTTE KAL` • `TEMKİNLİ SATIŞ` • `GÜÇLÜ SATIŞ`
-
-### 5. 🏛️ Kamusal ve Kurumsal Tasarım Kimliği
-* Cumhurbaşkanlığı Dijital Dönüşüm Ofisi Kamu Tasarım Standartları ve Borsa İstanbul kurumsal kimliğine uygun derin karanlık renk paleti:
-  - **Derin Obsidyen Siyahı (Gece Modu):** (`#07090E`)
-  - **Koyu Kurumsal Panel & Kart Zemin:** (`#0F131D`)
-  - **Kurumsal BIST Mavisi:** (`#2563EB`)
-  - **Zümrüt Yeşili Yükseliş Vurgusu:** (`#059669`)
-  - **Asil BIST Kırmızısı:** (`#DC2626` / `#B91C1C`)
-  - **Zarif Panel Sınırları:** (`#1A2233`)
-
-### 6. 🌲 BIST 30 Sektörel Isı Haritası (Treemap)
-* Bankacılık, Sanayi, Holding, Havacılık vb. tüm sektörlerin yapay zeka yön eğilimini hiyerarşik interaktif bir ağaç haritasında görselleştirir.
-* Hem **Yapay Zeka Yükseliş Olasılığı (%)** hem de **Günlük Fiyat Değişimi (%)** ölçeğinde renklendirilebilir.
-
-### 7. 💼 Modern Portföy Teorisi (Markowitz Maksimum Sharpe Oranı)
-* Hisselerin tahmin edilen getirileri ($\boldsymbol{\mu}$) ile 5 yıllık kovaryans matrisini ($\boldsymbol{\Sigma}$) birleştirir.
-* `scipy.optimize (SLSQP)` çözücüsüyle risk başına getiriyi maksimize eden optimal ağırlıkları hesaplar.
-* Portföy dağılım halka grafiği (donut chart) ve TL bazlı somut alım tutarları sunar.
-
-### 8. 🤖 Otonom Günlük Tahmin & Denetim Defteri (Forward Tracking Ledger)
-* **Otomatik Çalışma:** Her iş günü **18:30 TRT (15:30 UTC)** seans kapandığında GitHub Actions cron job'ı devreye girer.
-* Dünkü tahminleri gerçekleşen fiyatlarla denetler, yarınki seans için tüm BIST 30 tahminlerini üretip `prediction_audit.json` defterine işler ve repoya otomatik commit eder.
-* **440+ Tarihsel Tahmin:** Gerçekleşen 1 günlük, 3 günlük ve 1 haftalık getiriler ve isabet oranları şeffafça takip edilir.
-
-### 9. 🔒 Gizlilik Dostu Ziyaretçi Analitiği (3 Katmanlı Mimari)
-* **GoatCounter** entegrasyonu ile KVKK/GDPR uyumlu, çerezsiz ziyaretçi takibi.
-* Streamlit iframe sandbox engellerini aşan istemci scripti + görsel beacon + sunucu taraflı Python arka plan pingi (**%100 AdBlock geçirmez**).
-
-### 10. 📰 KAP Haber & Kurumsal RAG Chatbot Entegrasyonu
-* Son KAP açıklamaları üzerinde FinBERT/LLM tabanlı duygu analizi.
-* [Financial-Analyst-ChatBot-Project](https://github.com/themuhammedguler/Financial-Analyst-ChatBot-Project) ile çift yönlü derin bağlantı ve bilanço incelemesi.
+- **Çoklu Vade Trend Matrisi (1G / 5G / 20G) & Konfluans Skoru:** Kısa, orta ve uzun vadeli bağımsız modeller, %95 istatistiksel fiyat koridoru ve vade uyum teşhisi.
+- **3-Model Topluluk Motoru (v4.0-ensemble):** XGBoost, LightGBM ve CatBoost yumuşak oylaması + üstel zaman ağırlıklı eğitim (`half_life_days=730`) + Champion vs. Challenger terfi kapısı (`Test Accuracy ~%54.5–%54.8`, `ROC-AUC ~0.541+`).
+- **BIST 30 Piyasa Fırsat Radarı:** 30 hisseyi 3-model ensemble ile tarar; canlı piyasa nabzı, sektör & sinyal yönü filtresi, sektörel ısı haritası (Treemap), Markowitz MPT + Kelly portföy dağılımı, kalıcı URL izleme sepeti ve tek tıkla detay analize geçiş sunar.
+- **Risk Masası, Strateji Laboratuvarı & Paper Trading:** Gruplanmış ADX / Pivot / R:R / Fibonacci / ATR kartları, Piyasa Şoku Koruma Kalkanı (`risk_guard.py`), In-Sample / Out-of-Sample ayırıcılı Backtest, Threshold Sweep, Olasılık Kalibrasyonu (Brier / ECE) ve BIST 30 Walk-Forward portföy simülasyonu.
+- **Temel Analiz, KAP LLM & Kantitatif Karne:** Gemini hız-sınırlayıcı korumalı (`rate_limiter.py`) KAP duygu analizi, DuPont ROE, Altman Z-Skoru, DCF değerleme, Makro Şok Tornado simülatörü ve rakip (Peer) kıyaslama matrisi.
+- **Kapalı Döngü MLOps & ControlCenter Köprüsü:** 8 alt sistemli canlı sağlık teşhisi (`src/health_diagnostics.py` → `data/system_health.json`), PSI veri sapması, 14 günlük gerçekleşen Kavram Kayması (`--check-concept-drift` → otomatik Optuna `--tune`), XAI post-mortem kök neden analizi (`src/diagnosis.py`) ve HMAC-SHA256 ControlCenter push webhook'u.
+- **Sanzo Wada Tasarım Sistemi:** *A Dictionary of Color Combinations* (1933) pigment kombinasyonlarından (`#0E141B` / `#161F28` / `#F2EDE4` / `#D49B54` / `#5B9AA0` / `#5FA881` / `#D16052`) türetilmiş tekil palet (`src/ui/palette.py`).
 
 ---
 
-## 📊 Model Karşılaştırma Karnesi (Feature Engineering 2.0)
-
-Eğitim ve test setleri, finansal zaman serilerinde veri sızıntısını (look-ahead bias) engellemek amacıyla **tarihsel kesim (`get_temporal_split`)** ile ayrılmıştır (Eğitim: 2018-2025, Test: 2025-2026).
-
-| Model Mimarisi | Test Doğruluğu (Accuracy) | Dengeli Doğruluk | ROC-AUC | Log Loss | Açıklama |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| 🥇 **CatBoost** | **%52.13** | **%51.82** | **0.5327** | **0.6899** | En yüksek genelleme başarımı |
-| 🥈 **LightGBM** | **%51.83** | **%51.41** | **0.5285** | **0.6904** | Hızlı ve dengeli ağaç yapısı |
-| 🥉 **Topluluk (Ensemble)** | **%51.58** | **%51.23** | **0.5281** | **0.6902** | Düşük varyanslı yumuşak oylama |
-| ⚙️ **XGBoost** | **%50.75** | **%50.39** | **0.5160** | **0.6912** | Sağlam temel referans model |
-
-> 📌 **Finansal Piyasalarda %52 Doğruluğun Anlamı:** Günlük hisse yön tahminlerinde %50 rastgele yazı-tura seviyesidir. İşlem maliyetleri ve fraksiyonel Kelly kriteri ile birleştiğinde %52+ out-of-sample başarı, istatistiksel ve pozitif beklenen getiri (edge) sunar.
-
----
-
-## 🛠️ Feature Engineering 2.0 (20 Öznitelik)
-
-Modelimiz aşağıdaki 20 matematiksel gösterge üzerinden beslenmektedir:
+## Feature Engineering v4.0 (24 Öznitelik)
 
 | Kategori | Göstergeler | Açıklama |
 | :--- | :--- | :--- |
 | **Momentum & Salınım** | `rsi`, `stoch_k`, `williams_r`, `roc_5` | Aşırı alım/satım, momentum ivmesi ve döngüsel salınımlar |
-| **Hacim & Para Akışı** | `mfi`, `vol_ratio`, `vol_change` | Para Akışı Endeksi (MFI) ve 20 günlük hacim patlama oranı |
-| **Trend & Ortalamalar** | `macd`, `sma_10_ratio`, `sma_50_ratio` | MACD farkı ve 10/50 günlük hareketli ortalamalardan sapma |
-| **Volatilite & Risk** | `atr_ratio`, `bb_width`, `volatility` | Normalize Average True Range, Bollinger bant genişliği |
+| **Hacim & Para Akışı** | `mfi`, `vol_ratio`, `vol_change` | Para Akışı Endeksi (MFI) ve 20 günlük hacim oranı |
+| **Trend & Ortalamalar** | `macd`, `macd_ratio`, `sma_10_ratio`, `sma_50_ratio`, `dist_high_20` | Normalize MACD, 10/50G HO sapmaları ve 20G zirveye uzaklık |
+| **Volatilite & Risk** | `atr_ratio`, `bb_width`, `volatility`, `ret_vol_10` | Enflasyondan bağımsız getiri volatilitesi, ATR ve Bollinger genişliği |
 | **Gecikmeli Getiriler** | `lag_1_ret`, `lag_2_ret` | Dünkü ve önceki günün yüzdesel getirileri |
-| **Makro & Göreceli Güç**| `xu100_ret`, `rel_strength_bist`, `usdtry_change` | BIST 100 endeks getirisi, hissenin endekse göre rölatif gücü ve kur |
+| **Makro & Rejim** | `xu100_ret`, `xu100_trend_20`, `rel_strength_bist`, `usdtry_change` | BIST 100 getirisi, 20G endeks trend rejimi, rölatif güç ve USD/TRY |
 | **Takvim Döngüleri** | `day_of_week`, `month` | Haftanın günü ve ay mevsimselliği |
 
 ---
 
-## 💻 Kurulum ve Yerel Çalıştırma
+## Kurulum ve Çalıştırma
 
-### 1. Yerel Ortam (Python venv)
+### 1. Yerel Ortam (Streamlit + Opsiyonel FastAPI)
 
 ```bash
-# Depoyu klonlayın
 git clone https://github.com/themuhammedguler/BIST-Trend-Forecaster.git
 cd BIST-Trend-Forecaster
 
-# Sanal ortam oluşturun ve aktifleştirin
 python -m venv venv
 # Windows:
 .\venv\Scripts\activate
 # Linux/macOS:
 source venv/bin/activate
 
-# Bağımlılıkları yükleyin
-pip install -r requirements.txt
+# Ortam değişkenleri şablonunu kopyalayın
+cp .env.example .env
 
-# Uygulamayı başlatın
+# Streamlit arayüzü
+pip install -r requirements.txt
 streamlit run app.py
+
+# Opsiyonel: Bağımsız FastAPI Çıkarım Servisi (varsayılan port 8002)
+pip install -r requirements-api.txt
+uvicorn api.main:app --host 0.0.0.0 --port 8002
 ```
 
-### 2. Docker & Docker Compose ile Çalıştırma
+### 2. Docker Compose (Streamlit + FastAPI)
 
 ```bash
-# Konteyneri derleyin ve ayağa kaldırın
-docker compose up --build
+docker compose up -d --build
 ```
-Uygulama doğrudan `http://localhost:8501` adresinde yayına başlayacaktır.
+- Streamlit Arayüzü: `http://localhost:8501`
+- FastAPI & Swagger: `http://localhost:8002/docs`
+- Sağlık & Gözlemlenebilirlik: `GET /health`, `GET /api/v1/observability/summary`, `GET /metrics`
 
 ---
 
-## 🧪 Testler ve Kod Kalitesi
-
-Projede regresyonları önlemek için **357 birim ve entegrasyon testi** bulunmaktadır:
+## Testler ve Kod Kalitesi
 
 ```bash
-# Geliştirme bağımlılıklarını kurun
 pip install -r requirements-dev.txt
-
-# Tüm test paketini çalıştırın
 pytest -q
-
-# Linter ve biçimlendirme kontrolleri
 ruff check .
 ruff format . --check
 ```
 
 ---
 
-## 📁 Proje Dizin Yapısı
+## Proje Dizin Yapısı
 
 ```text
 BIST-TREND-FORECASTER/
-├── .github/workflows/         # CI/CD, haftalık yeniden eğitim ve günlük cron
-│   ├── ci.yml                 # Test & lint doğrulama iş akışı
-│   ├── daily_forecast.yml     # 18:30 TRT otonom günlük tahmin cron'u
-│   └── retrain.yml            # Haftalık model yeniden eğitim iş akışı
-├── assets/                    # Logo ve görsel materyaller
+├── .github/workflows/           # CI, 18:30 TRT günlük tarama, haftalık retrain, keep-alive
+├── api/                         # Bağımsız FastAPI çıkarım, sağlık & Prometheus servisi
+│   ├── main.py                  # /health, /api/v1/observability/summary, /predict, /drift, /metrics
+│   └── schemas.py               # Pydantic v2 yanıt şemaları
 ├── data/
-│   ├── bist30_combined.csv    # 5 yıllık BIST 30 seans ve makro veri seti
-│   └── prediction_audit.json  # 440+ ileriye dönük tahmin denetim defteri
-├── docs/experiments/          # Benchmark ve ampirik deney raporları
-├── models/                    # Eğitilmiş CatBoost, LightGBM, XGBoost ve meta dosyaları
-├── src/                       # Modüler kaynak kod mimarisi
-│   ├── analytics.py           # Gizlilik dostu ziyaretçi analitiği (GoatCounter)
-│   ├── backtest.py            # Vektörize strateji simülatörü
-│   ├── config.py              # Konfigürasyon ve tekil kaynak listeleri
-│   ├── daily_updater.py       # Otonom günlük seans tahmin motoru
-│   ├── email_alerts.py        # HTML bülten ve fırsat radarı e-posta modülü
-│   ├── ensemble.py            # Çoklu model ve topluluk (Soft Voting) motoru
-│   ├── explain.py             # SHAP öznitelik katkıları ve açıklanabilirlik
-│   ├── features.py            # Feature Engineering 2.0 (20 teknik öznitelik)
-│   ├── fundamental_rag.py     # Bilanço analizi RAG chatbot entegrasyonu
-│   ├── hybrid_decision.py     # Kural tabanlı ve yapay zeka hibrit karar motoru
-│   ├── kap_llm.py             # LLM tabanlı KAP haber duygu analizi
-│   ├── live_data.py           # Canlı seans ve makro veri çekim motoru
-│   ├── portfolio_optimizer.py # Markowitz MPT Sharpe & Sektörel Treemap
-│   ├── risk_sizing.py         # Kelly Kriteri dinamik pozisyon boyutlandırma
-│   ├── scanner.py             # BIST 30 piyasa fırsat radarı
-│   └── tracker.py             # İleriye dönük tahmin gerçekleşme defteri
-├── tests/                     # 357 birim ve entegrasyon testi
-├── app.py                     # Ana Streamlit uygulama arayüzü
-├── Dockerfile                 # Konteyner imaj tanımı
-├── docker-compose.yml         # Konteyner orkestrasyonu
-├── pyproject.toml             # Ruff ve proje meta ayarları
-├── requirements.txt           # Üretim bağımlılıkları
-└── README.md                  # Proje dokümantasyonu
+│   ├── bist30_combined.csv      # BIST 30 + makro tarihsel veri seti
+│   ├── prediction_audit.json    # Otonom günlük tahmin gerçekleşme defteri
+│   └── system_health.json       # ControlCenter 8 bileşenli sağlık anlık görüntüsü
+├── models/                      # XGBoost (1G/5G/20G), LightGBM, CatBoost, meta & plots
+├── scripts/
+│   ├── sync_hf.py               # Frontmatter korumalı Hugging Face Spaces senkronizasyonu
+│   ├── notify_controlcenter.py  # HMAC-SHA256 ControlCenter push webhook bildirici
+│   └── keep_alive_ping.py       # 6 saatlik konteyner uyku önleyici ping
+├── src/
+│   ├── ui/                      # Modüler Sanzo Wada Streamlit arayüz paketi
+│   │   ├── palette.py           # Sanzo Wada tekil renk sistemi
+│   │   ├── components.py        # Ortak önbellekler, kilitli Plotly & hata koruma
+│   │   ├── single_ticker.py     # Ana Teknik Tahmin görünümü ve sayfa yönlendirici
+│   │   ├── scanner.py           # BIST 30 Piyasa Fırsat Radarı
+│   │   ├── risk_desk_view.py    # Risk Masası, Backtest, Laboratuvar & Paper Trading
+│   │   ├── fundamental_view.py  # Temel Analiz, KAP LLM, Kantitatif Karne & Peer
+│   │   └── mlops_view.py        # 8 Bileşen Sağlığı, PSI, Kavram Kayması & XAI Post-Mortem
+│   ├── health_diagnostics.py    # 8 alt sistemli öz-teşhis motoru
+│   ├── diagnosis.py             # Yanılgı kök neden (XAI post-mortem) analizi
+│   ├── risk_guard.py            # Piyasa şoku devre kesici kalkanı
+│   ├── rate_limiter.py          # Oturum bazlı kayan pencere LLM hız sınırlayıcı
+│   ├── ensemble.py              # XGBoost + LightGBM + CatBoost topluluk motoru
+│   ├── calibration.py           # Olasılık kalibrasyonu (Brier / ECE / Reliability)
+│   └── ...                      # features, backtest, drift, explain, tracker, scanner vb.
+├── tests/                       # 455+ birim, API, workflow ve AppTest UI testi
+├── .env.example                 # Ortam değişkenleri şablonu
+├── app.py                       # Ana Streamlit giriş noktası
+├── Dockerfile                   # Slim non-root üretim konteyneri
+└── docker-compose.yml           # Streamlit (8501) + FastAPI (8002) orkestrasyonu
 ```
 
 ---
 
-## ⚖️ Yasal Uyarı
+## Yasal Uyarı
 
-Bu platformda sunulan tüm yapay zeka yön tahminleri, olasılık hesaplamaları, teknik göstergeler ve portföy optimizasyonu çıktıları **yalnızca karar destek ve eğitim amaçlıdır**. 
-
-Hiçbir şekilde **Yatırım Tavsiyesi Değildir (YTD)**. Finansal piyasalarda işlem yapmak sermaye kaybı riski taşır; kararlarınızı kişisel risk toleransınıza göre alınız.
+Bu platformda sunulan tüm yapay zeka yön tahminleri, olasılık hesaplamaları, teknik göstergeler ve portföy optimizasyonu çıktıları **yalnızca bilgilendirme ve karar destek amaçlıdır**. SPK kapsamında **Yatırım Danışmanlığı / Yatırım Tavsiyesi Değildir (YTD)**.
 
 ---
 

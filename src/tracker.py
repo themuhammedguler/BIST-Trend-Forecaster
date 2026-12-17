@@ -85,37 +85,73 @@ def load_predictions(log_path: Optional[str] = None) -> List[Dict[str, Any]]:
         return []
 
 
+def _normalize_ticker(value: Any) -> str:
+    return str(value or "").upper().replace(".IS", "").strip()
+
+
+def _index_single_price_frame(frame: pd.DataFrame) -> tuple[pd.DataFrame, Dict[str, int]]:
+    sub = frame.copy()
+    sub["Date"] = pd.to_datetime(sub["Date"], errors="coerce").dt.strftime("%Y-%m-%d")
+    sub = sub.dropna(subset=["Date"]).drop_duplicates(subset=["Date"], keep="last")
+    sub = sub.sort_values(by="Date").reset_index(drop=True)
+    date_to_idx = {d: i for i, d in enumerate(sub["Date"])}
+    return sub, date_to_idx
+
+
 def evaluate_realization(
     predictions: Sequence[Dict[str, Any]],
     price_frame: pd.DataFrame,
     horizons: Sequence[int] = (1, 3, 5),
     hypothetical_capital: float = 100_000.0,
 ) -> pd.DataFrame:
-    """Kayıtlı tahminlerin 1 gün, 3 gün ve 1 hafta (5 seans) sonraki gerçekleşmelerini hesaplar."""
+    """Kayıtlı tahminlerin 1 gün, 3 gün ve 1 hafta (5 seans) sonraki gerçekleşmelerini hesaplar.
+
+    `price_frame` çoklu hisse (`ticker` sütunu) içeriyorsa her tahmin yalnızca kendi
+    hissesinin fiyat serisiyle eşleştirilir; aksi halde tek-hisse serisi kullanılır.
+    """
     if not predictions or price_frame is None or price_frame.empty:
         return pd.DataFrame()
 
-    df_prices = price_frame.copy()
-    if "Date" in df_prices.columns:
-        df_prices["Date"] = pd.to_datetime(df_prices["Date"]).dt.strftime("%Y-%m-%d")
-        df_prices = df_prices.sort_values(by="Date").reset_index(drop=True)
-    else:
+    if "Date" not in price_frame.columns or "close" not in price_frame.columns:
         return pd.DataFrame()
 
-    date_to_idx = {d: i for i, d in enumerate(df_prices["Date"])}
-    n_prices = len(df_prices)
+    has_ticker_col = "ticker" in price_frame.columns
+    ticker_lookup: Dict[str, tuple[pd.DataFrame, Dict[str, int]]] = {}
+    fallback_indexed: tuple[pd.DataFrame, Dict[str, int]] | None = None
+
+    if has_ticker_col:
+        norm_series = price_frame["ticker"].map(_normalize_ticker)
+        for norm_t, grp in price_frame.groupby(norm_series, sort=False):
+            if norm_t:
+                ticker_lookup[str(norm_t)] = _index_single_price_frame(grp)
+    else:
+        fallback_indexed = _index_single_price_frame(price_frame)
 
     results = []
     for pred in predictions:
         pred_date = str(pred.get("date", "")).split()[0]
-        ticker = pred.get("ticker", "")
+        ticker = str(pred.get("ticker", ""))
+        norm_ticker = _normalize_ticker(ticker)
         signal = int(pred.get("signal", 1))
         p0 = float(pred.get("entry_price", 0.0))
 
-        if pred_date not in date_to_idx or p0 <= 0:
+        if p0 <= 0:
+            continue
+
+        if has_ticker_col:
+            entry = ticker_lookup.get(norm_ticker)
+            if entry is None:
+                continue
+            df_prices, date_to_idx = entry
+        else:
+            assert fallback_indexed is not None
+            df_prices, date_to_idx = fallback_indexed
+
+        if pred_date not in date_to_idx:
             continue
 
         idx = date_to_idx[pred_date]
+        n_prices = len(df_prices)
         row_data: Dict[str, Any] = {
             "Tarih": pred_date,
             "Hisse": ticker,

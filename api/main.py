@@ -3,22 +3,27 @@
 
 Model çıkarımını Streamlit arayüzünden ayırarak REST / OpenAPI (Swagger) ve
 Prometheus metrikleri sunar:
-  - GET /health          : Model, ensemble ve veri sağlığı
-  - GET /predict/{ticker}: 1G + 3-Model Ensemble + 5G/20G çoklu vade tahmini
-  - GET /drift           : Güncel PSI özellik sapması + 14G Kavram Kayması
-  - GET /metrics         : Prometheus uyumlu metin metrikleri
+  - GET /health                       : Bileşen bazlı sağlık durumu (ControlCenter uyumlu)
+  - GET /api/v1/observability/summary : Ayrıntılı bileşen & telemetri özeti
+  - GET /predict/{ticker}             : 1G + 3-Model Ensemble + 5G/20G (?live=true opsiyonlu)
+  - GET /drift                        : Güncel PSI özellik sapması + 14G Kavram Kayması
+  - GET /metrics                      : Prometheus uyumlu metin metrikleri
 """
 
 from __future__ import annotations
 
+import hmac
+import logging
 import os
 import time
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Any
 
 import pandas as pd
 import xgboost as xgb
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
 from api.schemas import (
@@ -34,16 +39,14 @@ from src import (
     ensemble,
     features,
     health_diagnostics,
+    live_data,
+    live_market,
     model_metadata,
     multi_horizon,
     tracker,
 )
 
-app = FastAPI(
-    title="BIST-Trend-Forecaster Inference API",
-    description="BIST 30 Çoklu-Model (XGBoost + LightGBM + CatBoost) Çıkarım ve MLOps Servisi",
-    version="4.0.0",
-)
+logger = logging.getLogger(__name__)
 
 _METRICS_STATE: dict[str, int] = {
     "predictions_total": 0,
@@ -52,6 +55,54 @@ _METRICS_STATE: dict[str, int] = {
 
 _HEALTH_CACHE: dict[str, Any] = {"ts": 0.0, "live_feed": False, "report": None}
 _HEALTH_CACHE_TTL_SEC = 30.0
+
+_DATASET_CACHE: dict[str, Any] = {"path": "", "mtime": 0.0, "df": None}
+_DRIFT_CACHE: dict[str, Any] = {"ts": 0.0, "summary": None, "cd": None}
+_DRIFT_CACHE_TTL_SEC = 60.0
+
+
+def verify_api_key(
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    authorization: str | None = Header(default=None),
+) -> None:
+    """`BIST_API_KEY` ortam değişkeni tanımlıysa istekleri Bearer veya X-API-Key ile doğrular."""
+    expected = os.getenv("BIST_API_KEY", "").strip()
+    if not expected:
+        return
+    token = (x_api_key or "").strip()
+    if not token and authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    if not token or not hmac.compare_digest(token, expected):
+        raise HTTPException(status_code=401, detail="Geçersiz veya eksik API anahtarı.")
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """Servis açılışında birincil ve topluluk modellerini belleğe önceden ısıtır."""
+    try:
+        _load_primary_model()
+        _load_ensemble()
+        _load_horizon_models()
+    except Exception as exc:
+        logger.warning("Başlangıç model ön-ısıtması tamamlanamadı: %s", exc)
+    yield
+
+
+app = FastAPI(
+    title="BIST-Trend-Forecaster Inference API",
+    description="BIST 30 Çoklu-Model (XGBoost + LightGBM + CatBoost) Çıkarım ve MLOps Servisi",
+    version="4.0.0",
+    lifespan=_lifespan,
+)
+
+_raw_origins = os.getenv("BIST_CORS_ORIGINS", "").strip()
+if _raw_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in _raw_origins.split(",") if o.strip()],
+        allow_methods=["GET"],
+        allow_headers=["Authorization", "X-API-Key", "Content-Type"],
+    )
 
 
 def _get_cached_health(include_live_feed: bool = False) -> dict[str, Any]:
@@ -97,15 +148,48 @@ def _load_horizon_models() -> dict[str, Any]:
                 m = xgb.XGBClassifier()
                 m.load_model(fpath)
                 out[key] = m
-            except Exception:
-                continue
+            except Exception as exc:
+                logger.warning("Çoklu vade modeli yüklenemedi (%s): %s", fpath, exc)
     return out
 
 
 def _load_dataset() -> pd.DataFrame:
-    if not os.path.exists(config.DATA_PATH):
+    """Tarihsel CSV dosyasını dosya mtime değişmedikçe bellekten sunar."""
+    path = config.DATA_PATH
+    if not os.path.exists(path):
         raise HTTPException(status_code=503, detail="Tarihsel piyasa veri seti bulunamadı.")
-    return pd.read_csv(config.DATA_PATH)
+    mtime = os.path.getmtime(path)
+    if (
+        _DATASET_CACHE["df"] is not None
+        and _DATASET_CACHE["path"] == path
+        and _DATASET_CACHE["mtime"] == mtime
+    ):
+        return _DATASET_CACHE["df"]
+    df = pd.read_csv(path)
+    _DATASET_CACHE["path"] = path
+    _DATASET_CACHE["mtime"] = mtime
+    _DATASET_CACHE["df"] = df
+    return df
+
+
+def _get_cached_drift_and_concept() -> tuple[dict[str, Any], dict[str, Any]]:
+    """PSI ve 14G Kavram Kayması hesabını 60 sn önbellekte tutar."""
+    now = time.monotonic()
+    if (
+        _DRIFT_CACHE["summary"] is not None
+        and _DRIFT_CACHE["cd"] is not None
+        and (now - float(_DRIFT_CACHE["ts"])) < _DRIFT_CACHE_TTL_SEC
+    ):
+        return _DRIFT_CACHE["summary"], _DRIFT_CACHE["cd"]
+    raw_df = _load_dataset()
+    feat_df = features.add_features(raw_df, drop_incomplete_target=False)
+    _, summary = drift.compute_series_drift_by_split(feat_df, recent_rows=60)
+    preds = tracker.load_predictions()
+    cd = drift.evaluate_concept_drift(preds, raw_df, window_days=14, min_samples=10)
+    _DRIFT_CACHE["ts"] = now
+    _DRIFT_CACHE["summary"] = summary
+    _DRIFT_CACHE["cd"] = cd
+    return summary, cd
 
 
 def _normalize_ticker(ticker: str) -> str:
@@ -150,6 +234,7 @@ def get_health(live_feed: bool = False) -> HealthResponse:
     "/api/v1/observability/summary",
     response_model=ObservabilitySummaryResponse,
     tags=["Monitoring"],
+    dependencies=[Depends(verify_api_key)],
 )
 def get_observability_summary(live_feed: bool = False) -> ObservabilitySummaryResponse:
     """ControlCenter `metrics_url` sözleşmesine uygun ayrıntılı bileşen & telemetri özeti."""
@@ -177,8 +262,13 @@ def get_observability_summary(live_feed: bool = False) -> ObservabilitySummaryRe
     )
 
 
-@app.get("/predict/{ticker}", response_model=PredictionResponse, tags=["Inference"])
-def predict_ticker(ticker: str) -> PredictionResponse:
+@app.get(
+    "/predict/{ticker}",
+    response_model=PredictionResponse,
+    tags=["Inference"],
+    dependencies=[Depends(verify_api_key)],
+)
+def predict_ticker(ticker: str, live: bool = False) -> PredictionResponse:
     """Verilen BIST 30 hissesi için 1G + 3-Model Ensemble + 5G/20G tahmin döndürür."""
     norm = _normalize_ticker(ticker)
     primary = _load_primary_model()
@@ -186,25 +276,43 @@ def predict_ticker(ticker: str) -> PredictionResponse:
         _METRICS_STATE["prediction_errors_total"] += 1
         raise HTTPException(status_code=503, detail="Birincil tahmin modeli yüklü değil.")
 
-    raw_df = _load_dataset()
-    macro_tickers = {"XU100", "USDTRY", "XU100.IS", "USDTRY=X"}
-    ticker_norm_series = (
-        raw_df["ticker"].astype(str).str.upper().str.replace(".IS", "", regex=False)
-    )
-    ticker_df = raw_df[ticker_norm_series == norm].copy()
-    if ticker_df.empty:
-        _METRICS_STATE["prediction_errors_total"] += 1
-        raise HTTPException(
-            status_code=404,
-            detail=f"'{norm}' hissesi BIST 30 veri setinde bulunamadı.",
+    processed: pd.DataFrame | None = None
+    if live:
+        try:
+            macro_df = live_data.fetch_macro_frame()
+            proc_live, full_live = live_data.fetch_live_frame(f"{norm}.IS", macro_data=macro_df)
+            live_q = live_market.fetch_live_quotes([f"{norm}.IS"]).get(norm)
+            if live_q is not None and live_market.is_live_frame_recent(full_live):
+                proc_live, _ = live_market.apply_live_quote_to_frames(
+                    proc_live, full_live, live_q, macro_data=macro_df
+                )
+            processed = proc_live
+        except Exception as exc:
+            logger.warning(
+                "Canlı veri çekimi başarısız (%s), CSV yedeğine düşülüyor: %s", norm, exc
+            )
+
+    if processed is None:
+        raw_df = _load_dataset()
+        macro_tickers = {"XU100", "USDTRY", "XU100.IS", "USDTRY=X"}
+        ticker_norm_series = (
+            raw_df["ticker"].astype(str).str.upper().str.replace(".IS", "", regex=False)
+        )
+        ticker_df = raw_df[ticker_norm_series == norm].copy()
+        if ticker_df.empty:
+            _METRICS_STATE["prediction_errors_total"] += 1
+            raise HTTPException(
+                status_code=404,
+                detail=f"'{norm}' hissesi BIST 30 veri setinde bulunamadı.",
+            )
+
+        macro_df = raw_df[raw_df["ticker"].isin(macro_tickers)].copy()
+        processed = features.add_features(
+            ticker_df,
+            macro_df=macro_df if not macro_df.empty else None,
+            drop_incomplete_target=False,
         )
 
-    macro_df = raw_df[raw_df["ticker"].isin(macro_tickers)].copy()
-    processed = features.add_features(
-        ticker_df,
-        macro_df=macro_df if not macro_df.empty else None,
-        drop_incomplete_target=False,
-    )
     if processed.empty:
         _METRICS_STATE["prediction_errors_total"] += 1
         raise HTTPException(status_code=422, detail=f"'{norm}' için yeterli öznitelik üretilemedi.")
@@ -212,7 +320,6 @@ def predict_ticker(ticker: str) -> PredictionResponse:
     latest = processed.iloc[[-1]]
     X_pred = features.align_model_features(primary, latest)
     prob_up = float(primary.predict_proba(X_pred)[0, 1])
-    signal, band = _classify_signal(prob_up)
 
     votes: dict[str, float] = {}
     ens = _load_ensemble()
@@ -220,14 +327,16 @@ def predict_ticker(ticker: str) -> PredictionResponse:
         raw_votes = ens.predict_model_votes(latest)
         votes = {k: round(float(v), 4) for k, v in raw_votes.items()}
 
+    signal, band = _classify_signal(prob_up)
+
     horizons: dict[str, float] = {"1d": round(prob_up, 4)}
     for h_key, h_model in _load_horizon_models().items():
         try:
             X_h = features.align_model_features(h_model, latest)
             horizons[h_key] = round(float(h_model.predict_proba(X_h)[0, 1]), 4)
-        except Exception:
-            continue
-    # Eksik vade varsa çoklu-vade kestiricisiyle uyumlu tut
+        except Exception as exc:
+            logger.warning("Çoklu vade çıkarım hatası (%s/%s): %s", norm, h_key, exc)
+
     if "5d" not in horizons or "20d" not in horizons:
         fallback_h = multi_horizon.predict_multi_horizon(primary, latest)
         for item in fallback_h:
@@ -251,14 +360,15 @@ def predict_ticker(ticker: str) -> PredictionResponse:
     )
 
 
-@app.get("/drift", response_model=DriftResponse, tags=["Monitoring"])
+@app.get(
+    "/drift",
+    response_model=DriftResponse,
+    tags=["Monitoring"],
+    dependencies=[Depends(verify_api_key)],
+)
 def get_drift_status() -> DriftResponse:
     """Güncel PSI öznitelik sapması ve son 14 günlük Kavram Kayması durumunu döndürür."""
-    raw_df = _load_dataset()
-    feat_df = features.add_features(raw_df, drop_incomplete_target=False)
-    _, summary = drift.compute_series_drift_by_split(feat_df, recent_rows=60)
-    preds = tracker.load_predictions()
-    cd = drift.evaluate_concept_drift(preds, raw_df, window_days=14, min_samples=10)
+    summary, cd = _get_cached_drift_and_concept()
     return DriftResponse(
         feature_drift_status=str(summary["overall_status"]),
         max_psi=round(float(summary["max_psi"]), 4),
@@ -277,21 +387,11 @@ def get_prometheus_metrics() -> str:
     meta = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
     acc = float(meta.get("test_accuracy") or 0.0)
     roc = float((meta.get("metrics") or {}).get("roc_auc") or 0.0)
-    preds = tracker.load_predictions()
-    cd_hit = -1.0
-    cd_retrain = 0
-    if os.path.exists(config.DATA_PATH) and preds:
-        try:
-            cd = drift.evaluate_concept_drift(
-                preds, pd.read_csv(config.DATA_PATH), window_days=14, min_samples=10
-            )
-            if cd["hit_rate_1d_pct"] is not None:
-                cd_hit = float(cd["hit_rate_1d_pct"])
-            cd_retrain = 1 if cd["needs_retraining"] else 0
-        except Exception:
-            pass
-
     report = _get_cached_health(include_live_feed=False)
+    cd_details = report["components"].get("concept_drift_14d", {}).get("details", {})
+    raw_hit = cd_details.get("hit_rate_1d_pct")
+    cd_hit = float(raw_hit) if isinstance(raw_hit, (int, float)) else -1.0
+    cd_retrain = 1 if cd_details.get("needs_retraining") else 0
     overall_gauge = health_diagnostics.component_status_to_gauge(str(report["status"]))
 
     lines = [

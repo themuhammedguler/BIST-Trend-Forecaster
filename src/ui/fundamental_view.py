@@ -128,7 +128,7 @@ def render_kap_llm_section(
                     "Etki": etki_badge,
                 }
             )
-        st.table(pd.DataFrame(formatted_rows))
+        st.dataframe(pd.DataFrame(formatted_rows), hide_index=True, width="stretch")
     elif disclosures:
         st.markdown("---")
         st.markdown("**Son KAP Bildirimleri & Şirket Haberleri:**")
@@ -235,7 +235,7 @@ def render_fundamental_rag_section(
                         "Etki": etki_badge,
                     }
                 )
-            st.table(pd.DataFrame(formatted_disclosures))
+            st.dataframe(pd.DataFrame(formatted_disclosures), hide_index=True, width="stretch")
     else:
         st.markdown(
             f"*{selected_ticker} için önceden üretilmiş statik özet rapor bulunamadı. "
@@ -251,6 +251,12 @@ def render_quant_and_macro_section(selected_ticker: str) -> None:
         anchor=False,
     )
     quant_data = fundamental_rag.fetch_quant_metrics(selected_ticker)
+    q_src = (
+        "Canlı Chatbot API (v2)"
+        if quant_data.get("source") == "api_v2"
+        else "Yerleşik Deterministik Referans Motoru"
+    )
+    st.caption(f"Veri Kaynağı: **{q_src}**")
     dup = quant_data.get("dupont", {})
     alt = quant_data.get("altman_z", {})
     dcf = quant_data.get("dcf_valuation", {})
@@ -397,6 +403,12 @@ def render_peer_comparison_section(selected_ticker: str) -> None:
         key=f"peer_select_{selected_ticker}",
     )
     peer_res = fundamental_rag.fetch_peer_comparison(selected_ticker, peer_ticker)
+    p_src = (
+        "Canlı Chatbot API (v2)"
+        if peer_res.get("source") == "api_v2"
+        else "Yerleşik Deterministik Referans Motoru"
+    )
+    st.caption(f"Veri Kaynağı: **{p_src}**")
     comp_a = peer_res.get("company_a", {})
     comp_b = peer_res.get("company_b", {})
     st.markdown(

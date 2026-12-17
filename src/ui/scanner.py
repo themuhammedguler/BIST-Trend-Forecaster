@@ -235,10 +235,16 @@ def render_market_scanner_tab():
     filtered_scan_df = (
         scan_df[scan_df["Sektör"].isin(selected_sectors)] if selected_sectors else scan_df
     )
-    if signal_filter != "Tümü" and "Tahmin" in filtered_scan_df.columns:
-        filtered_scan_df = filtered_scan_df[
-            filtered_scan_df["Tahmin"].astype(str).str.contains(signal_filter, case=False, na=False)
-        ]
+    if signal_filter != "Tümü" and "Yükseliş Olasılığı (%)" in filtered_scan_df.columns:
+        prob_series = filtered_scan_df["Yükseliş Olasılığı (%)"]
+        high_pct = config.PROB_THRESHOLD_HIGH * 100.0
+        low_pct = (1.0 - config.PROB_THRESHOLD_HIGH) * 100.0
+        if signal_filter == "Yükseliş":
+            filtered_scan_df = filtered_scan_df[prob_series >= high_pct]
+        elif signal_filter == "Düşüş":
+            filtered_scan_df = filtered_scan_df[prob_series <= low_pct]
+        elif signal_filter == "Nötr":
+            filtered_scan_df = filtered_scan_df[(prob_series > low_pct) & (prob_series < high_pct)]
 
     if filtered_scan_df.empty:
         st.info("Seçili sektör ve sinyal filtresine uyan hisse bulunamadı.")
@@ -478,8 +484,27 @@ def render_market_scanner_tab():
     with tab_ops:
         render_email_alert_section(filtered_scan_df)
 
-    # Tüm BIST 30 Liderlik Tablosu
+    # Tüm BIST 30 Liderlik Tablosu & Tek Tıkla Hisse Detay Geçişi
     st.markdown("---")
+    q_col1, q_col2 = st.columns([6, 4], vertical_alignment="bottom")
+    jump_options = filtered_scan_df["Hisse"].tolist()
+    with q_col1:
+        jump_choice = st.selectbox(
+            "Hızlı Hisse Detayına Geç",
+            options=jump_options,
+            index=0,
+            key="scanner_quick_jump_select",
+            help="Radardan seçtiğiniz hisseyi tek tıkla Teknik Tahmin & Grafikler ekranında açar.",
+        )
+    with q_col2:
+        if st.button(
+            "Seçili Hisseyi Teknik Analizde Aç",
+            key="btn_scanner_quick_jump",
+            width="stretch",
+        ):
+            st.session_state["_jump_to_ticker"] = jump_choice
+            st.rerun()
+
     c_head1, c_head2 = st.columns([7, 3], vertical_alignment="center")
     with c_head1:
         _render_section_banner(
@@ -589,7 +614,7 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
         )
         st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
-        st.table(
+        st.dataframe(
             wl_df[
                 [
                     "Hisse",
@@ -599,7 +624,10 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
                     "Yükseliş Olasılığı (%)",
                     "Tahmin",
                 ]
-            ]
+            ],
+            hide_index=True,
+            width="stretch",
+            column_config=SCAN_COLUMN_CONFIG,
         )
     else:
         st.caption("Henüz hisse seçilmedi. Yukarıdan hisse seçerek sepetinizi oluşturabilirsiniz.")

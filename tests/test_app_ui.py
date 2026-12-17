@@ -357,8 +357,7 @@ def test_app_market_scanner_tab_triggers_and_renders(patched_download):
 
 
 def test_app_market_scanner_sector_filter(patched_download):
-    """Fırsat Radarı bölümünde sektörel filtreleme yapıldığında yalnızca
-    seçili sektörün hisselerinin listelendiğini doğrular."""
+    """Fırsat Radarı bölümünde sektörel ve sinyal yönü filtrelemelerinin çalıştığını doğrular."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     at.sidebar.button(key="nav_card_scanner").click().run()
@@ -371,6 +370,13 @@ def test_app_market_scanner_sector_filter(patched_download):
     filtered_leaderboard = at.dataframe[-1].value
     assert (filtered_leaderboard["Sektör"] == "Bankacılık").all()
     assert len(filtered_leaderboard) < len(config.TICKERS)
+
+    # Sinyal Yönü Filtresi: "Yükseliş" seçildiğinde olasılık >= %52 hisseler kalmalı
+    sig_select = at.selectbox(key="scanner_signal_filter")
+    sig_select.select("Yükseliş").run()
+    assert list(at.exception) == []
+    if len(at.dataframe) >= 1 and "Yükseliş Olasılığı (%)" in at.dataframe[-1].value.columns:
+        assert (at.dataframe[-1].value["Yükseliş Olasılığı (%)"] >= 52.0).all()
 
 
 def test_cached_data_does_not_leak_between_tests_first(monkeypatch):

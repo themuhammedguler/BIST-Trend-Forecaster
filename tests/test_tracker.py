@@ -117,6 +117,32 @@ def test_summarize_performance():
     assert h5["hit_rate_pct"] == 50.0
 
 
+def test_evaluate_realization_isolates_tickers_in_multi_ticker_frame():
+    """Çoklu hisse içeren DataFrame'de (bist30_combined.csv) hisseler birbirine karışmamalı."""
+    dates = pd.bdate_range("2025-05-01", periods=5).strftime("%Y-%m-%d")
+    sasa_df = pd.DataFrame(
+        {"Date": dates, "ticker": "SASA", "close": [2.00, 2.04, 2.06, 2.02, 2.10]}
+    )
+    bimas_df = pd.DataFrame(
+        {"Date": dates, "ticker": "BIMAS.IS", "close": [400.0, 404.0, 408.0, 402.0, 410.0]}
+    )
+    combined = pd.concat([sasa_df, bimas_df], ignore_index=True)
+
+    preds = [
+        {"date": dates[0], "ticker": "SASA", "signal": 1, "prob": 0.60, "entry_price": 2.00},
+        {"date": dates[0], "ticker": "BIMAS", "signal": 1, "prob": 0.62, "entry_price": 400.0},
+    ]
+    res = tracker.evaluate_realization(preds, combined, horizons=(1,))
+    assert len(res) == 2
+    sasa_row = res[res["Hisse"] == "SASA"].iloc[0]
+    bimas_row = res[res["Hisse"] == "BIMAS"].iloc[0]
+
+    assert sasa_row["1G Fiyat (TL)"] == 2.04
+    assert sasa_row["1G Getiri (%)"] == pytest.approx(2.0, abs=0.01)
+    assert bimas_row["1G Fiyat (TL)"] == 404.0
+    assert bimas_row["1G Getiri (%)"] == pytest.approx(1.0, abs=0.01)
+
+
 def test_get_ticker_audit_snapshot(tmp_path):
     log_file = str(tmp_path / "snap_audit.json")
     dates = pd.bdate_range("2025-01-01", periods=5).strftime("%Y-%m-%d")
