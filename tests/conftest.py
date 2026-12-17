@@ -6,13 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-# Proje kök dizini ve src/ dizinini sys.path'e ekle
+# Proje kök dizinini sys.path'e ekle (tüm importlar `src.<katman>.<modül>` üzerinden yapılır)
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC_DIR = os.path.join(ROOT_DIR, "src")
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
-if SRC_DIR not in sys.path:
-    sys.path.insert(0, SRC_DIR)
 
 import optuna  # noqa: E402
 import streamlit as st  # noqa: E402
@@ -39,49 +36,39 @@ def synthetic_data():
 
 @pytest.fixture(autouse=True)
 def no_retry_delay(monkeypatch):
-    """Yahoo isteklerindeki üstel geri çekilme beklemelerini testlerde atlar.
-    src/ altındaki betikler modülü 'network' olarak, uygulama 'src.network'
-    olarak yükler; ikisi ayrı modül nesneleridir."""
-    import network
-    from src import network as src_network
+    """Yahoo isteklerindeki üstel geri çekilme beklemelerini testlerde atlar."""
+    from src.core import network
 
-    for module in (network, src_network):
-        monkeypatch.setattr(module, "_sleep", lambda seconds: None)
+    monkeypatch.setattr(network, "_sleep", lambda seconds: None)
 
 
 @pytest.fixture(autouse=True)
 def isolate_audit_log(tmp_path, monkeypatch):
     """Testlerin gerçek data/prediction_audit.json, mlflow.db ve experiment_history.json
     dosyalarını kirletmesini önler."""
-    import config
-    import tracker
-    from src import config as src_config
-    from src import tracker as src_tracker
+    from src.core import config
+    from src.fundamental import kap_llm
+    from src.mlops import tracker
 
     isolated_audit = str(tmp_path / "prediction_audit.json")
-    for module in (tracker, src_tracker):
-        monkeypatch.setattr(module, "DEFAULT_AUDIT_LOG_PATH", isolated_audit)
+    monkeypatch.setattr(tracker, "DEFAULT_AUDIT_LOG_PATH", isolated_audit)
 
     isolated_history = str(tmp_path / "experiment_history.json")
     isolated_plots = str(tmp_path / "plots")
     isolated_mlflow = f"sqlite:///{(tmp_path / 'test_mlflow.db').as_posix()}"
     monkeypatch.setenv("MLFLOW_TRACKING_URI", isolated_mlflow)
-    for cfg in (config, src_config):
-        monkeypatch.setattr(cfg, "EXPERIMENT_HISTORY_PATH", isolated_history)
-        monkeypatch.setattr(cfg, "MODEL_PLOTS_DIR", isolated_plots)
-        monkeypatch.setattr(cfg, "MLFLOW_TRACKING_URI", isolated_mlflow)
+    monkeypatch.setattr(config, "EXPERIMENT_HISTORY_PATH", isolated_history)
+    monkeypatch.setattr(config, "MODEL_PLOTS_DIR", isolated_plots)
+    monkeypatch.setattr(config, "MLFLOW_TRACKING_URI", isolated_mlflow)
 
     # Yerel .env içindeki gerçek GEMINI_API_KEY'in birim testlerinde ağ çağrısı yapmasını önle
-    from src import kap_llm
-
     monkeypatch.setattr(kap_llm, "_read_key_from_dotenv", lambda *args, **kwargs: "")
 
 
 @pytest.fixture
 def small_dataset(tmp_path, monkeypatch):
     """Gerçek CSV'den 3 hisse x ~1 yıllık küçük bir kesit; config yolları tmp'ye yönlendirilir."""
-    import config
-    from src import config as src_config
+    from src.core import config
 
     if not os.path.exists(config.DATA_PATH):
         pytest.skip("veri seti yok")
@@ -100,8 +87,7 @@ def small_dataset(tmp_path, monkeypatch):
     model_path = str(models_dir / "model.json")
     model_meta_path = str(models_dir / "model_meta.json")
 
-    for cfg in (config, src_config):
-        monkeypatch.setattr(cfg, "DATA_PATH", str(data_path))
-        monkeypatch.setattr(cfg, "MODEL_PATH", model_path)
-        monkeypatch.setattr(cfg, "MODEL_META_PATH", model_meta_path)
+    monkeypatch.setattr(config, "DATA_PATH", str(data_path))
+    monkeypatch.setattr(config, "MODEL_PATH", model_path)
+    monkeypatch.setattr(config, "MODEL_META_PATH", model_meta_path)
     return df

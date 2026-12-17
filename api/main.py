@@ -33,18 +33,11 @@ from api.schemas import (
     ObservabilitySummaryResponse,
     PredictionResponse,
 )
-from src import (
-    config,
-    drift,
-    ensemble,
-    features,
-    health_diagnostics,
-    live_data,
-    live_market,
-    model_metadata,
-    multi_horizon,
-    tracker,
-)
+from src.core import config
+from src.data import features, live_data, live_market
+from src.mlops import drift, health_diagnostics, tracker
+from src.modeling import ensemble, multi_horizon
+from src.modeling import metadata as model_metadata
 
 logger = logging.getLogger(__name__)
 

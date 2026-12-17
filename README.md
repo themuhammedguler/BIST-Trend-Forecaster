@@ -55,7 +55,7 @@ flowchart LR
 - **BIST 30 Piyasa Fırsat Radarı:** 30 hisseyi 3-model ensemble ile tarar; canlı piyasa nabzı, sektör & sinyal yönü filtresi, sektörel ısı haritası (Treemap), Markowitz MPT + Kelly portföy dağılımı, kalıcı URL izleme sepeti ve tek tıkla detay analize geçiş sunar.
 - **Risk Masası, Strateji Laboratuvarı & Paper Trading:** Gruplanmış ADX / Pivot / R:R / Fibonacci / ATR kartları, Piyasa Şoku Koruma Kalkanı (`risk_guard.py`), In-Sample / Out-of-Sample ayırıcılı Backtest, Threshold Sweep, Olasılık Kalibrasyonu (Brier / ECE) ve BIST 30 Walk-Forward portföy simülasyonu.
 - **Temel Analiz, KAP LLM & Kantitatif Karne:** Gemini hız-sınırlayıcı korumalı (`rate_limiter.py`) KAP duygu analizi, DuPont ROE, Altman Z-Skoru, DCF değerleme, Makro Şok Tornado simülatörü ve rakip (Peer) kıyaslama matrisi.
-- **Kapalı Döngü MLOps & ControlCenter Köprüsü:** 8 alt sistemli canlı sağlık teşhisi (`src/health_diagnostics.py` → `data/system_health.json`), PSI veri sapması, 14 günlük gerçekleşen Kavram Kayması (`--check-concept-drift` → otomatik Optuna `--tune`), XAI post-mortem kök neden analizi (`src/diagnosis.py`) ve HMAC-SHA256 ControlCenter push webhook'u.
+- **Kapalı Döngü MLOps & ControlCenter Köprüsü:** 8 alt sistemli canlı sağlık teşhisi (`src/mlops/health_diagnostics.py` → `data/system_health.json`), PSI veri sapması, 14 günlük gerçekleşen Kavram Kayması (`--check-concept-drift` → otomatik Optuna `--tune`), XAI post-mortem kök neden analizi (`src/mlops/diagnosis.py`) ve HMAC-SHA256 ControlCenter push webhook'u.
 - **Sanzo Wada Tasarım Sistemi:** *A Dictionary of Color Combinations* (1933) pigment kombinasyonlarından (`#0E141B` / `#161F28` / `#F2EDE4` / `#D49B54` / `#5B9AA0` / `#5FA881` / `#D16052`) türetilmiş tekil palet (`src/ui/palette.py`).
 
 ---
@@ -122,42 +122,32 @@ ruff format . --check
 
 ---
 
-## Proje Dizin Yapısı
+## Proje Dizin Yapısı (Katmanlı Domain Mimarisi)
 
 ```text
 BIST-TREND-FORECASTER/
 ├── .github/workflows/           # CI, 18:30 TRT günlük tarama, haftalık retrain, keep-alive
-├── api/                         # Bağımsız FastAPI çıkarım, sağlık & Prometheus servisi
+├── api/                         # Presentation #1 — Bağımsız FastAPI Çıkarım & Telemetri Servisi
 │   ├── main.py                  # /health, /api/v1/observability/summary, /predict, /drift, /metrics
 │   └── schemas.py               # Pydantic v2 yanıt şemaları
-├── data/
-│   ├── bist30_combined.csv      # BIST 30 + makro tarihsel veri seti
-│   ├── prediction_audit.json    # Otonom günlük tahmin gerçekleşme defteri
-│   └── system_health.json       # ControlCenter 8 bileşenli sağlık anlık görüntüsü
+├── data/                        # Veri artefaktları (bist30_combined.csv, prediction_audit.json, system_health.json)
 ├── models/                      # XGBoost (1G/5G/20G), LightGBM, CatBoost, meta & plots
-├── scripts/
-│   ├── sync_hf.py               # Frontmatter korumalı Hugging Face Spaces senkronizasyonu
-│   ├── notify_controlcenter.py  # HMAC-SHA256 ControlCenter push webhook bildirici
-│   └── keep_alive_ping.py       # 6 saatlik konteyner uyku önleyici ping
-├── src/
-│   ├── ui/                      # Modüler Sanzo Wada Streamlit arayüz paketi
-│   │   ├── palette.py           # Sanzo Wada tekil renk sistemi
-│   │   ├── components.py        # Ortak önbellekler, kilitli Plotly & hata koruma
-│   │   ├── single_ticker.py     # Ana Teknik Tahmin görünümü ve sayfa yönlendirici
-│   │   ├── scanner.py           # BIST 30 Piyasa Fırsat Radarı
-│   │   ├── risk_desk_view.py    # Risk Masası, Backtest, Laboratuvar & Paper Trading
-│   │   ├── fundamental_view.py  # Temel Analiz, KAP LLM, Kantitatif Karne & Peer
-│   │   └── mlops_view.py        # 8 Bileşen Sağlığı, PSI, Kavram Kayması & XAI Post-Mortem
-│   ├── health_diagnostics.py    # 8 alt sistemli öz-teşhis motoru
-│   ├── diagnosis.py             # Yanılgı kök neden (XAI post-mortem) analizi
-│   ├── risk_guard.py            # Piyasa şoku devre kesici kalkanı
-│   ├── rate_limiter.py          # Oturum bazlı kayan pencere LLM hız sınırlayıcı
-│   ├── ensemble.py              # XGBoost + LightGBM + CatBoost topluluk motoru
-│   ├── calibration.py           # Olasılık kalibrasyonu (Brier / ECE / Reliability)
-│   └── ...                      # features, backtest, drift, explain, tracker, scanner vb.
-├── tests/                       # 455+ birim, API, workflow ve AppTest UI testi
+├── scripts/                     # Operasyon & dağıtım CLI betikleri (sync_hf, notify_controlcenter, keep_alive)
+├── src/                         # Tek Yönlü Katmanlı Uygulama Paketi
+│   ├── core/                    # config, network, session_calendar, rate_limiter
+│   ├── data/                    # ingestion, validation (Pandera), features (24), live_data, live_market
+│   ├── modeling/                # train, tune, ensemble, multi_horizon, calibration, metrics, explain, benchmark, metadata
+│   ├── quant/                   # signals, patterns, risk_guard, risk_sizing, portfolio_optimizer, backtest, simulator, hybrid_decision, scanner
+│   ├── fundamental/             # kap_news, kap_llm, fundamental_rag, colab_llm
+│   ├── mlops/                   # drift, tracker, diagnosis, promotion, mlflow_tracking, health_diagnostics
+│   ├── services/                # daily_updater, email_alerts, analytics
+│   └── ui/                      # Presentation #2 — Modüler Sanzo Wada Streamlit Arayüzü
+│       ├── palette.py           # Sanzo Wada tekil renk sistemi
+│       ├── components.py        # Ortak önbellekler, kilitli Plotly & hata koruma
+│       └── views/               # single_ticker, scanner_view, risk_desk_view, fundamental_view, mlops_view
+├── tests/                       # `src/` katmanlarını birebir aynalayan 455+ test paketi
 ├── .env.example                 # Ortam değişkenleri şablonu
-├── app.py                       # Ana Streamlit giriş noktası
+├── app.py                       # Ana Streamlit giriş noktası (Streamlit Cloud & HF Spaces)
 ├── Dockerfile                   # Slim non-root üretim konteyneri
 └── docker-compose.yml           # Streamlit (8501) + FastAPI (8002) orkestrasyonu
 ```
