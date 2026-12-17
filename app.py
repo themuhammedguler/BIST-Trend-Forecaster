@@ -336,8 +336,7 @@ NAV_GROUPS = [
     (
         "TEMEL & KANTİTATİF",
         [
-            ("nav_card_quant", "Kantitatif Karne & Makro Şok"),
-            ("nav_card_peer", "Rakip Kıyaslama Matrisi"),
+            ("nav_card_quant", "Kantitatif Karne & Rakip Analizi"),
             ("nav_card_kap", "KAP Haberleri & Duygu Analizi"),
         ],
     ),
@@ -346,6 +345,7 @@ NAV_GROUPS = [
         [
             ("nav_card_backtest_lab", "Strateji & Portföy Laboratuvarı"),
             ("nav_card_simulator", "Sanal Portföy Simülatörü"),
+            ("nav_card_macro_shock", "Makro Şok Simülatörü"),
             ("nav_card_audit", "Tahmin Başarı Takibi"),
             ("nav_card_drift", "Model Sağlığı & MLOps (PSI)"),
         ],
