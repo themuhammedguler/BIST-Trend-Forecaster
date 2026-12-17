@@ -1,5 +1,8 @@
 """Ortak UI bileşenleri, veri önbellekleme ve yardımcı fonksiyonlar."""
 
+import os
+
+import pandas as pd
 import streamlit as st
 import xgboost as xgb
 
@@ -52,9 +55,17 @@ def get_prediction_data(ticker):
 
 @st.cache_data(ttl=120, show_spinner=False)
 def get_cached_market_scan(tickers):
-    """Tüm BIST 30 hisselerini canlı (120 sn TTL) tarar ve sıralar."""
-    model = load_model()
+    """Tüm BIST 30 hisselerini 3-model ensemble (yoksa XGBoost) ile canlı (120 sn TTL) tarar."""
+    model = load_ensemble_model() or load_model()
     return scanner.scan_market(tickers, model, include_macro=True)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_cached_historical_dataset() -> pd.DataFrame:
+    """Tarihsel BIST 30 veri setini (bist30_combined.csv) önbellekli okur."""
+    if not os.path.exists(config.DATA_PATH):
+        return pd.DataFrame()
+    return pd.read_csv(config.DATA_PATH)
 
 
 @st.cache_data(ttl=15, show_spinner=False)

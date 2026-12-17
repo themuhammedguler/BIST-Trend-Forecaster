@@ -266,6 +266,14 @@ if LOGO_B64:
 st.sidebar.header("Hisse Seçimi")
 ticker_list = [t.replace(".IS", "") for t in config.TICKERS]
 
+# Fırsat Radarı'ndan tek tıkla hisse geçişi desteği
+pending_jump = st.session_state.pop("_jump_to_ticker", None)
+if pending_jump:
+    clean_jump = str(pending_jump).upper().split()[0].replace(".IS", "")
+    if clean_jump in ticker_list:
+        st.session_state["sidebar_ticker_select"] = clean_jump
+        st.session_state["sidebar_analysis_view"] = "Teknik Tahmin & Grafikler"
+
 query_params = st.query_params
 raw_param = query_params.get("ticker") or query_params.get("symbol")
 default_idx = 0
@@ -278,6 +286,7 @@ selected_ticker = st.sidebar.selectbox(
     "Hisse Senedi Seçiniz",
     ticker_list,
     index=default_idx,
+    key="sidebar_ticker_select",
     label_visibility="collapsed",
     format_func=lambda x: (
         f"{x} (TRALT)" if x == "KOZAL" else (f"{x} (TRMET)" if x == "KOZAA" else x)
@@ -287,21 +296,37 @@ selected_ticker = st.sidebar.selectbox(
 st.query_params["ticker"] = selected_ticker
 selected_ticker_full = selected_ticker + ".IS"
 
-# Yan Menü: Analiz Modülü Seçimi (Tıklanabilir Kart Navigasyonu — Radyo Dairesi Yok)
+# Yan Menü: 3 Editoryal Grupta Tıklanabilir Kart Navigasyonu
 st.sidebar.header("Analiz Menüsü")
-NAV_ITEMS = [
-    ("nav_card_technical", "Teknik Tahmin & Grafikler"),
-    ("nav_card_scanner", "BIST 30 Fırsat Radarı"),
-    ("nav_card_risk_desk", "Risk Masası & Teknik Detaylar"),
-    ("nav_card_backtest_lab", "Strateji & Portföy Laboratuvarı"),
-    ("nav_card_fundamental", "Temel Analiz & Bilanço Asistanı"),
-    ("nav_card_quant", "Kantitatif Karne & Makro Şok"),
-    ("nav_card_peer", "Rakip Kıyaslama Matrisi"),
-    ("nav_card_kap", "KAP Haberleri & Duygu Analizi"),
-    ("nav_card_simulator", "Sanal Portföy Simülatörü"),
-    ("nav_card_audit", "Tahmin Başarı Takibi"),
-    ("nav_card_drift", "Model Sağlığı & MLOps (PSI)"),
+NAV_GROUPS = [
+    (
+        "PİYASA & SİNYAL",
+        [
+            ("nav_card_technical", "Teknik Tahmin & Grafikler"),
+            ("nav_card_scanner", "BIST 30 Fırsat Radarı"),
+            ("nav_card_risk_desk", "Risk Masası & Teknik Detaylar"),
+        ],
+    ),
+    (
+        "TEMEL & KANTİTATİF",
+        [
+            ("nav_card_fundamental", "Temel Analiz & Bilanço Asistanı"),
+            ("nav_card_quant", "Kantitatif Karne & Makro Şok"),
+            ("nav_card_peer", "Rakip Kıyaslama Matrisi"),
+            ("nav_card_kap", "KAP Haberleri & Duygu Analizi"),
+        ],
+    ),
+    (
+        "SİMÜLASYON & MLOPS",
+        [
+            ("nav_card_backtest_lab", "Strateji & Portföy Laboratuvarı"),
+            ("nav_card_simulator", "Sanal Portföy Simülatörü"),
+            ("nav_card_audit", "Tahmin Başarı Takibi"),
+            ("nav_card_drift", "Model Sağlığı & MLOps (PSI)"),
+        ],
+    ),
 ]
+NAV_ITEMS = [item for _, items in NAV_GROUPS for item in items]
 VIEW_OPTIONS = [item[1] for item in NAV_ITEMS]
 if st.session_state.get("sidebar_analysis_view") not in VIEW_OPTIONS:
     st.session_state["sidebar_analysis_view"] = VIEW_OPTIONS[0]
@@ -311,19 +336,27 @@ def _select_analysis_view(view_name: str) -> None:
     st.session_state["sidebar_analysis_view"] = view_name
 
 
-for nav_key, nav_title in NAV_ITEMS:
-    is_active = st.session_state["sidebar_analysis_view"] == nav_title
-    st.sidebar.button(
-        f"**{nav_title}**",
-        key=nav_key,
-        width="stretch",
-        type="primary" if is_active else "secondary",
-        on_click=_select_analysis_view,
-        args=(nav_title,),
+for group_label, group_items in NAV_GROUPS:
+    st.sidebar.markdown(
+        f"<div style='font-size: 0.68rem; font-weight: 700; letter-spacing: 0.9px; "
+        f"color: {palette.TEXT_MUTED}; margin: 10px 0 4px 2px;'>{group_label}</div>",
+        unsafe_allow_html=True,
     )
+    for nav_key, nav_title in group_items:
+        is_active = st.session_state["sidebar_analysis_view"] == nav_title
+        st.sidebar.button(
+            f"**{nav_title}**",
+            key=nav_key,
+            width="stretch",
+            type="primary" if is_active else "secondary",
+            on_click=_select_analysis_view,
+            args=(nav_title,),
+        )
 
 selected_view = st.session_state["sidebar_analysis_view"]
-prob_low, prob_high = signals.symmetric_band(config.PROB_THRESHOLD_HIGH)
+# Güven eşiği Teknik Tahmin'de değiştirildiğinde tüm alt sayfalara da taşınır
+active_confidence = float(st.session_state.get("min_confidence_slider", config.PROB_THRESHOLD_HIGH))
+prob_low, prob_high = signals.symmetric_band(active_confidence)
 cost = 0.0
 
 
@@ -376,3 +409,14 @@ elif is_scanner_view:
     render_safely(render_market_scanner_tab)
 else:
     render_safely(_render_single_ticker_tab_safe)
+
+st.markdown(
+    f"<div style='margin-top: 28px; padding-top: 10px; "
+    f"border-top: 1px solid {palette.BORDER_SUBTLE}; "
+    f"font-size: 0.74rem; color: {palette.TEXT_MUTED}; text-align: center;'>"
+    "Burada yer alan yapay zeka tahminleri, teknik göstergeler ve finansal modeller "
+    "yalnızca bilgilendirme amaçlıdır; SPK kapsamında yatırım danışmanlığı veya "
+    "alım-satım tavsiyesi niteliği taşımaz."
+    "</div>",
+    unsafe_allow_html=True,
+)

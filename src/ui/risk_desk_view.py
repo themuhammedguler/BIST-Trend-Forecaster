@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -22,7 +20,7 @@ from src import (
     simulator,
 )
 from src.ui import palette
-from src.ui.components import LOCKED_PLOTLY_CONFIG
+from src.ui.components import LOCKED_PLOTLY_CONFIG, get_cached_historical_dataset
 
 BACKTEST_MONTHS = 6
 
@@ -124,12 +122,38 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
             )
         )
 
+    # Eğitim kesim tarihi (In-Sample | Out-of-Sample) ayrım çizgisi
+    meta_bt = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
+    cutoff_raw = meta_bt.get("data_cutoff_date")
+    if cutoff_raw and len(result.curve.index) > 0:
+        cutoff_dt = pd.to_datetime(cutoff_raw, errors="coerce")
+        idx_dt = pd.to_datetime(result.curve.index, errors="coerce")
+        if pd.notna(cutoff_dt) and idx_dt.min() < cutoff_dt < idx_dt.max():
+            fig.add_vline(
+                x=cutoff_dt,
+                line_width=1.5,
+                line_dash="dash",
+                line_color=palette.ACCENT_OCHRE,
+            )
+            fig.add_annotation(
+                x=cutoff_dt,
+                y=1.0,
+                yref="paper",
+                text="Eğitim Kesimi (OOS Başlangıcı)",
+                showarrow=False,
+                xanchor="left",
+                font=dict(size=10, color=palette.ACCENT_OCHRE_LIGHT),
+            )
+
     fig.update_layout(
+        **palette.PLOTLY_LAYOUT_DEFAULTS,
         yaxis_title="Kümülatif Getiri (%)",
         hovermode="x unified",
-        dragmode="pan",
+        dragmode=False,
+        xaxis=dict(fixedrange=True),
+        yaxis=dict(fixedrange=True),
     )
-    st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
+    st.plotly_chart(fig, width="stretch", config=LOCKED_PLOTLY_CONFIG)
 
     if use_kelly and result_kelly is not None:
         summary_rows = [result.strategy, result_kelly.strategy, result.buy_hold]
@@ -297,11 +321,11 @@ def render_backtest_lab_section(
         / 10000.0
     )
     if st.button("BIST 30 Portföy Backtestini Çalıştır", key="run_wf_port_btn"):
-        if not os.path.exists(config.DATA_PATH):
+        raw_all = get_cached_historical_dataset()
+        if raw_all.empty:
             st.warning("Tarihsel BIST 30 veri seti bulunamadı.")
         else:
             with st.spinner("Örneklem dışı BIST 30 portföy backtesti hesaplanıyor..."):
-                raw_all = pd.read_csv(config.DATA_PATH)
                 macro_tbl = features.extract_macro_table(raw_all)
                 proc_all = features.add_features(raw_all, drop_incomplete_target=False)
                 meta_info = model_metadata.load_metadata(config.MODEL_META_PATH) or {}

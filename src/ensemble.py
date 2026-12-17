@@ -94,17 +94,26 @@ class EnsemblePredictor:
 
     def predict_proba(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         """Her modelin sınıf olasılıklarını ağırlıklı ortalama ile birleştirir."""
+        try:
+            from src import features as feat_mod
+        except ImportError:
+            import features as feat_mod  # type: ignore
+
         combined_prob_1 = np.zeros(len(X), dtype=float)
+        total_w = 0.0
 
         for name, model in self.models.items():
             w = self.weights.get(name, 0.0)
             if w <= 0:
                 continue
-            probs = model.predict_proba(X)
-            # 1. sınıf (Yükseliş) olasılığı
+            X_in = feat_mod.align_model_features(model, X) if isinstance(X, pd.DataFrame) else X
+            probs = model.predict_proba(X_in)
             p1 = probs[:, 1] if probs.ndim == 2 else probs
             combined_prob_1 += w * p1
+            total_w += w
 
+        if total_w > 0 and abs(total_w - 1.0) > 1e-6:
+            combined_prob_1 = combined_prob_1 / total_w
         combined_prob_0 = 1.0 - combined_prob_1
         return np.column_stack([combined_prob_0, combined_prob_1])
 
