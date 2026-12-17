@@ -691,14 +691,27 @@ def test_scanner_renders_portfolio_allocation_expander(patched_download):
     assert any("Sektörel Görünüm & Isı Haritası (Treemap)" in t for t in md_texts)
 
 
-def test_app_renders_fundamental_rag_chatbot_expander(patched_download):
-    """Yan menüden seçildiğinde Financial Analyst Chatbot RAG sayfası render edilmeli."""
+def test_app_renders_fundamental_summary_in_quant_and_sidebar_chatbot_link(patched_download):
+    """Bilanço özeti Kantitatif Karne sekmesinde, Chatbot bağlantısı ise sol menü altında olmalı."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
-    at.sidebar.button(key="nav_card_fundamental").click().run()
+
+    # Sol menünün en altında seçili hisseye özel harici Chatbot link butonu olmalı
+    sidebar_links = at.sidebar.get("link_button")
+    assert len(sidebar_links) == 1
+    assert "AKBNK" in sidebar_links[0].proto.label
+    assert "ticker=AKBNK" in sidebar_links[0].proto.url
+
+    # Kaldırılan 'Temel Analiz & Bilanço Asistanı' kartı artık yan menüde yer almamalı
+    assert not any(b.key == "nav_card_fundamental" for b in at.sidebar.button)
+
+    # Kantitatif Karne & Makro Şok sekmesi hem kantitatif karneyi hem bilanço özetini göstermeli
+    at.sidebar.button(key="nav_card_quant").click().run()
     assert list(at.exception) == []
     subheaders = [s.value for s in at.subheader]
-    assert any("Kurumsal Temel Analiz & Bilanço Chatbot'u" in s for s in subheaders)
+    assert any("Derin Kantitatif Karne" in s for s in subheaders)
+    assert any("Bilanço & Temel Görünüm Özeti" in s for s in subheaders)
+    assert any("Makroekonomik Şok" in s for s in subheaders)
 
 
 def test_app_respects_url_query_parameter_for_ticker(patched_download):
@@ -761,7 +774,6 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
         "nav_card_scanner",
         "nav_card_risk_desk",
         "nav_card_backtest_lab",
-        "nav_card_fundamental",
         "nav_card_quant",
         "nav_card_peer",
         "nav_card_kap",

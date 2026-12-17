@@ -103,7 +103,7 @@ def render_kap_llm_section(
             f"(ihale, SPK tedbiri, geri alım vb.) bulunmamaktadır. Şirketin güncel dönem "
             f"**Bilanço Görünümü: {report.badge}** (F/K: `{pe_val}`, PD/DD: `{pb_val}`).\n\n"
             f"Dönemsel kârlılık, büyüme katalizörleri ve risk faktörleri için sol menüdeki "
-            f"**'Temel Analiz & Bilanço Asistanı'** sekmesini inceleyebilirsiniz."
+            f"**'Kantitatif Karne & Makro Şok'** sekmesini inceleyebilirsiniz."
         )
 
     if analysis.error_message:
@@ -146,103 +146,56 @@ def render_kap_llm_section(
         st.dataframe(disc_table, width="stretch")
 
 
-def render_fundamental_rag_section(
+def render_fundamental_summary_section(
     selected_ticker: str,
     report: fundamental_rag.FundamentalReport | None = None,
 ) -> None:
-    """Financial Analyst ChatBot Project temel analiz ve bilanço özetini gösterir."""
-    st.subheader("Kurumsal Temel Analiz & Bilanço Chatbot'u (RAG)", anchor=False)
+    """Bilanço özeti, temel değerleme çarpanları, katalizörler ve risk faktörlerini gösterir."""
+    st.subheader("Bilanço & Temel Görünüm Özeti", anchor=False)
     if report is None:
         report = get_cached_fundamental_report(selected_ticker)
-    chatbot_link = fundamental_rag.build_chatbot_deeplink(selected_ticker)
 
-    box_style = (
-        f"background-color: {palette.BG_SURFACE}; border: 1px solid {palette.BORDER_SUBTLE}; "
-        f"border-left: 4px solid {palette.ACCENT_OCHRE}; "
-        "border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; "
-        "display: flex; justify-content: space-between; align-items: center; "
-        "flex-wrap: wrap; gap: 8px;"
-    )
-    btn_style = (
-        f"background-color: {palette.ACCENT_OCHRE}; color: {palette.BG_CANVAS}; font-weight: 700; "
-        "font-size: 0.82rem; padding: 6px 14px; border-radius: 6px; "
-        "text-decoration: none; display: inline-block;"
-    )
-    st.markdown(
-        f"""
-        <div style="{box_style}">
-            <span style="color: {palette.TEXT_PRIMARY}; font-size: 0.90rem;">
-                <strong>{selected_ticker}</strong> için KAP raporları, bilanço ve dipnotları
-                analiz eden yapay zeka asistanına soru sorun.
-            </span>
-            <a href="{chatbot_link}" target="_blank" style="{btn_style}">
-                Chatbot'a Git ↗
-            </a>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    if report is not None:
-        c1, c2, c3 = st.columns(3)
-        c1.markdown(f"**Temel Görünüm:** {report.badge}")
-        c2.markdown(f"**Rapor Tarihi:** `{report.report_date or 'Güncel'}`")
-        source_badge = (
-            "Yerel Önbellek"
-            if report.source == "local_cache"
-            else ("Chatbot API" if report.source == "api" else "GitHub Veri Deposu")
+    if report is None:
+        st.caption(
+            f"{selected_ticker} için önceden üretilmiş statik bilanço özeti bulunamadı. "
+            "Sol menünün altındaki Chatbot bağlantısından canlı RAG analizini başlatabilirsiniz."
         )
-        c3.markdown(f"**Veri Kaynağı:** `{source_badge}`")
+        return
 
-        if report.fundamental_summary:
-            st.markdown(f"**Bilanço & Faaliyet Özeti:**\n\n{report.fundamental_summary}")
+    c1, c2, c3 = st.columns(3)
+    c1.markdown(f"**Temel Görünüm:** {report.badge}")
+    c2.markdown(f"**Rapor Tarihi:** `{report.report_date or 'Güncel'}`")
+    source_badge = (
+        "Yerel Önbellek"
+        if report.source == "local_cache"
+        else ("Chatbot API" if report.source == "api" else "GitHub Veri Deposu")
+    )
+    c3.markdown(f"**Veri Kaynağı:** `{source_badge}`")
 
-        km = report.key_metrics
-        r_col1, r_col2, r_col3, r_col4 = st.columns(4)
-        pe_str = f"{km.pe_ratio:.2f}" if km.pe_ratio is not None else "—"
-        pb_str = f"{km.pb_ratio:.2f}" if km.pb_ratio is not None else "—"
-        r_col1.markdown(f"**F/K Oranı:** `{pe_str}`")
-        r_col2.markdown(f"**PD/DD:** `{pb_str}`")
-        r_col3.markdown(f"**Net Kâr Trendi:** `{km.net_profit_margin_trend}`")
-        r_col4.markdown(f"**Borçluluk:** `{km.debt_to_equity}`")
+    if report.fundamental_summary:
+        st.markdown(f"**Bilanço & Faaliyet Özeti:**\n\n{report.fundamental_summary}")
 
-        if report.catalysts:
-            st.markdown("**Yukarı Yönlü Katalizörler & Büyüme Faktörleri:**")
-            for cat in report.catalysts:
-                st.markdown(f"- {cat}")
+    km = report.key_metrics
+    r_col1, r_col2, r_col3, r_col4 = st.columns(4)
+    pe_str = f"{km.pe_ratio:.2f}" if km.pe_ratio is not None else "—"
+    pb_str = f"{km.pb_ratio:.2f}" if km.pb_ratio is not None else "—"
+    r_col1.markdown(f"**F/K Oranı:** `{pe_str}`")
+    r_col2.markdown(f"**PD/DD:** `{pb_str}`")
+    r_col3.markdown(f"**Net Kâr Trendi:** `{km.net_profit_margin_trend}`")
+    r_col4.markdown(f"**Borçluluk:** `{km.debt_to_equity}`")
 
-        if report.risk_factors:
-            st.markdown("**Temel ve Finansal Risk Faktörleri:**")
-            for risk in report.risk_factors:
-                st.markdown(f"- {risk}")
-
-        if report.recent_disclosures:
-            st.markdown("---")
-            st.markdown("**Son KAP & Finansal Bildirimleri (Chatbot Hafızası):**")
-            formatted_disclosures = []
-            for item in report.recent_disclosures:
-                etki_val = str(item.get("Etki", item.get("impact", "Nötr")))
-                if any(pos in etki_val.lower() for pos in ["pozitif", "olumlu", "positive"]):
-                    etki_badge = "Pozitif"
-                elif any(neg in etki_val.lower() for neg in ["negatif", "olumsuz", "negative"]):
-                    etki_badge = "Negatif"
-                else:
-                    etki_badge = "Nötr"
-                formatted_disclosures.append(
-                    {
-                        "Tarih": item.get("Tarih", item.get("date", "—")),
-                        "Kategori": item.get("Kategori", item.get("category", "KAP")),
-                        "Başlık": item.get("Başlık", item.get("title", "—")),
-                        "Etki": etki_badge,
-                    }
-                )
-            st.dataframe(pd.DataFrame(formatted_disclosures), hide_index=True, width="stretch")
-    else:
-        st.markdown(
-            f"*{selected_ticker} için önceden üretilmiş statik özet rapor bulunamadı. "
-            f"Yukarıdaki butona tıklayarak **Financial Analyst ChatBot** üzerinden "
-            f"canlı RAG analizini başlatabilirsiniz.*"
-        )
+    if report.catalysts or report.risk_factors:
+        cat_col, risk_col = st.columns(2)
+        with cat_col:
+            if report.catalysts:
+                st.markdown("**Yukarı Yönlü Katalizörler & Büyüme Faktörleri:**")
+                for cat in report.catalysts:
+                    st.markdown(f"- {cat}")
+        with risk_col:
+            if report.risk_factors:
+                st.markdown("**Temel ve Finansal Risk Faktörleri:**")
+                for risk in report.risk_factors:
+                    st.markdown(f"- {risk}")
 
 
 def render_quant_and_macro_section(selected_ticker: str) -> None:
@@ -307,6 +260,9 @@ def render_quant_and_macro_section(selected_ticker: str) -> None:
         unsafe_allow_html=True,
     )
     st.caption(f"**Temettü Sınıfı:** {div.get('category', '—')} — {div.get('takeaway', '')}")
+
+    st.markdown("---")
+    render_fundamental_summary_section(selected_ticker)
 
     st.markdown("---")
     st.subheader("Makroekonomik Şok & Tornado Duyarlılık Simülatörü", anchor=False)
