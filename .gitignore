@@ -10,5 +10,6 @@ mlruns/
 mlartifacts/
 .env
 .env.*
+!.env.example
 .streamlit/secrets.toml
 
