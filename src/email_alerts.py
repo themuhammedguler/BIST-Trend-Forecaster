@@ -38,7 +38,7 @@ def _get_logo_base64() -> str | None:
 def build_newsletter_html(
     top_picks: list[dict[str, Any]],
     report_date: str = "",
-    model_version: str = "v2.1-ensemble",
+    model_version: str = "v4.0-ensemble",
     model_accuracy: float | None = None,
     market_summary: str | None = None,
 ) -> str:
@@ -427,8 +427,8 @@ def send_test_email(recipient_email: str | None = None) -> bool:
     html = build_newsletter_html(
         top_picks=sample_picks,
         report_date=target_date,
-        model_version="v2.1-ensemble (Test Modu)",
-        model_accuracy=0.5213,
+        model_version="v4.0-ensemble (Test Modu)",
+        model_accuracy=0.5448,
         market_summary=(
             "Bu bir test e-postasıdır. BIST Trend Forecaster e-posta bildirim servisinin ve "
             "SMTP yapılandırmasının sorunsuz çalıştığını doğrulamak amacıyla gönderilmiştir."

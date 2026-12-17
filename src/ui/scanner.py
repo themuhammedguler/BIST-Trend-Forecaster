@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 
 import pandas as pd
@@ -19,21 +18,12 @@ from src import (
     scanner,
 )
 from src.ui import palette
-from src.ui.components import SCAN_COLUMN_CONFIG, get_cached_market_scan
-
-LOCKED_PLOTLY_CONFIG: dict[str, object] = {
-    "scrollZoom": False,
-    "displayModeBar": False,
-    "doubleClick": False,
-    "responsive": True,
-    "displaylogo": False,
-}
-
-
-@st.cache_data(ttl=15, show_spinner=False)
-def get_cached_live_market_quotes() -> dict[str, live_market.LiveQuote]:
-    """BIST 30 hisselerinin canlı kotasyonlarını 15 saniyede bir tazeler."""
-    return live_market.fetch_live_quotes()
+from src.ui.components import (
+    LOCKED_PLOTLY_CONFIG,
+    SCAN_COLUMN_CONFIG,
+    get_cached_live_market_quotes,
+    get_cached_market_scan,
+)
 
 
 def _render_kpi_card(
@@ -356,7 +346,7 @@ def render_market_scanner_tab():
             "Sektörel Isı Haritası",
             "Portföy Dağılımı",
             "İzleme Sepetim",
-            "Model & E-Posta Bülteni",
+            "E-Posta Bülteni",
         ]
     )
 
@@ -486,8 +476,6 @@ def render_market_scanner_tab():
         render_custom_watchlist_section(filtered_scan_df)
 
     with tab_ops:
-        render_model_diagnostics_section()
-        st.markdown("---")
         render_email_alert_section(filtered_scan_df)
 
     # Tüm BIST 30 Liderlik Tablosu
@@ -615,84 +603,6 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
         )
     else:
         st.caption("Henüz hisse seçilmedi. Yukarıdan hisse seçerek sepetinizi oluşturabilirsiniz.")
-
-
-def render_model_diagnostics_section() -> None:
-    """Yapay Zeka model mimarisi, doğruluk metrikleri ve denetim defteri özetini render eder."""
-    st.markdown("#### Yapay Zeka Model Mimarisi & Performans İncelemesi")
-    st.caption(
-        "Çoklu makine öğrenimi modellerinin ağırlıklı birleşimi olan v4.0-ensemble "
-        "(XGBoost, LightGBM, CatBoost) test metrikleri ve günlük denetim defteri özeti."
-    )
-
-    c_meta1, c_meta2 = st.columns([6, 4], gap="medium")
-    with c_meta1:
-        st.markdown("##### Model Topluluğu Başarı Kıyaslaması (Test Seti)")
-        meta_path = "models/ensemble_meta.json"
-        if os.path.exists(meta_path):
-            try:
-                with open(meta_path, "r", encoding="utf-8") as f:
-                    meta_data = json.load(f)
-                df_meta = pd.DataFrame(meta_data)
-                st.table(df_meta)
-            except Exception:
-                st.caption("Model metaveri dosyası okunamadı.")
-        else:
-            st.caption("ensemble_meta.json bulunamadı.")
-
-    with c_meta2:
-        st.markdown("##### Otonom Tahmin Defteri (Audit Ledger)")
-        audit_path = "data/prediction_audit.json"
-        if os.path.exists(audit_path):
-            try:
-                with open(audit_path, "r", encoding="utf-8") as f:
-                    audit_data = json.load(f)
-                total_records = len(audit_data)
-                bull_count = sum(
-                    1
-                    for r in audit_data
-                    if r.get("signal") == 1 or "YÜKSELİŞ" in r.get("direction", "")
-                )
-                bear_count = total_records - bull_count
-                last_record = audit_data[-1] if audit_data else {}
-                last_date = last_record.get("date", "—")
-
-                ledger_html = (
-                    f'<div style="background: {palette.BG_SURFACE}; '
-                    f"border: 1px solid {palette.BORDER_SUBTLE}; "
-                    f"border-top: 3px solid {palette.ACCENT_PEACOCK}; "
-                    f'border-radius: 10px; padding: 14px 16px;">'
-                    f'<div style="display: flex; justify-content: space-between; '
-                    f'padding: 6px 0; border-bottom: 1px solid {palette.BORDER_SUBTLE};">'
-                    f'<span style="color: {palette.TEXT_MUTED}; font-size: 0.82rem;">'
-                    f"Toplam Denetlenen Tahmin</span>"
-                    f'<span style="color: {palette.TEXT_PRIMARY}; font-weight: 700;">'
-                    f"{total_records} Adet</span></div>"
-                    f'<div style="display: flex; justify-content: space-between; '
-                    f'padding: 6px 0; border-bottom: 1px solid {palette.BORDER_SUBTLE};">'
-                    f'<span style="color: {palette.TEXT_MUTED}; font-size: 0.82rem;">'
-                    f"Son Güncelleme</span>"
-                    f'<span style="color: {palette.ACCENT_OCHRE_LIGHT}; font-weight: 700;">'
-                    f"{last_date}</span></div>"
-                    f'<div style="display: flex; justify-content: space-between; padding: 6px 0;">'
-                    f'<span style="color: {palette.TEXT_MUTED}; font-size: 0.82rem;">'
-                    f"Sinyal Dağılımı</span>"
-                    f'<span style="color: {palette.TEXT_PRIMARY}; font-weight: 700;">'
-                    f"{bull_count} Alım · {bear_count} Satış/Nötr</span></div>"
-                    f"</div>"
-                )
-                st.markdown(ledger_html, unsafe_allow_html=True)
-            except Exception:
-                st.caption("Denetim defteri okunamadı.")
-        else:
-            st.caption("prediction_audit.json bulunamadı.")
-
-    st.info(
-        "**Otonom Model Yeniden Eğitimi (Retrain):** Sistem, GitHub Actions "
-        "(`retrain.yml`) iş akışı üzerinden her hafta sonu yeni gelen seans verilerini "
-        "otomatik olarak veri tabanına işler ve Champion/Challenger kapısıyla "
-        "model ağırlıklarını günceller."
-    )
 
 
 def render_email_alert_section(filtered_scan_df: pd.DataFrame) -> None:

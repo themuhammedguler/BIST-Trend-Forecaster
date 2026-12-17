@@ -3,7 +3,16 @@
 import streamlit as st
 import xgboost as xgb
 
-from src import config, ensemble, live_data, scanner
+from src import config, ensemble, live_data, live_market, scanner
+
+# Tüm sayfalarda kaydırma/zoom kilitli, temiz Plotly yapılandırması
+LOCKED_PLOTLY_CONFIG: dict[str, object] = {
+    "scrollZoom": False,
+    "displayModeBar": False,
+    "doubleClick": False,
+    "responsive": True,
+    "displaylogo": False,
+}
 
 # Tarama tablolarında sayıların tutarlı ondalıkla gösterimi
 SCAN_COLUMN_CONFIG = {
@@ -48,21 +57,10 @@ def get_cached_market_scan(tickers):
     return scanner.scan_market(tickers, model, include_macro=True)
 
 
-def render_sidebar_model_info(model_meta):
-    """Yan menüde model meta-veri bilgilerini ve veri sağlığı durumunu gösterir."""
-    with st.sidebar.expander("ℹ️ Model Bilgisi", expanded=False):
-        if model_meta:
-            st.write(f"**Sürüm:** v{model_meta.get('version', '1.0')}")
-            st.write(f"**Eğitim Kesimi:** {model_meta.get('data_cutoff_date', '-')}")
-            if "test_accuracy" in model_meta:
-                st.write(f"**Test Doğruluğu:** %{model_meta['test_accuracy'] * 100:.1f}")
-            if "metrics" in model_meta and "roc_auc" in model_meta["metrics"]:
-                st.write(f"**ROC-AUC:** {model_meta['metrics']['roc_auc']:.3f}")
-            st.write(f"**Öznitelik Sayısı:** {len(model_meta.get('features', []))}")
-            st.write("**Veri Sağlığı (PSI):** 🟢 Aktif İzleme")
-            st.write("**Model Motoru:** 🌲 XGBoost · ⚡ LightGBM · 🐱 CatBoost")
-        else:
-            st.write("Model meta-verisi bulunamadı.")
+@st.cache_data(ttl=15, show_spinner=False)
+def get_cached_live_market_quotes() -> dict[str, live_market.LiveQuote]:
+    """BIST 30 hisselerinin canlı seans kotasyonlarını tek merkezden (15 sn TTL) tazeler."""
+    return live_market.fetch_live_quotes()
 
 
 def render_safely(render):

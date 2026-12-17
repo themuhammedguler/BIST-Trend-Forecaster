@@ -2,7 +2,7 @@
 """Pandera tabanlı veri şema ve kalite doğrulama kapısı (MLOps Data Quality Gate).
 
 Hem tarihsel eğitim veri setinin (`bist30_combined.csv`) hem de Yahoo Finance'ten
-çekilen canlı OHLCV ve hesaplanmış 20 teknik özniteliğin bütünlüğünü doğrular.
+çekilen canlı OHLCV ve hesaplanmış 24 teknik özniteliğin bütünlüğünü doğrular.
 Bozuk, negatif fiyatlı, NaN/Inf içeren veya eksik sütunlu verilerin modele
 sızmasını eğitim ve çıkarım aşamasında engeller.
 """

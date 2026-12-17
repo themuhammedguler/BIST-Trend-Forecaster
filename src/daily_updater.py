@@ -105,7 +105,7 @@ def build_daily_newsletter(
     html = email_alerts.build_newsletter_html(
         top_picks=top_3,
         report_date=target_date,
-        model_version="v3.0-ensemble",
+        model_version="v4.0-ensemble",
         model_accuracy=live_acc,
     )
     return html, top_3
