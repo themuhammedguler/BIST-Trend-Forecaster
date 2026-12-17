@@ -238,26 +238,51 @@ st.markdown(
         color: {palette.TEXT_PRIMARY} !important;
     }}
 
-    /* Sol Menü Altı: Bilanço Chatbot Harici Yönlendirme Butonu */
-    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a {{
+    /* Sol Menü Altı: Kompakt, Canlı Peacock Teal Finans Chatbot Butonu */
+    div[data-testid="stSidebar"] [data-testid="stLinkButton"] {{
+        display: flex !important;
+        justify-content: center !important;
+        margin-top: 2px !important;
+    }}
+
+    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a,
+    div[data-testid="stSidebar"] a[data-testid^="stBaseLinkButton"] {{
         background: linear-gradient(
             135deg,
-            rgba(212, 155, 84, 0.20) 0%,
-            rgba(31, 43, 55, 0.96) 100%
+            {palette.ACCENT_PEACOCK} 0%,
+            #3D7E85 100%
         ) !important;
-        border: 1px solid {palette.ACCENT_OCHRE} !important;
-        border-radius: 10px !important;
-        color: {palette.ACCENT_OCHRE_LIGHT} !important;
-        font-weight: 700 !important;
-        padding: 10px 14px !important;
+        border: 1px solid {palette.ACCENT_PEACOCK_LIGHT} !important;
+        border-radius: 8px !important;
+        min-height: 32px !important;
+        height: 32px !important;
+        padding: 4px 14px !important;
+        width: auto !important;
+        color: {palette.BG_CANVAS} !important;
+        box-shadow: 0 3px 12px rgba(91, 154, 160, 0.38) !important;
         text-decoration: none !important;
         transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
     }}
 
-    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a:hover {{
-        background: {palette.ACCENT_OCHRE} !important;
+    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a p,
+    div[data-testid="stSidebar"] a[data-testid^="stBaseLinkButton"] p {{
         color: {palette.BG_CANVAS} !important;
-        box-shadow: 0 4px 14px rgba(212, 155, 84, 0.30) !important;
+        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.2px !important;
+        margin: 0 !important;
+        line-height: 1.2 !important;
+    }}
+
+    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a:hover,
+    div[data-testid="stSidebar"] a[data-testid^="stBaseLinkButton"]:hover {{
+        background: linear-gradient(
+            135deg,
+            {palette.ACCENT_PEACOCK_LIGHT} 0%,
+            {palette.ACCENT_PEACOCK} 100%
+        ) !important;
+        border-color: {palette.TEXT_PRIMARY} !important;
+        box-shadow: 0 5px 16px rgba(130, 188, 194, 0.50) !important;
         transform: translateY(-1px) !important;
     }}
     </style>
@@ -385,9 +410,9 @@ st.sidebar.markdown(
 )
 chatbot_url = fundamental_rag.build_chatbot_deeplink(selected_ticker)
 st.sidebar.link_button(
-    f"{selected_ticker} Bilanço Chatbot'una Git ↗",
+    "Finans Chatbot'umuza Git ↗",
     url=chatbot_url,
-    width="stretch",
+    width="content",
     help=(
         "Seçili hissenin KAP raporları, bilanço ve dipnotlarını inceleyen "
         "Financial Analyst ChatBot uygulamasını yeni sekmede açar."
