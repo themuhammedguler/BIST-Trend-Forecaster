@@ -76,5 +76,31 @@
     "mlflow_run_id": "7dd96e85e2514f138feda0f186a9646a",
     "registered_version": "2",
     "timestamp": "2026-12-15T18:21:28.509586+00:00"
+  },
+  {
+    "cutoff_date": "2026-01-27",
+    "model_type": "xgb",
+    "train_rows": 59059,
+    "test_rows": 6474,
+    "promoted": true,
+    "status": "champion",
+    "reason": "Challenger (0.5434) terfi eşiğini (0.5403) geçti (Δ=+0.0001).",
+    "accuracy": 0.5448,
+    "balanced_accuracy": 0.5442,
+    "precision": 0.506,
+    "recall": 0.537,
+    "f1": 0.521,
+    "f1_macro": 0.5437,
+    "roc_auc": 0.5419,
+    "log_loss": 0.693,
+    "composite_score": 0.5434,
+    "champion_composite": 0.5433,
+    "delta_composite": 0.0001,
+    "ensemble_accuracy": 0.5425,
+    "horizon_5d_accuracy": 0.4811,
+    "horizon_20d_accuracy": 0.4622,
+    "mlflow_run_id": "07a55171a50042e7b78d28a050e702ed",
+    "registered_version": "1",
+    "timestamp": "2026-12-16T00:43:35.253548+00:00"
   }
 ]
