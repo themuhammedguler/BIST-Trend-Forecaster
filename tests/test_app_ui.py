@@ -335,10 +335,11 @@ def test_backtest_commission_slider_reduces_net_return(patched_download, fixed_p
 
 
 def test_app_market_scanner_tab_triggers_and_renders(patched_download):
-    """Fırsat Radarı sekmesindeki 'BIST 30 Taramasını Başlat' butonuna basıldığında
+    """BIST 30 Fırsat Radarı kartından 'BIST 30 Taramasını Başlat' butonuna basıldığında
     Top 5 Yükseliş, Top 5 Düşüş ve tüm BIST 30 tablolarının hatasız render edildiğini doğrular."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
+    at.sidebar.button(key="nav_card_scanner").click().run()
 
     # Tarama butonuna tıkla ve yeniden çalıştır
     at.button(key="btn_start_scan").click().run()
@@ -346,8 +347,8 @@ def test_app_market_scanner_tab_triggers_and_renders(patched_download):
     assert list(at.exception) == []
     assert not any("Bir hata oluştu" in e.value for e in at.error)
 
-    # En az 4 tablo olmalı: Tab 1'deki indikatör tablosu + Tab 2'deki 3 sıralama tablosu
-    assert len(at.dataframe) >= 4
+    # En az 3 sıralama tablosu olmalı: Top 5 Yükseliş, Top 5 Düşüş ve Liderlik Tablosu
+    assert len(at.dataframe) >= 3
     leaderboard = at.dataframe[-1].value
     assert "Hisse" in leaderboard.columns
     assert "Sektör" in leaderboard.columns
@@ -356,10 +357,11 @@ def test_app_market_scanner_tab_triggers_and_renders(patched_download):
 
 
 def test_app_market_scanner_sector_filter(patched_download):
-    """Fırsat Radarı sekmesinde sektörel filtreleme yapıldığında yalnızca
+    """Fırsat Radarı bölümünde sektörel filtreleme yapıldığında yalnızca
     seçili sektörün hisselerinin listelendiğini doğrular."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
+    at.sidebar.button(key="nav_card_scanner").click().run()
     at.button(key="btn_start_scan").click().run()
 
     assert len(at.multiselect) >= 1
@@ -395,8 +397,8 @@ def test_cached_data_does_not_leak_between_tests_second(monkeypatch):
 
 
 def test_scanner_tab_stays_usable_when_selected_ticker_has_no_data(monkeypatch):
-    """Yan menüde seçili hissenin verisi alınamadığında yalnızca o sekme uyarı
-    göstermeli; Fırsat Radarı sekmesi kullanılabilir kalmalı."""
+    """Yan menüde seçili hissenin verisi alınamadığında teknik görünüm uyarı
+    göstermeli; Fırsat Radarı bölümü kullanılabilir kalmalı."""
     panel = _fake_download_panel()
     monkeypatch.setattr(
         yfinance,
@@ -408,6 +410,7 @@ def test_scanner_tab_stays_usable_when_selected_ticker_has_no_data(monkeypatch):
     at.run()
 
     assert any("piyasa verisi alınamadı" in w.value for w in at.warning)
+    at.sidebar.button(key="nav_card_scanner").click().run()
     assert any(b.key == "btn_start_scan" for b in at.button)
 
 
@@ -426,6 +429,7 @@ def test_scanner_lists_tickers_without_data(monkeypatch):
 
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
+    at.sidebar.button(key="nav_card_scanner").click().run()
     at.button(key="btn_start_scan").click().run()
 
     assert list(at.exception) == []
@@ -436,6 +440,7 @@ def test_scanner_lists_tickers_without_data(monkeypatch):
 def test_refresh_button_appears_right_after_first_scan(patched_download):
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
+    at.sidebar.button(key="nav_card_scanner").click().run()
     assert not any(b.key == "btn_refresh_scan" for b in at.button)
 
     at.button(key="btn_start_scan").click().run()
@@ -448,9 +453,9 @@ def test_scanner_tables_use_consistent_number_formats(patched_download):
 
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
+    at.sidebar.button(key="nav_card_scanner").click().run()
     at.button(key="btn_start_scan").click().run()
 
-    # Tab 1'deki indikatör tablosundan sonraki 3 tablo tarama tablolarıdır
     scan_tables = at.dataframe[-3:]
     assert len(scan_tables) == 3
     for table in scan_tables:
@@ -672,6 +677,7 @@ def test_scanner_renders_portfolio_allocation_expander(patched_download):
     """Fırsat radarında portföy dağılımı ve ısı haritası açık sekmelerde görünmeli."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
+    at.sidebar.button(key="nav_card_scanner").click().run()
     at.button(key="btn_start_scan").click().run()
     assert list(at.exception) == []
     md_texts = [m.value for m in at.markdown]
@@ -746,6 +752,7 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
     assert len(at.sidebar.radio) == 0
     for key in (
         "nav_card_technical",
+        "nav_card_scanner",
         "nav_card_risk_desk",
         "nav_card_backtest_lab",
         "nav_card_fundamental",
@@ -757,6 +764,10 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
         "nav_card_drift",
     ):
         assert at.sidebar.button(key=key) is not None
+
+    at.sidebar.button(key="nav_card_scanner").click().run()
+    assert list(at.exception) == []
+    assert any("BIST 30 Piyasa Fırsat Radarı" in s.value for s in at.subheader)
 
     at.sidebar.button(key="nav_card_risk_desk").click().run()
     assert list(at.exception) == []

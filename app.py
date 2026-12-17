@@ -291,6 +291,7 @@ selected_ticker_full = selected_ticker + ".IS"
 st.sidebar.header("Analiz Menüsü")
 NAV_ITEMS = [
     ("nav_card_technical", "Teknik Tahmin & Grafikler"),
+    ("nav_card_scanner", "BIST 30 Fırsat Radarı"),
     ("nav_card_risk_desk", "Risk Masası & Teknik Detaylar"),
     ("nav_card_backtest_lab", "Strateji & Portföy Laboratuvarı"),
     ("nav_card_fundamental", "Temel Analiz & Bilanço Asistanı"),
@@ -351,8 +352,9 @@ def _render_single_ticker_tab_safe():
 
 
 is_main_technical_view = selected_view == VIEW_OPTIONS[0]
+is_scanner_view = selected_view == "BIST 30 Fırsat Radarı"
 
-# Ana Sayfa Başlığı ve Sekmeler yalnızca ana teknik görünümde gösterilir
+# Ana Sayfa Başlığı yalnızca ana teknik görünümde gösterilir
 if is_main_technical_view:
     if LOGO_B64:
         c_icon, c_title = st.columns([1, 16], vertical_alignment="center")
@@ -370,13 +372,7 @@ if is_main_technical_view:
 # Ana Akış
 if not os.path.exists(config.MODEL_PATH):
     st.error("Model dosyası bulunamadı! Lütfen önce `src/model_train.py` çalıştırın.")
-elif is_main_technical_view:
-    tab1, tab2 = st.tabs(["🎯 Tek Hisse Analizi", "📊 BIST 30 Fırsat Radarı"])
-
-    with tab1:
-        render_safely(_render_single_ticker_tab_safe)
-
-    with tab2:
-        render_safely(render_market_scanner_tab)
+elif is_scanner_view:
+    render_safely(render_market_scanner_tab)
 else:
     render_safely(_render_single_ticker_tab_safe)
