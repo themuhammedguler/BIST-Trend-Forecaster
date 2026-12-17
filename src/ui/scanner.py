@@ -36,8 +36,8 @@ def get_cached_live_market_quotes() -> dict[str, live_market.LiveQuote]:
 
 
 def render_market_scanner_tab():
-    """BIST 30 piyasa tarama sekmesini ve liderlik tablolarını render eder."""
-    st.subheader("📊 BIST 30 Piyasa Fırsat Radarı", anchor=False)
+    """BIST 30 piyasa tarama bölümünü ve liderlik tablolarını render eder."""
+    st.subheader("BIST 30 Piyasa Fırsat Radarı", anchor=False)
     st.markdown("""
     Bu modül BIST 30 endeksindeki tüm hisseleri yapay zeka modelinden geçirerek
     yarın için en yüksek yükseliş potansiyeline ve düşüş riskine sahip hisseleri sıralar.
