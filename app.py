@@ -5,6 +5,7 @@ import os
 import streamlit as st
 
 from src.core import config
+from src.fundamental import fundamental_rag
 from src.quant import signals
 from src.services import analytics
 from src.ui import (
@@ -236,6 +237,29 @@ st.markdown(
         text-align: left !important;
         color: {palette.TEXT_PRIMARY} !important;
     }}
+
+    /* Sol Menü Altı: Bilanço Chatbot Harici Yönlendirme Butonu */
+    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a {{
+        background: linear-gradient(
+            135deg,
+            rgba(212, 155, 84, 0.20) 0%,
+            rgba(31, 43, 55, 0.96) 100%
+        ) !important;
+        border: 1px solid {palette.ACCENT_OCHRE} !important;
+        border-radius: 10px !important;
+        color: {palette.ACCENT_OCHRE_LIGHT} !important;
+        font-weight: 700 !important;
+        padding: 10px 14px !important;
+        text-decoration: none !important;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }}
+
+    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a:hover {{
+        background: {palette.ACCENT_OCHRE} !important;
+        color: {palette.BG_CANVAS} !important;
+        box-shadow: 0 4px 14px rgba(212, 155, 84, 0.30) !important;
+        transform: translateY(-1px) !important;
+    }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -312,7 +336,6 @@ NAV_GROUPS = [
     (
         "TEMEL & KANTİTATİF",
         [
-            ("nav_card_fundamental", "Temel Analiz & Bilanço Asistanı"),
             ("nav_card_quant", "Kantitatif Karne & Makro Şok"),
             ("nav_card_peer", "Rakip Kıyaslama Matrisi"),
             ("nav_card_kap", "KAP Haberleri & Duygu Analizi"),
@@ -354,6 +377,22 @@ for group_label, group_items in NAV_GROUPS:
             on_click=_select_analysis_view,
             args=(nav_title,),
         )
+
+st.sidebar.markdown(
+    f"<hr style='margin: 14px 0 10px 0; border: none; "
+    f"border-top: 1px solid {palette.BORDER_SUBTLE};'/>",
+    unsafe_allow_html=True,
+)
+chatbot_url = fundamental_rag.build_chatbot_deeplink(selected_ticker)
+st.sidebar.link_button(
+    f"{selected_ticker} Bilanço Chatbot'una Git ↗",
+    url=chatbot_url,
+    width="stretch",
+    help=(
+        "Seçili hissenin KAP raporları, bilanço ve dipnotlarını inceleyen "
+        "Financial Analyst ChatBot uygulamasını yeni sekmede açar."
+    ),
+)
 
 selected_view = st.session_state["sidebar_analysis_view"]
 # Güven eşiği Teknik Tahmin'de değiştirildiğinde tüm alt sayfalara da taşınır

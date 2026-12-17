@@ -25,7 +25,7 @@ from src.ui.components import (
 )
 from src.ui.views.fundamental_view import (
     get_cached_fundamental_report,
-    render_fundamental_rag_section,
+    render_fundamental_summary_section,
     render_kap_llm_section,
     render_peer_comparison_section,
     render_quant_and_macro_section,
@@ -61,7 +61,7 @@ __all__ = [
     "render_drift_section",
     "render_financial_tools_section",
     "render_forward_tracking_section",
-    "render_fundamental_rag_section",
+    "render_fundamental_summary_section",
     "render_hybrid_decision_card",
     "render_kap_llm_section",
     "render_multi_horizon_matrix",
@@ -321,8 +321,7 @@ def render_single_ticker_tab(
     v = active_view.lower()
     is_risk_desk = "risk masası" in v or "teknik detay" in v
     is_backtest_lab = "laboratuvar" in v or "strateji" in v
-    is_rag = "bilanço" in v or "colab" in v or "kurumsal" in v or "rag" in v or "chatbot" in v
-    is_quant = "kantitatif" in v or "makro" in v or "şok" in v
+    is_quant = "kantitatif" in v or "makro" in v or "şok" in v or "bilanço" in v
     is_peer = "rakip" in v or "peer" in v or "kıyaslama" in v
     is_kap = "kap" in v
     is_paper = "paper" in v or "simülatör" in v
@@ -333,7 +332,6 @@ def render_single_ticker_tab(
     is_technical = not (
         is_risk_desk
         or is_backtest_lab
-        or is_rag
         or is_quant
         or is_peer
         or is_kap
@@ -465,9 +463,7 @@ def render_single_ticker_tab(
             )
 
         report = (
-            get_cached_fundamental_report(selected_ticker)
-            if (is_technical or is_rag or is_kap)
-            else None
+            get_cached_fundamental_report(selected_ticker) if (is_technical or is_kap) else None
         )
 
         if is_technical:
@@ -527,8 +523,6 @@ def render_single_ticker_tab(
                 threshold=prob_high,
                 cost=cost,
             )
-        elif is_rag:
-            render_fundamental_rag_section(selected_ticker, report=report)
         elif is_quant:
             render_quant_and_macro_section(selected_ticker)
         elif is_peer:
