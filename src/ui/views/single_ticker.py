@@ -27,8 +27,9 @@ from src.ui.views.fundamental_view import (
     get_cached_fundamental_report,
     render_fundamental_summary_section,
     render_kap_llm_section,
+    render_macro_shock_section,
     render_peer_comparison_section,
-    render_quant_and_macro_section,
+    render_quant_and_peer_section,
 )
 from src.ui.views.mlops_view import (
     render_drift_section,
@@ -64,11 +65,12 @@ __all__ = [
     "render_fundamental_summary_section",
     "render_hybrid_decision_card",
     "render_kap_llm_section",
+    "render_macro_shock_section",
     "render_multi_horizon_matrix",
     "render_paper_trading_simulator_section",
     "render_patterns_and_sr_section",
     "render_peer_comparison_section",
-    "render_quant_and_macro_section",
+    "render_quant_and_peer_section",
     "render_risk_desk_section",
     "render_risk_shock_banner",
     "render_risk_sizing_section",
@@ -321,10 +323,12 @@ def render_single_ticker_tab(
     v = active_view.lower()
     is_risk_desk = "risk masası" in v or "teknik detay" in v
     is_backtest_lab = "laboratuvar" in v or "strateji" in v
-    is_quant = "kantitatif" in v or "makro" in v or "şok" in v or "bilanço" in v
-    is_peer = "rakip" in v or "peer" in v or "kıyaslama" in v
+    is_macro_shock = "makro" in v or "şok" in v or "tornado" in v
+    is_quant = (
+        "kantitatif" in v or "rakip" in v or "peer" in v or "kıyaslama" in v or "bilanço" in v
+    )
     is_kap = "kap" in v
-    is_paper = "paper" in v or "simülatör" in v
+    is_paper = ("paper" in v or "sanal portföy" in v or "simülatör" in v) and not is_macro_shock
     is_tracking = (
         "audit" in v or "doğrulama" in v or "forward" in v or "takip" in v or "başarı" in v
     )
@@ -332,20 +336,20 @@ def render_single_ticker_tab(
     is_technical = not (
         is_risk_desk
         or is_backtest_lab
+        or is_macro_shock
         or is_quant
-        or is_peer
         or is_kap
         or is_paper
         or is_tracking
         or is_drift
     )
 
-    # OHLCV / model çıkarımı gerektirmeyen saf temel görünümleri anında (lazy) aç
+    # OHLCV / model çıkarımı gerektirmeyen saf temel ve makro görünümleri anında (lazy) aç
     if is_quant:
-        render_quant_and_macro_section(selected_ticker)
+        render_quant_and_peer_section(selected_ticker)
         return
-    if is_peer:
-        render_peer_comparison_section(selected_ticker)
+    if is_macro_shock:
+        render_macro_shock_section(selected_ticker)
         return
 
     model = load_model()
@@ -524,9 +528,9 @@ def render_single_ticker_tab(
                 cost=cost,
             )
         elif is_quant:
-            render_quant_and_macro_section(selected_ticker)
-        elif is_peer:
-            render_peer_comparison_section(selected_ticker)
+            render_quant_and_peer_section(selected_ticker)
+        elif is_macro_shock:
+            render_macro_shock_section(selected_ticker)
         elif is_kap:
             render_kap_llm_section(selected_ticker, report=report)
         elif is_paper:

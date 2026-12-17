@@ -103,7 +103,7 @@ def render_kap_llm_section(
             f"(ihale, SPK tedbiri, geri alım vb.) bulunmamaktadır. Şirketin güncel dönem "
             f"**Bilanço Görünümü: {report.badge}** (F/K: `{pe_val}`, PD/DD: `{pb_val}`).\n\n"
             f"Dönemsel kârlılık, büyüme katalizörleri ve risk faktörleri için sol menüdeki "
-            f"**'Kantitatif Karne & Makro Şok'** sekmesini inceleyebilirsiniz."
+            f"**'Kantitatif Karne & Rakip Analizi'** sekmesini inceleyebilirsiniz."
         )
 
     if analysis.error_message:
@@ -198,8 +198,8 @@ def render_fundamental_summary_section(
                     st.markdown(f"- {risk}")
 
 
-def render_quant_and_macro_section(selected_ticker: str) -> None:
-    """Derin Kantitatif Karne (DuPont/Altman Z/DCF/Temettü) ve Makro Şok Simülatörü."""
+def render_quant_and_peer_section(selected_ticker: str) -> None:
+    """Derin Kantitatif Karne, Bilanço Özeti ve Eşler Arası (Peer) Rakip Kıyaslama görünümü."""
     st.subheader(
         "Derin Kantitatif Karne (DuPont ROE • Altman Z • DCF • Temettü)",
         anchor=False,
@@ -265,7 +265,16 @@ def render_quant_and_macro_section(selected_ticker: str) -> None:
     render_fundamental_summary_section(selected_ticker)
 
     st.markdown("---")
+    render_peer_comparison_section(selected_ticker)
+
+
+def render_macro_shock_section(selected_ticker: str) -> None:
+    """Makroekonomik Şok (Kur, Faiz, Petrol) & Tornado Duyarlılık Simülatörü."""
     st.subheader("Makroekonomik Şok & Tornado Duyarlılık Simülatörü", anchor=False)
+    st.caption(
+        f"**{selected_ticker}** için USD/TRY kuru, TCMB politika faizi ve Brent petrol "
+        "şoklarının tahmini net kâr üzerindeki duyarlılık simülasyonu."
+    )
     s_col1, s_col2, s_col3 = st.columns(3)
     with s_col1:
         usd_shock = st.slider(

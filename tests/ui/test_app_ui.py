@@ -702,16 +702,24 @@ def test_app_renders_fundamental_summary_in_quant_and_sidebar_chatbot_link(patch
     assert "AKBNK" in sidebar_links[0].proto.label
     assert "ticker=AKBNK" in sidebar_links[0].proto.url
 
-    # Kaldırılan 'Temel Analiz & Bilanço Asistanı' kartı artık yan menüde yer almamalı
+    # Kaldırılan kartlar artık yan menüde yer almamalı
     assert not any(b.key == "nav_card_fundamental" for b in at.sidebar.button)
+    assert not any(b.key == "nav_card_peer" for b in at.sidebar.button)
 
-    # Kantitatif Karne & Makro Şok sekmesi hem kantitatif karneyi hem bilanço özetini göstermeli
+    # Kantitatif Karne & Rakip Analizi: Karne + Bilanço Özeti + Rakip Kıyaslama bir arada olmalı
     at.sidebar.button(key="nav_card_quant").click().run()
     assert list(at.exception) == []
     subheaders = [s.value for s in at.subheader]
     assert any("Derin Kantitatif Karne" in s for s in subheaders)
     assert any("Bilanço & Temel Görünüm Özeti" in s for s in subheaders)
-    assert any("Makroekonomik Şok" in s for s in subheaders)
+    assert any("Rakip Kıyaslama Matrisi" in s for s in subheaders)
+    assert not any("Makroekonomik Şok" in s for s in subheaders)
+
+    # Makro Şok Simülatörü artık Simülasyon & MLOps altında kendi sayfasında olmalı
+    at.sidebar.button(key="nav_card_macro_shock").click().run()
+    assert list(at.exception) == []
+    macro_subheaders = [s.value for s in at.subheader]
+    assert any("Makroekonomik Şok & Tornado Duyarlılık Simülatörü" in s for s in macro_subheaders)
 
 
 def test_app_respects_url_query_parameter_for_ticker(patched_download):
@@ -773,11 +781,11 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
         "nav_card_technical",
         "nav_card_scanner",
         "nav_card_risk_desk",
-        "nav_card_backtest_lab",
         "nav_card_quant",
-        "nav_card_peer",
         "nav_card_kap",
+        "nav_card_backtest_lab",
         "nav_card_simulator",
+        "nav_card_macro_shock",
         "nav_card_audit",
         "nav_card_drift",
     ):
@@ -799,8 +807,8 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
     at.sidebar.button(key="nav_card_quant").click().run()
     assert list(at.exception) == []
     assert any("Derin Kantitatif Karne" in s.value for s in at.subheader)
-    assert any("Makroekonomik Şok" in s.value for s in at.subheader)
-
-    at.sidebar.button(key="nav_card_peer").click().run()
-    assert list(at.exception) == []
     assert any("Rakip Kıyaslama Matrisi" in s.value for s in at.subheader)
+
+    at.sidebar.button(key="nav_card_macro_shock").click().run()
+    assert list(at.exception) == []
+    assert any("Makroekonomik Şok" in s.value for s in at.subheader)
