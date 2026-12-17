@@ -4,8 +4,10 @@ Farklı yatırım vadeleri (günlük swing, haftalık dalga ve aylık ana trend)
 yön tahminleri üretir ve vadelerin birbirini doğrulama derecesini (confluence) puanlar.
 """
 
+import logging
 import os
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
@@ -14,6 +16,8 @@ import ta
 import xgboost as xgb
 
 from src import config, features, signals
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -385,42 +389,50 @@ def _fallback_momentum_estimator(days: int = 5):
     return _estimator
 
 
-def load_multi_horizon_models() -> Dict[str, Any]:
-    """1 Gün, 1 Hafta (5G) ve 1 Ay (20G) yön tahmin modellerini yükler."""
+@lru_cache(maxsize=4)
+def _load_multi_horizon_models_cached(
+    model_path: str,
+    models_dir: str,
+) -> Dict[str, Any]:
+    """Çoklu vade XGBoost modellerini disk yollarına göre bellekte önbellekler."""
     models: Dict[str, Any] = {}
 
-    # 1 Gün Modeli: xgb_bist_model.json
     try:
         m1 = xgb.XGBClassifier()
-        m1.load_model(config.MODEL_PATH)
+        m1.load_model(model_path)
         models["1d"] = m1
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("1G ana model yüklenemedi (%s): %s", model_path, exc)
 
-    models_dir = os.path.join(config.BASE_DIR, "models")
     path_5d = os.path.join(models_dir, "xgb_5d_model.json")
     path_20d = os.path.join(models_dir, "xgb_20d_model.json")
 
-    # 5 Gün Modeli
     if os.path.exists(path_5d):
         try:
             m5 = xgb.XGBClassifier()
             m5.load_model(path_5d)
             models["5d"] = m5
-        except Exception:
+        except Exception as exc:
+            logger.warning("5G modeli yüklenemedi, fallback devrede: %s", exc)
             models["5d"] = _fallback_momentum_estimator(5)
     else:
         models["5d"] = _fallback_momentum_estimator(5)
 
-    # 20 Gün Modeli
     if os.path.exists(path_20d):
         try:
             m20 = xgb.XGBClassifier()
             m20.load_model(path_20d)
             models["20d"] = m20
-        except Exception:
+        except Exception as exc:
+            logger.warning("20G modeli yüklenemedi, fallback devrede: %s", exc)
             models["20d"] = _fallback_momentum_estimator(20)
     else:
         models["20d"] = _fallback_momentum_estimator(20)
 
     return models
+
+
+def load_multi_horizon_models() -> Dict[str, Any]:
+    """1 Gün, 1 Hafta (5G) ve 1 Ay (20G) yön tahmin modellerini önbellekli yükler."""
+    models_dir = os.path.join(config.BASE_DIR, "models")
+    return dict(_load_multi_horizon_models_cached(config.MODEL_PATH, models_dir))

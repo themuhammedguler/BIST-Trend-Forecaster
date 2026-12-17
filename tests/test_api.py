@@ -55,3 +55,19 @@ def test_api_drift_and_prometheus_metrics_endpoints():
     assert "bist_model_roc_auc" in prom_text
     assert "bist_concept_drift_needs_retraining" in prom_text
     assert "TYPE bist_predictions_total counter" in prom_text
+
+
+def test_api_verify_api_key_enforces_when_configured(monkeypatch):
+    """BIST_API_KEY tanımlıysa geçersiz veya eksik anahtar 401 fırlatmalı."""
+    monkeypatch.setenv("BIST_API_KEY", "secret-quant-key")
+    with pytest.raises(HTTPException) as exc_missing:
+        api_main.verify_api_key(x_api_key=None, authorization=None)
+    assert exc_missing.value.status_code == 401
+
+    with pytest.raises(HTTPException) as exc_wrong:
+        api_main.verify_api_key(x_api_key="wrong", authorization=None)
+    assert exc_wrong.value.status_code == 401
+
+    # Hem X-API-Key hem Bearer geçerli kabul edilmeli
+    api_main.verify_api_key(x_api_key="secret-quant-key", authorization=None)
+    api_main.verify_api_key(x_api_key=None, authorization="Bearer secret-quant-key")
