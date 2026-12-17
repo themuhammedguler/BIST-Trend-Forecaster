@@ -11,8 +11,8 @@ from src.ui.components import (
     load_model,
     render_safely,
 )
-from src.ui.scanner import render_market_scanner_tab
-from src.ui.single_ticker import render_single_ticker_tab
+from src.ui.views.scanner_view import render_market_scanner_tab
+from src.ui.views.single_ticker import render_single_ticker_tab
 
 __all__ = [
     "LOCKED_PLOTLY_CONFIG",

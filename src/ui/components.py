@@ -6,7 +6,10 @@ import pandas as pd
 import streamlit as st
 import xgboost as xgb
 
-from src import config, ensemble, live_data, live_market, scanner
+from src.core import config
+from src.data import live_data, live_market
+from src.modeling import ensemble
+from src.quant import scanner
 
 # Tüm sayfalarda kaydırma/zoom kilitli, temiz Plotly yapılandırması
 LOCKED_PLOTLY_CONFIG: dict[str, object] = {

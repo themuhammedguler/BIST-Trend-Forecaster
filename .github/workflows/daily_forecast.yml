@@ -62,7 +62,7 @@ jobs:
           ALERT_RECIPIENT_EMAIL: ${{ secrets.ALERT_RECIPIENT_EMAIL }}
         run: |
           if [ "${{ inputs.test_email_only }}" = "true" ]; then
-            python -m src.daily_updater --test-email
+            python -m src.services.daily_updater --test-email
             exit 0
           fi
           FLAGS=""
@@ -72,12 +72,12 @@ jobs:
           if [ "${{ inputs.send_email }}" = "false" ]; then
             FLAGS="$FLAGS --no-email"
           fi
-          python -m src.daily_updater $FLAGS
+          python -m src.services.daily_updater $FLAGS
 
       - name: Generate component health snapshot for ControlCenter
         if: ${{ inputs.test_email_only != true && inputs.dry_run != true }}
         run: |
-          python -m src.health_diagnostics --output data/system_health.json --check-live-feed
+          python -m src.mlops.health_diagnostics --output data/system_health.json --check-live-feed
 
       - name: Check for ledger or health snapshot changes
         id: git_status

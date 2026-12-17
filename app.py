@@ -4,7 +4,9 @@ import os
 
 import streamlit as st
 
-from src import analytics, config, signals
+from src.core import config
+from src.quant import signals
+from src.services import analytics
 from src.ui import (
     get_cached_macro_data,
     get_cached_market_scan,
@@ -404,7 +406,7 @@ if is_main_technical_view:
 
 # Ana Akış
 if not os.path.exists(config.MODEL_PATH):
-    st.error("Model dosyası bulunamadı! Lütfen önce `src/model_train.py` çalıştırın.")
+    st.error("Model dosyası bulunamadı! Lütfen önce `python -m src.modeling.train` çalıştırın.")
 elif is_scanner_view:
     render_safely(render_market_scanner_tab)
 else:

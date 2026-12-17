@@ -58,12 +58,12 @@ jobs:
       - name: Update market dataset incrementally
         if: ${{ github.event_name == 'schedule' || inputs.update_data == true }}
         run: |
-          python src/data_ingestion.py --incremental --end-date today
+          python -m src.data.ingestion --incremental --end-date today
 
       - name: Check Concept Drift (14-day realized audit hit rate)
         id: concept_drift
         run: |
-          python -m src.drift --check-concept-drift
+          python -m src.mlops.drift --check-concept-drift
 
       - name: Retrain XGBoost, Ensemble, and Multi-Horizon models with Pandera, MLflow & Champion Gate
         env:
@@ -83,7 +83,7 @@ jobs:
             echo "🚨 Concept drift detected (<45% 14d hit rate) — enabling automated Optuna tuning!"
             EXTRA_FLAGS="$EXTRA_FLAGS --tune --n-trials 20"
           fi
-          python src/model_train.py --include-ensemble --include-horizons --min-accuracy "$MIN_ACC" $EXTRA_FLAGS
+          python -m src.modeling.train --include-ensemble --include-horizons --min-accuracy "$MIN_ACC" $EXTRA_FLAGS
 
       - name: Upload local MLflow SQLite tracking database as workflow artifact
         if: always()
@@ -96,7 +96,7 @@ jobs:
 
       - name: Check data drift and calculate PSI
         run: |
-          python -m src.drift
+          python -m src.mlops.drift
 
       - name: Run test suite to verify model invariants
         run: |
@@ -106,7 +106,7 @@ jobs:
 
       - name: Generate component health snapshot for ControlCenter
         run: |
-          python -m src.health_diagnostics --output data/system_health.json
+          python -m src.mlops.health_diagnostics --output data/system_health.json
 
       - name: Check for model, data, or metadata changes
         id: git_diff

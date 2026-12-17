@@ -1,0 +1,1 @@
+"""src/fundamental paketi."""
