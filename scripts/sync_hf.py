@@ -18,12 +18,15 @@ def _redact(text: str, secret: str) -> str:
     return text.replace(secret, "***") if secret else text
 
 
-def _ensure_commit_present(commit_sha: str, remote: str, secret: str) -> None:
+def _ensure_commit_present(commit_sha: str, remote: str, secret: str) -> bool:
     """Hedef Space HEAD commit nesnesi yerel .git veritabanında yoksa indirir.
 
-    GitHub Actions gibi taze runner ortamlarında `actions/checkout` yalnızca
-    GitHub geçmişini çektiğinden, `git commit-tree -p <space_head>` çağrısının
-    `not a valid object name` hatası vermesini önler.
+    Ubuntu 26.04 / Git 2.56+ runner'larında Git wire protocol v2, ilişkisiz geçmişe
+    sahip Hugging Face Space deposundan `--depth=1` fetch ederken
+    `fatal: expected 'acknowledgments'` hatası verebilir. Bu nedenle önce klasik
+    `protocol.version=0` ile sığ fetch, ardından tam fetch denenir; tüm fetch
+    denemeleri başarısız olursa False döndürülerek kök ayna commit (--force)
+    ile güvenli senkronizasyona geçilir.
     """
     check = subprocess.run(
         ["git", "cat-file", "-e", f"{commit_sha}^{{commit}}"],
@@ -32,17 +35,56 @@ def _ensure_commit_present(commit_sha: str, remote: str, secret: str) -> None:
         check=False,
     )
     if check.returncode == 0:
-        return
+        return True
 
-    fetch = subprocess.run(
-        ["git", "fetch", "--no-tags", "--depth=1", remote, "refs/heads/main"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        check=False,
+    attempts = (
+        [
+            "git",
+            "-c",
+            "protocol.version=0",
+            "fetch",
+            "--no-tags",
+            "--depth=1",
+            remote,
+            "refs/heads/main",
+        ],
+        [
+            "git",
+            "-c",
+            "protocol.version=0",
+            "fetch",
+            "--no-tags",
+            remote,
+            "refs/heads/main",
+        ],
+        ["git", "fetch", "--no-tags", remote, "refs/heads/main"],
     )
-    if fetch.returncode != 0:
-        raise RuntimeError(f"Space HEAD fetch basarisiz: {_redact(fetch.stderr.strip(), secret)}")
+    last_err = ""
+    for cmd in attempts:
+        fetch = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        if fetch.returncode == 0:
+            recheck = subprocess.run(
+                ["git", "cat-file", "-e", f"{commit_sha}^{{commit}}"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            if recheck.returncode == 0:
+                return True
+        last_err = _redact(fetch.stderr.strip(), secret)
+
+    print(
+        f"Uyari: Space HEAD fetch basarisiz ({last_err}); "
+        "kok ayna commit (--force) ile devam ediliyor.",
+        file=sys.stderr,
+    )
+    return False
 
 
 def sync(source_ref: str | None = None) -> None:
@@ -99,32 +141,26 @@ def sync(source_ref: str | None = None) -> None:
         new_tree_sha = new_tree_sha.decode().strip()
 
         ls_remote_out = subprocess.check_output(
-            ["git", "ls-remote", target_remote, "refs/heads/main"]
+            ["git", "-c", "protocol.version=0", "ls-remote", target_remote, "refs/heads/main"]
         ).decode()
         if not ls_remote_out.strip():
             raise RuntimeError("HF Space refs/heads/main bulunamadi.")
         space_head = ls_remote_out.split()[0]
 
-        _ensure_commit_present(space_head, target_remote, hf_token)
+        has_parent = _ensure_commit_present(space_head, target_remote, hf_token)
 
-        commit_sha = (
-            subprocess.check_output(
-                [
-                    "git",
-                    "commit-tree",
-                    new_tree_sha,
-                    "-p",
-                    space_head,
-                    "-m",
-                    "deploy: sync main with HF space frontmatter",
-                ]
-            )
-            .decode()
-            .strip()
-        )
+        commit_cmd = ["git", "commit-tree", new_tree_sha]
+        if has_parent:
+            commit_cmd.extend(["-p", space_head])
+        commit_cmd.extend(["-m", "deploy: sync main with HF space frontmatter"])
+        commit_sha = subprocess.check_output(commit_cmd).decode().strip()
 
+        push_cmd = ["git", "-c", "protocol.version=0", "push"]
+        if not has_parent:
+            push_cmd.append("--force")
+        push_cmd.extend([target_remote, f"{commit_sha}:refs/heads/main"])
         push = subprocess.run(
-            ["git", "push", target_remote, f"{commit_sha}:refs/heads/main"],
+            push_cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,

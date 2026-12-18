@@ -104,3 +104,47 @@ def test_sync_hf_works_from_fresh_clone_missing_space_head(tmp_path, monkeypatch
         ["git", "-C", str(space_bare), "show", "refs/heads/main:app.py"]
     ).decode("utf-8")
     assert "print('ok')" in pushed_app
+
+
+def test_sync_hf_falls_back_to_force_push_when_fetch_fails(tmp_path, monkeypatch):
+    """HF Space fetch negotiation hatası verse bile kök ayna (--force) ile senkronize etmeli."""
+    env = {
+        "GIT_AUTHOR_NAME": "Test Bot",
+        "GIT_AUTHOR_EMAIL": "bot@example.com",
+        "GIT_COMMITTER_NAME": "Test Bot",
+        "GIT_COMMITTER_EMAIL": "bot@example.com",
+    }
+
+    space_bare = tmp_path / "space.git"
+    subprocess.check_call(["git", "init", "--bare", "-b", "main", str(space_bare)])
+
+    space_seed = tmp_path / "space_seed"
+    subprocess.check_call(["git", "clone", str(space_bare), str(space_seed)])
+    (space_seed / "README.md").write_text("---\ntitle: Old\n---\n\nOld\n", encoding="utf-8")
+    subprocess.check_call(["git", "-C", str(space_seed), "add", "README.md"])
+    subprocess.check_call(
+        ["git", "-C", str(space_seed), "commit", "-m", "initial space"],
+        env=env,
+    )
+    subprocess.check_call(["git", "-C", str(space_seed), "push", "origin", "main"])
+
+    gh_repo = tmp_path / "gh_repo"
+    subprocess.check_call(["git", "init", "-b", "main", str(gh_repo)])
+    (gh_repo / "README.md").write_text("# Fresh Mirror\n", encoding="utf-8")
+    (gh_repo / "app.py").write_text("print('fallback ok')\n", encoding="utf-8")
+    subprocess.check_call(["git", "-C", str(gh_repo), "add", "."])
+    subprocess.check_call(["git", "-C", str(gh_repo), "commit", "-m", "github main"], env=env)
+    subprocess.check_call(["git", "-C", str(gh_repo), "remote", "add", "space", str(space_bare)])
+
+    monkeypatch.chdir(gh_repo)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(sync_hf, "_ensure_commit_present", lambda *a, **kw: False)
+
+    sync_hf.sync(source_ref="main")
+
+    pushed_app = subprocess.check_output(
+        ["git", "-C", str(space_bare), "show", "refs/heads/main:app.py"]
+    ).decode("utf-8")
+    assert "fallback ok" in pushed_app
