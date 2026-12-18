@@ -2,8 +2,8 @@
   "status": "degraded",
   "service": "bist-trend-forecaster",
   "version": "4.0.0",
-  "checked_at": "2026-12-17T22:17:09.162033+00:00",
-  "total_latency_ms": 9055.9,
+  "checked_at": "2026-12-18T19:50:42.654702+00:00",
+  "total_latency_ms": 517.2,
   "data_cutoff_date": "2026-01-27",
   "train_rows": 59059,
   "test_rows": 6474,
@@ -40,7 +40,7 @@
   "components": {
     "xgb_primary_1d": {
       "status": "ok",
-      "latency_ms": 396.2,
+      "latency_ms": 12.7,
       "message": "XGBoost 1G yüklü (24 öznitelik, test_acc=0.5448)",
       "details": {
         "version": "1.0",
@@ -53,7 +53,7 @@
     },
     "ensemble_3model": {
       "status": "ok",
-      "latency_ms": 1941.4,
+      "latency_ms": 47.6,
       "message": "3-Model Ensemble aktif (catboost, lightgbm, xgboost)",
       "details": {
         "loaded_models": [
@@ -70,7 +70,7 @@
     },
     "multi_horizon_models": {
       "status": "ok",
-      "latency_ms": 200.3,
+      "latency_ms": 23.3,
       "message": "Çoklu vade modelleri (5G, 20G) yüklü ve hazır",
       "details": {
         "loaded": [
@@ -81,7 +81,7 @@
     },
     "market_dataset": {
       "status": "ok",
-      "latency_ms": 334.6,
+      "latency_ms": 46.2,
       "message": "72,431 satır · 30/30 BIST 30 + Makro (son tarih: 2026-12-15)",
       "details": {
         "row_count": 72431,
@@ -94,7 +94,7 @@
     },
     "feature_pipeline": {
       "status": "ok",
-      "latency_ms": 208.5,
+      "latency_ms": 27.9,
       "message": "24 öznitelik temiz üretildi (AKBNK.IS)",
       "details": {
         "sample_ticker": "AKBNK.IS",
@@ -103,18 +103,18 @@
     },
     "audit_ledger": {
       "status": "ok",
-      "latency_ms": 15.4,
-      "message": "1226 kayıt · son tarih 2026-12-17 (2.4s önce)",
+      "latency_ms": 1.8,
+      "message": "1256 kayıt · son tarih 2026-12-18 (0.0s önce)",
       "details": {
-        "total_entries": 1226,
-        "latest_date": "2026-12-17",
-        "latest_created_at": "2026-12-17T19:51:12.936738+00:00",
-        "age_hours": 2.4
+        "total_entries": 1256,
+        "latest_date": "2026-12-18",
+        "latest_created_at": "2026-12-18T19:50:40.860965+00:00",
+        "age_hours": 0.0
       }
     },
     "concept_drift_14d": {
       "status": "degraded",
-      "latency_ms": 330.8,
+      "latency_ms": 90.7,
       "message": "Kavram kayması tespit edildi: 14G isabet %41.67 (< %45)",
       "details": {
         "concept_status": "Kavram Kayması",
@@ -126,11 +126,11 @@
     },
     "external_market_feed": {
       "status": "ok",
-      "latency_ms": 5621.1,
-      "message": "Canlı yfinance akışı aktif (XU100.IS: 4 bar)",
+      "latency_ms": 266.6,
+      "message": "Canlı yfinance akışı aktif (XU100.IS: 5 bar)",
       "details": {
         "probe_ticker": "XU100.IS",
-        "bars": 4
+        "bars": 5
       }
     }
   }
