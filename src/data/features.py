@@ -15,6 +15,7 @@ def extract_macro_table(macro_df):
     xu_ret = None
     xu_trend_20 = None
     fx_ret = None
+    fx_trend_20 = None
 
     if isinstance(macro_df.columns, pd.MultiIndex):
         # Toplu yfinance indirme çıktısı (MultiIndex)
@@ -45,7 +46,9 @@ def extract_macro_table(macro_df):
                         else ("close" if "close" in s.columns else None)
                     )
                     if col:
-                        fx_ret = s[col].ffill().pct_change(fill_method=None)
+                        fx_close = s[col].ffill()
+                        fx_ret = fx_close.pct_change(fill_method=None)
+                        fx_trend_20 = fx_close.pct_change(20, fill_method=None)
                     break
             if fx_ret is not None:
                 break
@@ -74,11 +77,9 @@ def extract_macro_table(macro_df):
                     else ("Close" if "Close" in sub.columns else None)
                 )
                 if col:
-                    fx_ret = (
-                        pd.Series(sub[col].values, index=pd.to_datetime(sub["Date"]))
-                        .ffill()
-                        .pct_change(fill_method=None)
-                    )
+                    fx_close = pd.Series(sub[col].values, index=pd.to_datetime(sub["Date"])).ffill()
+                    fx_ret = fx_close.pct_change(fill_method=None)
+                    fx_trend_20 = fx_close.pct_change(20, fill_method=None)
 
     if xu_ret is None and fx_ret is None:
         return None
@@ -102,6 +103,12 @@ def extract_macro_table(macro_df):
         df_out["usdtry_change"] = fx_ret
     else:
         df_out["usdtry_change"] = 0.0
+
+    if fx_trend_20 is not None:
+        fx_trend_20.index = pd.to_datetime(fx_trend_20.index)
+        df_out["usdtry_trend_20"] = fx_trend_20
+    else:
+        df_out["usdtry_trend_20"] = 0.0
 
     return df_out.sort_index().ffill().fillna(0.0)
 
@@ -149,6 +156,8 @@ def add_features(df, macro_df=None, drop_incomplete_target=True):
         macro_cols = ["xu100_ret", "usdtry_change"]
         if "xu100_trend_20" in macro_table.columns:
             macro_cols.append("xu100_trend_20")
+        if "usdtry_trend_20" in macro_table.columns:
+            macro_cols.append("usdtry_trend_20")
         df = df.merge(
             macro_table[macro_cols],
             left_on="Date",
@@ -160,11 +169,15 @@ def add_features(df, macro_df=None, drop_incomplete_target=True):
         df["_xu100_trend_20"] = (
             df["xu100_trend_20"].ffill().fillna(0.0) if "xu100_trend_20" in df.columns else 0.0
         )
+        df["_usdtry_trend_20"] = (
+            df["usdtry_trend_20"].ffill().fillna(0.0) if "usdtry_trend_20" in df.columns else 0.0
+        )
         df.drop(columns=macro_cols, inplace=True)
     else:
         df["_xu100_ret"] = 0.0
         df["_usdtry_change"] = 0.0
         df["_xu100_trend_20"] = 0.0
+        df["_usdtry_trend_20"] = 0.0
 
     df = df.sort_values(by=["ticker", "Date"])
 
@@ -177,15 +190,20 @@ def add_features(df, macro_df=None, drop_incomplete_target=True):
         new_cols = pd.concat(
             _ticker_features(group) for _, group in df.groupby("ticker", sort=False)
         )
-    df.drop(columns=["_xu100_ret", "_usdtry_change", "_xu100_trend_20"], inplace=True)
+    df.drop(
+        columns=["_xu100_ret", "_usdtry_change", "_xu100_trend_20", "_usdtry_trend_20"],
+        inplace=True,
+    )
     df = pd.concat([df, new_cols], axis=1)
 
     # --- KRİTİK DÜZELTME ---
     # 1. Sonsuz değerleri (inf, -inf) NaN (boş) değere çevir
     df.replace([np.inf, -np.inf], np.nan, inplace=True)
 
-    # 2. NaN olan satırları sil (İndikatörlerin hesaplanamadığı ilk günler veya hatalı veriler)
-    always_required = [c for c in df.columns if c not in ("next_close", "target")]
+    # 2. NaN olan satırları sil (Yalnızca çekirdek OHLCV + üretilen öznitelik sütunları)
+    core_cols = [c for c in ("Date", "open", "high", "low", "close", "volume") if c in df.columns]
+    generated_cols = [c for c in new_cols.columns if c not in ("next_close", "target")]
+    always_required = list(dict.fromkeys(core_cols + generated_cols))
     df.dropna(subset=always_required, inplace=True)
     if drop_incomplete_target:
         df.dropna(subset=["next_close"], inplace=True)
@@ -253,13 +271,17 @@ def _ticker_features(df):
     atr = ta.volatility.average_true_range(high, low, close, window=14)
     out["atr_ratio"] = (atr / close).fillna(0.0)
 
-    # 13. Enflasyon-Bağımsız Rejim ve Ölçek-Duyarsız Öznitelikler (v4.0)
+    # 13. Enflasyon-Bağımsız Rejim ve Ölçek-Duyarsız Öznitelikler (v4.0 & v4.1)
     safe_close = close.replace(0, np.nan)
     out["ret_vol_10"] = out["pct_change"].rolling(10).std().fillna(0.0)
     out["macd_ratio"] = (out["macd"] / safe_close).fillna(0.0)
     high_20 = high.rolling(20).max().replace(0, np.nan)
     out["dist_high_20"] = ((close - high_20) / high_20).fillna(0.0)
     out["xu100_trend_20"] = df["_xu100_trend_20"]
+    prev_close = close.shift(1).replace(0, np.nan)
+    open_series = df["open"] if "open" in df.columns else close
+    out["open_gap"] = ((open_series - prev_close) / prev_close).clip(-0.15, 0.15).fillna(0.0)
+    out["usdtry_trend_20"] = df["_usdtry_trend_20"]
 
     # Target
     out["next_close"] = close.shift(-1)

@@ -232,3 +232,38 @@ def test_fetch_incremental_rebuilds_ticker_on_corporate_action_jump(two_tickers,
     assert akbnk_starts == ["2025-01-04", "2025-01-01"]
     assert garan_starts == ["2025-01-04"]
     assert (result_df[result_df["ticker"] == "AKBNK"]["close"] == 50.0).all()
+
+
+def test_fetch_incremental_ignores_empty_adj_close_column(two_tickers, monkeypatch):
+    """Boş yfinance yanıtındaki ekstra 'Adj Close' sütunu CSV'yi NaN ile zehirlememeli."""
+    import os
+
+    existing_dates = pd.bdate_range("2025-01-01", periods=3)
+    existing_rows = [
+        {
+            "Date": d.strftime("%Y-%m-%d"),
+            "open": 100.0,
+            "high": 102.0,
+            "low": 99.0,
+            "close": 100.0,
+            "volume": 1000.0,
+            "ticker": t,
+        }
+        for t in ["AKBNK", "GARAN"]
+        for d in existing_dates
+    ]
+    os.makedirs(os.path.dirname(config.DATA_PATH), exist_ok=True)
+    pd.DataFrame(existing_rows).to_csv(config.DATA_PATH, index=False)
+
+    def mock_empty_download(ticker, start=None, end=None, **kwargs):
+        return pd.DataFrame(
+            columns=["Adj Close", "Close", "High", "Low", "Open", "Volume"],
+            index=pd.DatetimeIndex([], name="Date"),
+        )
+
+    monkeypatch.setattr(yfinance, "download", mock_empty_download)
+    result_df = data_ingestion.fetch_data(
+        incremental=True, start_date="2025-01-01", end_date="2025-01-10"
+    )
+    assert "adj close" not in [c.lower() for c in result_df.columns]
+    assert len(result_df) == len(existing_rows)

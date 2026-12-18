@@ -1,0 +1,8 @@
+{
+  "weights": {
+    "xgboost": 0.3,
+    "lightgbm": 0.25,
+    "catboost": 0.45
+  },
+  "temperature": 1.35
+}

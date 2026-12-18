@@ -81,7 +81,7 @@ jobs:
           fi
           if [ "${{ steps.concept_drift.outputs.needs_retraining }}" = "true" ]; then
             echo "🚨 Concept drift detected (<45% 14d hit rate) — enabling automated Optuna tuning!"
-            EXTRA_FLAGS="$EXTRA_FLAGS --tune --n-trials 20"
+            EXTRA_FLAGS="$EXTRA_FLAGS --tune --n-trials 20 --metric composite"
           fi
           python -m src.modeling.train --include-ensemble --include-horizons --min-accuracy "$MIN_ACC" $EXTRA_FLAGS
 
@@ -139,12 +139,12 @@ jobs:
             - **Accuracy Gate:** Test accuracy verified against minimum threshold (`${{ inputs.min_accuracy || '0.50' }}`).
             - **Champion vs. Challenger Gate:** Head-to-head composite evaluation (`0.5 * ROC-AUC + 0.5 * Accuracy`, tolerance `0.003`) executed on the latest out-of-sample split.
             - **MLflow & Experiment Ledger:** Metrics, nested runs, plots, Model Registry (`@champion` / `@challenger-rejected`), and `models/experiment_history.json` updated.
-            - **Data Drift:** Technical indicator PSI checked and validated via `src.drift`.
+            - **Data Drift:** Technical indicator PSI checked and validated via `src.mlops.drift`.
             - **Updated Files:**
               - `models/xgb_bist_model.json` (1D Primary Model — updated if promoted, preserved if Champion wins)
               - `models/xgb_bist_model_meta.json` (refreshed with active Champion out-of-sample metrics on latest split)
               - `models/xgb_5d_model.json` & `models/xgb_20d_model.json` (1W & 1M Multi-Horizon Models)
-              - `models/lgbm_bist_model.txt`, `models/catboost_bist_model.cbm` & `models/ensemble_meta.json` (Ensemble Models)
+              - `models/lgbm_bist_model.txt`, `models/catboost_bist_model.cbm`, `models/ensemble_meta.json` & `models/ensemble_weights.json` (Calibrated Ensemble Models)
               - `models/experiment_history.json` (MLOps Experiment Ledger)
               - `data/bist30_combined.csv` (if new rows ingested)
             - **Validation:** Full test suite executed and passed cleanly.
