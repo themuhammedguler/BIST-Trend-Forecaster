@@ -2,8 +2,8 @@ name: Autonomous Daily Forecast & Ledger Update
 
 on:
   schedule:
-    # Her iş günü (Pazartesi-Cuma) saat 15:30 UTC (18:30 TRT - BIST seans kapanışından sonra)
-    - cron: '30 15 * * 1-5'
+    # Her iş günü (Pazartesi-Cuma) saat 15:23 UTC (18:23 TRT - :30 GitHub kuyruk yoğunluğundan kaçınmak için)
+    - cron: '23 15 * * 1-5'
   workflow_dispatch:
     inputs:
       test_email_only:
