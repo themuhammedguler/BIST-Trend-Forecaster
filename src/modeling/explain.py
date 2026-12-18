@@ -31,6 +31,8 @@ FEATURE_LABELS = {
     "macd_ratio": "Normalize MACD (Fiyat Oranı)",
     "dist_high_20": "20G Zirveye Uzaklık (%)",
     "xu100_trend_20": "BIST 100 20G Trend Rejimi",
+    "open_gap": "Gece Açılış Boşluğu (Gap)",
+    "usdtry_trend_20": "USD/TRY 20G Kur Trendi",
 }
 
 

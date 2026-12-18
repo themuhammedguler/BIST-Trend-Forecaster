@@ -21,6 +21,7 @@ import xgboost as xgb
 
 from src.core import config, network
 from src.mlops import tracker
+from src.modeling import ensemble
 from src.modeling import metadata as model_metadata
 from src.quant import scanner
 from src.services import email_alerts
@@ -109,7 +110,7 @@ def build_daily_newsletter(
     html = email_alerts.build_newsletter_html(
         top_picks=top_3,
         report_date=target_date,
-        model_version="v4.0-ensemble",
+        model_version="v4.1-ensemble",
         model_accuracy=live_acc,
     )
     return html, top_3
@@ -127,11 +128,17 @@ def run_daily_forecast(
     """
     logger.info("Günlük tahmin süreci başlatılıyor...")
 
-    # 1. Modeli Yükle
-    model = xgb.XGBClassifier()
+    # 1. Modeli Yükle (kalibre 3-model Ensemble mevcutsa onu kullan, yoksa XGBoost)
+    base_model = xgb.XGBClassifier()
     if not os.path.exists(config.MODEL_PATH):
         raise FileNotFoundError(f"Model dosyası bulunamadı: {config.MODEL_PATH}")
-    model.load_model(config.MODEL_PATH)
+    base_model.load_model(config.MODEL_PATH)
+    ens_predictor = ensemble.load_ensemble_predictor(xgb_model=base_model)
+    model = (
+        ens_predictor
+        if (ens_predictor is not None and len(ens_predictor.models) >= 2)
+        else base_model
+    )
 
     # 2. Piyasa Taraması (BIST 30 + Makro Göstergeler)
     try:

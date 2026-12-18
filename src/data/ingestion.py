@@ -147,10 +147,16 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
     new_df = pd.concat(new_data, ignore_index=True)
     new_df.columns = [c.lower() for c in new_df.columns]
     new_df.rename(columns={"date": "Date"}, inplace=True)
-    new_df["Date"] = pd.to_datetime(new_df["Date"]).dt.strftime("%Y-%m-%d")
+    canonical_cols = ["Date", "close", "high", "low", "open", "volume", "ticker"]
+    new_df = new_df[[c for c in canonical_cols if c in new_df.columns]]
+    if "Date" in new_df.columns and not new_df.empty:
+        new_df["Date"] = pd.to_datetime(new_df["Date"]).dt.strftime("%Y-%m-%d")
     price_cols = [c for c in ("open", "high", "low", "close") if c in new_df.columns]
     if price_cols:
         new_df = new_df.dropna(subset=price_cols)
+    if new_df.empty:
+        print("Yeni geçerli fiyat satırı bulunamadı, mevcut veri seti korundu.")
+        return existing_df
     if "volume" in new_df.columns:
         new_df["volume"] = new_df["volume"].fillna(0.0)
 
@@ -182,8 +188,10 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
         if rebuilt_frames:
             new_df = pd.concat([new_df] + rebuilt_frames, ignore_index=True)
 
-    # Mevcut veriyi ve yeni veriyi birleştir
-    combined_df = pd.concat([existing_df, new_df], ignore_index=True)
+    # Mevcut veriyi ve yeni veriyi yalnızca kanonik OHLCV sütunlarıyla birleştir
+    existing_clean = existing_df[[c for c in canonical_cols if c in existing_df.columns]]
+    new_clean = new_df[[c for c in canonical_cols if c in new_df.columns]]
+    combined_df = pd.concat([existing_clean, new_clean], ignore_index=True)
     if price_cols:
         combined_df = combined_df.dropna(subset=price_cols)
     if "volume" in combined_df.columns:

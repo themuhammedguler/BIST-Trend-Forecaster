@@ -47,3 +47,26 @@ def test_compute_reliability_curve_returns_bins_and_ece():
     empty_df, empty_ece = calibration.compute_reliability_curve(np.array([]), np.array([]))
     assert empty_df.empty
     assert empty_ece == pytest.approx(0.0)
+
+
+def test_temperature_scaler_preserves_boundary_and_lowers_logloss():
+    from sklearn.metrics import log_loss
+
+    rng = np.random.default_rng(7)
+    n = 600
+    true_p = rng.uniform(0.38, 0.62, n)
+    y = (rng.uniform(0.0, 1.0, n) < true_p).astype(int)
+    raw_logits = np.log(true_p / (1.0 - true_p)) * 3.0
+    raw_p = 1.0 / (1.0 + np.exp(-raw_logits))
+
+    scaler = calibration.TemperatureScaler(bounds=(0.8, 2.5)).fit(raw_p[:400], y[:400])
+    assert scaler.temperature > 1.0
+
+    cal_p = scaler.predict_proba(raw_p[400:])
+    # Tek parametreli sıcaklık ölçekleme 0.50 karar sınırını kesin olarak korumalı
+    np.testing.assert_array_equal(cal_p >= 0.5, raw_p[400:] >= 0.5)
+    assert log_loss(y[400:], cal_p) < log_loss(y[400:], raw_p[400:])
+
+    # Serileştirme round-trip
+    restored = calibration.TemperatureScaler.from_dict(scaler.to_dict())
+    assert restored.temperature == pytest.approx(scaler.temperature, abs=1e-4)
