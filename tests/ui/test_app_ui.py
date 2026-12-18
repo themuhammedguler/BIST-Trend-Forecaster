@@ -696,11 +696,11 @@ def test_app_renders_fundamental_summary_in_quant_and_sidebar_chatbot_link(patch
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
 
-    # Sol menünün en altında harici Chatbot link butonu olmalı (aktif hisse URL'sini taşımalı)
-    sidebar_links = at.sidebar.get("link_button")
-    assert len(sidebar_links) == 1
-    assert "Finans Chatbot'umuza Git" in sidebar_links[0].proto.label
-    assert "ticker=AKBNK" in sidebar_links[0].proto.url
+    # Sol menünün en altında özel HTML Chatbot CTA butonu olmalı (aktif hisse URL'sini taşımalı)
+    sidebar_html = "\n".join(m.value for m in at.sidebar.markdown)
+    assert "sidebar-chatbot-cta" in sidebar_html
+    assert "Finans Chatbot'umuza Git" in sidebar_html
+    assert "ticker=AKBNK" in sidebar_html
 
     # Kaldırılan kartlar artık yan menüde yer almamalı
     assert not any(b.key == "nav_card_fundamental" for b in at.sidebar.button)

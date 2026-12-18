@@ -238,52 +238,52 @@ st.markdown(
         color: {palette.TEXT_PRIMARY} !important;
     }}
 
-    /* Sol Menü Altı: Kompakt, Canlı Peacock Teal Finans Chatbot Butonu */
-    div[data-testid="stSidebar"] [data-testid="stLinkButton"] {{
+    /* Sol Menü Altı: Özel HTML Kompakt & Canlı Peacock Teal Chatbot Butonu */
+    a.sidebar-chatbot-cta,
+    a.sidebar-chatbot-cta:link,
+    a.sidebar-chatbot-cta:visited {{
         display: flex !important;
+        align-items: center !important;
         justify-content: center !important;
-        margin-top: 2px !important;
-    }}
-
-    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a,
-    div[data-testid="stSidebar"] a[data-testid^="stBaseLinkButton"] {{
+        gap: 6px !important;
+        width: 100% !important;
+        padding: 8px 12px !important;
+        border-radius: 8px !important;
         background: linear-gradient(
             135deg,
-            {palette.ACCENT_PEACOCK} 0%,
-            #3D7E85 100%
+            #1F5B63 0%,
+            #2D7D85 100%
         ) !important;
         border: 1px solid {palette.ACCENT_PEACOCK_LIGHT} !important;
-        border-radius: 8px !important;
-        min-height: 32px !important;
-        height: 32px !important;
-        padding: 4px 14px !important;
-        width: auto !important;
-        color: {palette.BG_CANVAS} !important;
-        box-shadow: 0 3px 12px rgba(91, 154, 160, 0.38) !important;
-        text-decoration: none !important;
-        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    }}
-
-    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a p,
-    div[data-testid="stSidebar"] a[data-testid^="stBaseLinkButton"] p {{
-        color: {palette.BG_CANVAS} !important;
-        font-size: 0.78rem !important;
+        color: #F7F3EC !important;
+        font-size: 0.81rem !important;
         font-weight: 700 !important;
-        letter-spacing: 0.2px !important;
-        margin: 0 !important;
-        line-height: 1.2 !important;
+        letter-spacing: 0.25px !important;
+        text-decoration: none !important;
+        box-shadow: 0 3px 12px rgba(91, 154, 160, 0.30) !important;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        box-sizing: border-box !important;
     }}
 
-    div[data-testid="stSidebar"] [data-testid="stLinkButton"] a:hover,
-    div[data-testid="stSidebar"] a[data-testid^="stBaseLinkButton"]:hover {{
+    a.sidebar-chatbot-cta:hover,
+    a.sidebar-chatbot-cta:active {{
         background: linear-gradient(
             135deg,
-            {palette.ACCENT_PEACOCK_LIGHT} 0%,
-            {palette.ACCENT_PEACOCK} 100%
+            #2B7680 0%,
+            #4298A0 100%
         ) !important;
-        border-color: {palette.TEXT_PRIMARY} !important;
-        box-shadow: 0 5px 16px rgba(130, 188, 194, 0.50) !important;
+        border-color: #B4E2E6 !important;
+        color: #FFFFFF !important;
+        box-shadow: 0 6px 18px rgba(91, 154, 160, 0.48) !important;
         transform: translateY(-1px) !important;
+        text-decoration: none !important;
+    }}
+
+    a.sidebar-chatbot-cta .cta-arrow {{
+        color: {palette.ACCENT_OCHRE_LIGHT} !important;
+        font-weight: 800 !important;
+        font-size: 0.88rem !important;
+        line-height: 1 !important;
     }}
     </style>
     """,
@@ -409,14 +409,12 @@ st.sidebar.markdown(
     unsafe_allow_html=True,
 )
 chatbot_url = fundamental_rag.build_chatbot_deeplink(selected_ticker)
-st.sidebar.link_button(
-    "Finans Chatbot'umuza Git ↗",
-    url=chatbot_url,
-    width="content",
-    help=(
-        "Seçili hissenin KAP raporları, bilanço ve dipnotlarını inceleyen "
-        "Financial Analyst ChatBot uygulamasını yeni sekmede açar."
-    ),
+st.sidebar.markdown(
+    f'<a href="{chatbot_url}" target="_blank" rel="noopener noreferrer" '
+    f'class="sidebar-chatbot-cta" '
+    f'title="Seçili hissenin KAP raporları ve bilançosu için Financial Analyst ChatBot">'
+    f'Finans Chatbot\'umuza Git <span class="cta-arrow">↗</span></a>',
+    unsafe_allow_html=True,
 )
 
 selected_view = st.session_state["sidebar_analysis_view"]
