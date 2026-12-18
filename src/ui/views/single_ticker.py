@@ -436,12 +436,40 @@ def render_single_ticker_tab(
                 signal_box(f"%{effective_prob * 100:.1f} Olasılıkla Yükseliş")
 
             if live_q is not None:
-                q_info = (
-                    f"**Canlı Seans Fiyatı:** `{live_q.last_price:.2f} TL` "
-                    f"({live_q.change_pct:+.2f}%) &nbsp;|&nbsp; **Gün İçi:** `{live_q.low:.2f} — "
-                    f"{live_q.high:.2f} TL` &nbsp;|&nbsp; **Hacim:** `{live_q.volume:,.0f}`"
+                pct_color = palette.BULL_LIGHT if live_q.change_pct >= 0 else palette.BEAR_LIGHT
+                pct_bg = palette.BG_BULL_TINT if live_q.change_pct >= 0 else palette.BG_BEAR_TINT
+                pct_border = palette.BULL_DEEP if live_q.change_pct >= 0 else palette.BEAR_DEEP
+                pill_style = (
+                    f"background: {palette.BG_ELEVATED}; color: {palette.TEXT_PRIMARY}; "
+                    f"border: 1px solid {palette.BORDER_SUBTLE}; border-radius: 5px; "
+                    "padding: 2px 8px; font-weight: 700; font-family: monospace;"
                 )
-                st.caption(q_info)
+                bar_style = (
+                    f"background: {palette.BG_SURFACE}; border: 1px solid {palette.BORDER_SUBTLE}; "
+                    f"border-left: 3px solid {palette.ACCENT_PEACOCK}; border-radius: 8px; "
+                    "padding: 9px 14px; margin: 6px 0 12px 0; display: flex; "
+                    "flex-wrap: wrap; align-items: center; gap: 14px; "
+                    f"font-size: 0.86rem; color: {palette.TEXT_SECONDARY};"
+                )
+                q_html = (
+                    f'<div style="{bar_style}">'
+                    f'<span><strong style="color: {palette.TEXT_PRIMARY};">'
+                    f"Canlı Seans Fiyatı:</strong> "
+                    f'<span style="{pill_style}">{live_q.last_price:.2f} TL</span> '
+                    f'<span style="background: {pct_bg}; color: {pct_color}; '
+                    f"border: 1px solid {pct_border}; border-radius: 5px; padding: 2px 7px; "
+                    f'font-weight: 700; font-size: 0.82rem;">'
+                    f"{live_q.change_pct:+.2f}%</span></span>"
+                    f'<span style="color: {palette.BORDER_SUBTLE};">|</span>'
+                    f'<span><strong style="color: {palette.TEXT_PRIMARY};">Gün İçi:</strong> '
+                    f'<span style="{pill_style}">'
+                    f"{live_q.low:.2f} — {live_q.high:.2f} TL</span></span>"
+                    f'<span style="color: {palette.BORDER_SUBTLE};">|</span>'
+                    f'<span><strong style="color: {palette.TEXT_PRIMARY};">Hacim:</strong> '
+                    f'<span style="{pill_style}">{live_q.volume:,.0f}</span></span>'
+                    f"</div>"
+                )
+                st.markdown(q_html, unsafe_allow_html=True)
 
             render_risk_shock_banner(input_data, full_df, prob=float(prob), signal_int=signal_int)
         else:

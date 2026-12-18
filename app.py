@@ -148,6 +148,32 @@ st.markdown(
         border-radius: 10px !important;
     }}
 
+    /* Caption & Satır İçi Kod Etiketleri: Streamlit'in %60 sönük opaklığını kaldır */
+    [data-testid="stCaptionContainer"],
+    [data-testid="stCaptionContainer"] p,
+    .stCaption {{
+        opacity: 1 !important;
+        color: {palette.TEXT_SECONDARY} !important;
+        font-size: 0.85rem !important;
+        line-height: 1.45 !important;
+    }}
+
+    [data-testid="stCaptionContainer"] strong,
+    [data-testid="stCaptionContainer"] b {{
+        color: {palette.TEXT_PRIMARY} !important;
+    }}
+
+    [data-testid="stCaptionContainer"] code,
+    [data-testid="stMarkdownContainer"] code {{
+        opacity: 1 !important;
+        color: {palette.ACCENT_OCHRE_LIGHT} !important;
+        background-color: rgba(31, 43, 55, 0.94) !important;
+        border: 1px solid {palette.BORDER_SUBTLE} !important;
+        padding: 1px 6px !important;
+        border-radius: 5px !important;
+        font-weight: 700 !important;
+    }}
+
     /* Sinyal & Strateji Ayarları Slider Renk Özelleştirmesi (Celadon Jade) */
     div[data-testid="stSlider"] div[data-testid="stSliderThumbValue"],
     div[data-baseweb="slider"] [data-testid="stSliderThumbValue"],
