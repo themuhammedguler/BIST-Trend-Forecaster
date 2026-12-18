@@ -176,10 +176,22 @@ def train_model(
     ):
         # 4. Model Tanımlama ve Eğitim (XGBoost / LightGBM / CatBoost / Ensemble)
         df_comparison = None
+        oof_weights: dict[str, float] | None = None
+        oof_temp: float = 1.0
         if model_type == "ensemble":
             print("Çoklu model ve topluluk (XGBoost + LightGBM + CatBoost) eğitiliyor...")
+            oof_weights, oof_temp = ensemble.optimize_ensemble_weights_oof(
+                X_train, y_train, dates_train, half_life_days=half_life_days
+            )
+            print(f"⚖️ OOF Optimal Ağırlıklar: {oof_weights} | Temperature: {oof_temp:.4f}")
             trained_models, df_comparison = ensemble.evaluate_models_comparison(
-                X_train, y_train, X_test, y_test, sample_weight=sample_weight
+                X_train,
+                y_train,
+                X_test,
+                y_test,
+                weights=oof_weights,
+                sample_weight=sample_weight,
+                temperature=oof_temp,
             )
             print("\n📊 Çoklu Model Karşılaştırma Karnesi:")
             print(df_comparison.to_string(index=False))
@@ -276,6 +288,8 @@ def train_model(
                     trained_models,
                     models_dir,
                     comparison_df=df_comparison,
+                    weights=oof_weights,
+                    temperature=oof_temp,
                 )
 
             if hasattr(model, "save_model"):
@@ -311,8 +325,24 @@ def train_model(
             # 7. İsteğe Bağlı: Topluluk (LightGBM + CatBoost + Ensemble) Eğitimi
             if include_ensemble and model_type != "ensemble":
                 print("\nÇoklu model topluluğu (LightGBM + CatBoost + Ensemble) güncelleniyor...")
+                active_xgb_params = params if "params" in locals() else None
+                oof_weights, oof_temp = ensemble.optimize_ensemble_weights_oof(
+                    X_train,
+                    y_train,
+                    dates_train,
+                    xgb_params=active_xgb_params,
+                    half_life_days=half_life_days,
+                )
+                print(f"⚖️ OOF Optimal Ağırlıklar: {oof_weights} | Temperature: {oof_temp:.4f}")
                 trained_models, df_comparison = ensemble.evaluate_models_comparison(
-                    X_train, y_train, X_test, y_test, sample_weight=sample_weight
+                    X_train,
+                    y_train,
+                    X_test,
+                    y_test,
+                    weights=oof_weights,
+                    sample_weight=sample_weight,
+                    xgb_params=active_xgb_params,
+                    temperature=oof_temp,
                 )
                 print("\n📊 Çoklu Model Karşılaştırma Karnesi:")
                 print(df_comparison.to_string(index=False))
@@ -321,10 +351,13 @@ def train_model(
                     remaining_models,
                     models_dir,
                     comparison_df=df_comparison,
+                    weights=oof_weights,
+                    temperature=oof_temp,
                 )
-                ens_meta_file = os.path.join(models_dir, "ensemble_meta.json")
-                if os.path.exists(ens_meta_file):
-                    artifact_paths.append(ens_meta_file)
+                for fname in ("ensemble_meta.json", "ensemble_weights.json"):
+                    fpath = os.path.join(models_dir, fname)
+                    if os.path.exists(fpath):
+                        artifact_paths.append(fpath)
 
             # 8. İsteğe Bağlı: Çoklu Vade (5G ve 20G) Modellerinin Eğitimi
             if include_horizons:

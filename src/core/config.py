@@ -145,7 +145,7 @@ FX_TICKER = "USDTRY=X"
 MACRO_TICKERS = [INDEX_TICKER, FX_TICKER]
 
 # Modelin girdi olarak kullandığı teknik göstergeler, rejim ve takvim öznitelikleri
-# (Single Source of Truth - 24 Feature, v4.0 enflasyon-bağımsız rejim katmanı dahil)
+# (Single Source of Truth - 24 Feature, v4.0/v4.1 enflasyon-bağımsız rejim katmanı dahil)
 FEATURES = [
     "rsi",
     "macd",

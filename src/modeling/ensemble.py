@@ -14,6 +14,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, log_loss, roc_auc_score
 
+from src.modeling import calibration
+from src.modeling import tune as tune_module
+
 logger = logging.getLogger(__name__)
 
 
@@ -22,13 +25,14 @@ def build_xgb_classifier(params: dict[str, Any] | None = None) -> Any:
     import xgboost as xgb
 
     default_params = {
-        "n_estimators": 200,
-        "max_depth": 4,
-        "min_child_weight": 10,
-        "reg_lambda": 2.0,
-        "learning_rate": 0.03,
-        "subsample": 0.8,
-        "colsample_bytree": 0.8,
+        "n_estimators": 260,
+        "max_depth": 3,
+        "min_child_weight": 35,
+        "reg_lambda": 8.0,
+        "reg_alpha": 1.5,
+        "learning_rate": 0.02,
+        "subsample": 0.75,
+        "colsample_bytree": 0.7,
         "random_state": 42,
         "eval_metric": "logloss",
     }
@@ -38,16 +42,20 @@ def build_xgb_classifier(params: dict[str, Any] | None = None) -> Any:
 
 
 def build_lgbm_classifier(params: dict[str, Any] | None = None) -> Any:
-    """LightGBM LGBMClassifier örneği oluşturur."""
+    """LightGBM LGBMClassifier örneği oluşturur (v4.1 düzenli hiperparametreler)."""
     import lightgbm as lgb
 
     default_params = {
-        "n_estimators": 200,
-        "max_depth": 6,
-        "num_leaves": 31,
-        "learning_rate": 0.03,
-        "subsample": 0.8,
-        "colsample_bytree": 0.8,
+        "n_estimators": 260,
+        "max_depth": 4,
+        "num_leaves": 12,
+        "min_child_samples": 80,
+        "reg_lambda": 8.0,
+        "reg_alpha": 1.5,
+        "learning_rate": 0.02,
+        "subsample": 0.75,
+        "subsample_freq": 1,
+        "colsample_bytree": 0.7,
         "random_state": 42,
         "verbose": -1,
     }
@@ -57,13 +65,14 @@ def build_lgbm_classifier(params: dict[str, Any] | None = None) -> Any:
 
 
 def build_catboost_classifier(params: dict[str, Any] | None = None) -> Any:
-    """CatBoostClassifier örneği oluşturur."""
+    """CatBoostClassifier örneği oluşturur (v4.1 sığ düzenli ağaçlar)."""
     from catboost import CatBoostClassifier
 
     default_params = {
-        "iterations": 150,
+        "iterations": 180,
         "depth": 3,
         "learning_rate": 0.03,
+        "l2_leaf_reg": 8.0,
         "random_seed": 42,
         "verbose": 0,
     }
@@ -79,8 +88,11 @@ class EnsemblePredictor:
         self,
         models: dict[str, Any],
         weights: dict[str, float] | None = None,
+        temperature: float = 1.0,
     ):
         self.models = models
+        self.temperature = float(temperature)
+        self._scaler = calibration.TemperatureScaler(temperature=self.temperature)
         if weights is None:
             # Varsayılan eşit ağırlıklar
             n = max(1, len(models))
@@ -93,7 +105,7 @@ class EnsemblePredictor:
             )
 
     def predict_proba(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
-        """Her modelin sınıf olasılıklarını ağırlıklı ortalama ile birleştirir."""
+        """Model olasılıklarını ağırlıklı ortalama ve sıcaklık ölçekleme ile birleştirir."""
         try:
             from src.data import features as feat_mod
         except ImportError:
@@ -114,6 +126,8 @@ class EnsemblePredictor:
 
         if total_w > 0 and abs(total_w - 1.0) > 1e-6:
             combined_prob_1 = combined_prob_1 / total_w
+        if abs(self.temperature - 1.0) >= 1e-6:
+            combined_prob_1 = self._scaler.predict_proba(combined_prob_1)
         combined_prob_0 = 1.0 - combined_prob_1
         return np.column_stack([combined_prob_0, combined_prob_1])
 
@@ -142,7 +156,10 @@ class EnsemblePredictor:
             votes[name] = round(p1, 4)
             weighted_sum += w * p1
             total_w += w
-        votes["ensemble"] = round(weighted_sum / total_w, 4) if total_w > 0 else 0.5
+        raw_ens = weighted_sum / total_w if total_w > 0 else 0.5
+        if abs(self.temperature - 1.0) >= 1e-6:
+            raw_ens = float(self._scaler.predict_proba(np.array([raw_ens]))[0])
+        votes["ensemble"] = round(raw_ens, 4)
         return votes
 
 
@@ -220,9 +237,112 @@ def load_ensemble_predictor(
     if not loaded:
         return None
 
-    default_w = weights or {"xgboost": 0.50, "lightgbm": 0.30, "catboost": 0.20}
+    learned_w: dict[str, float] | None = None
+    learned_temp = 1.0
+    weights_path = os.path.join(target_dir, "ensemble_weights.json")
+    if os.path.exists(weights_path):
+        try:
+            import json
+
+            with open(weights_path, "r", encoding="utf-8") as f:
+                w_payload = json.load(f)
+            if isinstance(w_payload, dict):
+                if isinstance(w_payload.get("weights"), dict):
+                    learned_w = {k: float(v) for k, v in w_payload["weights"].items()}
+                if "temperature" in w_payload:
+                    learned_temp = float(w_payload["temperature"])
+        except Exception as exc:
+            logger.debug("ensemble_weights.json okunamadı, varsayılan kullanılacak: %s", exc)
+
+    default_w = weights or learned_w or {"xgboost": 0.40, "lightgbm": 0.30, "catboost": 0.30}
     active_w = {k: default_w.get(k, 1.0) for k in loaded}
-    return EnsemblePredictor(loaded, active_w)
+    return EnsemblePredictor(loaded, active_w, temperature=learned_temp)
+
+
+def optimize_ensemble_weights_oof(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    dates_train: pd.Series,
+    xgb_params: dict[str, Any] | None = None,
+    half_life_days: float | None = None,
+    n_splits: int = 3,
+    weight_bounds: tuple[float, float] = (0.20, 0.50),
+    diversity_l2: float = 0.01,
+) -> tuple[dict[str, float], float]:
+    """Eğitim verisi içinde strict Out-of-Fold (OOF) walk-forward katları ile
+    çeşitlilik-kısıtlı optimal topluluk ağırlıklarını (ROC-AUC + LogLoss dengesi)
+    ve Temperature Scaling katsayısını öğrenir (test setinden sıfır sızıntı).
+    """
+    names = ("xgboost", "lightgbm", "catboost")
+    try:
+        folds = list(tune_module.time_series_folds(dates_train, n_splits=n_splits))
+    except ValueError:
+        return {"xgboost": 0.40, "lightgbm": 0.35, "catboost": 0.25}, 1.0
+
+    dates_s = pd.Series(dates_train).reset_index(drop=True)
+    oof_probs: dict[str, list[np.ndarray]] = {k: [] for k in names}
+    oof_y: list[np.ndarray] = []
+
+    for train_idx, val_idx in folds:
+        sw_f = (
+            tune_module.compute_time_decay_weights(dates_s.iloc[train_idx], half_life_days)
+            if half_life_days and half_life_days > 0
+            else None
+        )
+        fold_models = {
+            "xgboost": build_xgb_classifier(xgb_params),
+            "lightgbm": build_lgbm_classifier(),
+            "catboost": build_catboost_classifier(),
+        }
+        for m_name, m_obj in fold_models.items():
+            if sw_f is not None:
+                m_obj.fit(X_train.iloc[train_idx], y_train.iloc[train_idx], sample_weight=sw_f)
+            else:
+                m_obj.fit(X_train.iloc[train_idx], y_train.iloc[train_idx])
+            oof_probs[m_name].append(m_obj.predict_proba(X_train.iloc[val_idx])[:, 1])
+        oof_y.append(y_train.iloc[val_idx].to_numpy())
+
+    y_all = np.concatenate(oof_y)
+    if len(y_all) < 20 or len(np.unique(y_all)) < 2:
+        return {"xgboost": 0.40, "lightgbm": 0.35, "catboost": 0.25}, 1.0
+
+    oof_mat = np.column_stack([np.concatenate(oof_probs[k]) for k in names])
+    # Her alt modelin OOF olasılığını kendi sıcaklığıyla kalibre ederek çekingen
+    # modelin (örn. 0.50 civarına sıkışan) salt LogLoss üzerinden haksız ağırlık
+    # kapmasını engelle; ağırlıkları sıralama gücü (ROC-AUC) + LogLoss dengesiyle bul.
+    cal_cols = []
+    for i in range(len(names)):
+        sc_i = calibration.TemperatureScaler(bounds=(0.6, 2.5)).fit(oof_mat[:, i], y_all)
+        cal_cols.append(sc_i.predict_proba(oof_mat[:, i]))
+    oof_cal_mat = np.column_stack(cal_cols)
+    uniform = np.full(len(names), 1.0 / len(names))
+
+    # Basit ve kararlı grid + SLSQP hibrit araması (ROC-AUC pürüzlü olduğu için)
+    best_w = uniform.copy()
+    best_obj = float("inf")
+    grid_vals = np.linspace(weight_bounds[0], weight_bounds[1], 13)
+    for w0 in grid_vals:
+        for w1 in grid_vals:
+            w2 = 1.0 - w0 - w1
+            if w2 < weight_bounds[0] - 1e-9 or w2 > weight_bounds[1] + 1e-9:
+                continue
+            w = np.array([w0, w1, max(0.0, w2)], dtype=float)
+            w /= w.sum()
+            p = np.clip(oof_cal_mat @ w, 1e-6, 1.0 - 1e-6)
+            score = (
+                float(log_loss(y_all, p))
+                - 0.35 * float(roc_auc_score(y_all, p))
+                + float(diversity_l2) * float(np.sum((w - uniform) ** 2))
+            )
+            if score < best_obj:
+                best_obj = score
+                best_w = w
+
+    weights_dict = {k: round(float(v), 4) for k, v in zip(names, best_w)}
+
+    oof_ens = np.clip(oof_mat @ best_w, 1e-6, 1.0 - 1e-6)
+    scaler = calibration.TemperatureScaler(bounds=(0.8, 1.35)).fit(oof_ens, y_all)
+    return weights_dict, round(float(scaler.temperature), 4)
 
 
 def evaluate_models_comparison(
@@ -232,10 +352,12 @@ def evaluate_models_comparison(
     y_test: pd.Series,
     weights: dict[str, float] | None = None,
     sample_weight: np.ndarray | None = None,
+    xgb_params: dict[str, Any] | None = None,
+    temperature: float = 1.0,
 ) -> tuple[dict[str, Any], pd.DataFrame]:
     """XGBoost, LightGBM ve CatBoost modellerini eğitip karşılaştırma tablosu üretir."""
     models: dict[str, Any] = {
-        "XGBoost": build_xgb_classifier(),
+        "XGBoost": build_xgb_classifier(xgb_params),
         "LightGBM": build_lgbm_classifier(),
         "CatBoost": build_catboost_classifier(),
     }
@@ -269,9 +391,9 @@ def evaluate_models_comparison(
             }
         )
 
-    # Topluluk Modeli
-    ensemble_weights = weights or {"xgboost": 0.50, "lightgbm": 0.30, "catboost": 0.20}
-    ensemble = EnsemblePredictor(trained_models, ensemble_weights)
+    # Topluluk Modeli (öğrenilen ağırlık + sıcaklık kalibrasyonu)
+    ensemble_weights = weights or {"xgboost": 0.40, "lightgbm": 0.30, "catboost": 0.30}
+    ensemble = EnsemblePredictor(trained_models, ensemble_weights, temperature=temperature)
     ens_proba = ensemble.predict_proba(X_test)[:, 1]
     ens_preds = (ens_proba >= 0.5).astype(int)
 
@@ -298,8 +420,10 @@ def save_ensemble_models(
     trained_models: dict[str, Any],
     models_dir: str,
     comparison_df: pd.DataFrame | None = None,
+    weights: dict[str, float] | None = None,
+    temperature: float | None = None,
 ) -> None:
-    """Eğitilen modelleri (XGBoost, LightGBM, CatBoost) ve karşılaştırma özetini kaydeder."""
+    """Eğitilen modelleri (XGBoost, LightGBM, CatBoost), OOF ağırlıklarını ve özetini kaydeder."""
     import json
     import os
 
@@ -327,3 +451,12 @@ def save_ensemble_models(
         meta_path = os.path.join(models_dir, "ensemble_meta.json")
         with open(meta_path, "w", encoding="utf-8") as f:
             json.dump(comparison_df.to_dict(orient="records"), f, indent=2, ensure_ascii=False)
+
+    if weights is not None or temperature is not None:
+        weights_path = os.path.join(models_dir, "ensemble_weights.json")
+        payload = {
+            "weights": weights or {"xgboost": 0.40, "lightgbm": 0.30, "catboost": 0.30},
+            "temperature": round(float(temperature if temperature is not None else 1.0), 4),
+        }
+        with open(weights_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, ensure_ascii=False)

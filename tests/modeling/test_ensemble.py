@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.modeling import ensemble
 
@@ -94,3 +95,29 @@ def test_save_ensemble_models(tmp_path):
     votes = loaded_ens.predict_model_votes(X_test.iloc[[0]])
     assert {"xgboost", "lightgbm", "catboost", "ensemble"} <= set(votes.keys())
     assert all(0.0 <= v <= 1.0 for v in votes.values())
+
+
+def test_ensemble_weights_and_temperature_roundtrip(tmp_path):
+    """save_ensemble_models ve load_ensemble_predictor öğrenilen ağırlık + sıcaklığı korumalı."""
+    rng = np.random.default_rng(99)
+    X = pd.DataFrame(rng.normal(size=(120, 4)), columns=["f1", "f2", "f3", "f4"])
+    y = pd.Series((X["f1"] + rng.normal(scale=0.5, size=120) > 0).astype(int))
+    dates = pd.Series(pd.bdate_range("2025-01-01", periods=120))
+
+    weights, temp = ensemble.optimize_ensemble_weights_oof(X, y, dates, n_splits=2)
+    assert set(weights.keys()) == {"xgboost", "lightgbm", "catboost"}
+    assert sum(weights.values()) == pytest.approx(1.0, abs=1e-3)
+    assert 0.8 <= temp <= 1.35
+
+    trained, cmp_df = ensemble.evaluate_models_comparison(
+        X.iloc[:90], y.iloc[:90], X.iloc[90:], y.iloc[90:], weights=weights, temperature=temp
+    )
+    ensemble.save_ensemble_models(
+        trained, str(tmp_path), comparison_df=cmp_df, weights=weights, temperature=temp
+    )
+
+    loaded = ensemble.load_ensemble_predictor(models_dir=str(tmp_path))
+    assert loaded is not None
+    assert loaded.temperature == pytest.approx(temp, abs=1e-4)
+    for k, v in weights.items():
+        assert loaded.weights[k] == pytest.approx(v, abs=1e-3)

@@ -12,19 +12,20 @@ except ImportError:
     from src.mlops import mlflow_tracking
     from src.modeling import metrics
 
-# model_train.py'deki v4.0 düzenlileştirilmiş parametreler (24 öznitelik + time-decay için kalibre)
+# model_train.py'deki v4.1 düzenlileştirilmiş parametreler (24 öznitelik + time-decay için kalibre)
 DEFAULT_PARAMS = {
-    "n_estimators": 200,
-    "learning_rate": 0.03,
-    "max_depth": 4,
-    "min_child_weight": 10,
-    "reg_lambda": 2.0,
-    "subsample": 0.8,
-    "colsample_bytree": 0.8,
+    "n_estimators": 260,
+    "learning_rate": 0.02,
+    "max_depth": 3,
+    "min_child_weight": 35,
+    "reg_lambda": 8.0,
+    "reg_alpha": 1.5,
+    "subsample": 0.75,
+    "colsample_bytree": 0.7,
 }
 
-# Optuna'nın maksimize edebileceği CV metrikleri (metrics.evaluate anahtarları)
-METRICS = ("accuracy", "balanced_accuracy", "roc_auc")
+# Optuna'nın maksimize edebileceği CV metrikleri ('composite' = 0.5*roc_auc + 0.5*balanced_accuracy)
+METRICS = ("accuracy", "balanced_accuracy", "roc_auc", "composite")
 
 # XGBoost'a her denemede sabit geçilen parametreler
 FIXED_PARAMS = {
@@ -35,16 +36,17 @@ FIXED_PARAMS = {
 
 
 def suggest_params(trial):
-    """Bir Optuna denemesi için XGBoost hiperparametre önerir."""
+    """Optuna denemesi için finansal zaman serisine uygun düzenli XGBoost parametreleri."""
     return {
-        "n_estimators": trial.suggest_int("n_estimators", 50, 500),
-        "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.3, log=True),
-        "max_depth": trial.suggest_int("max_depth", 2, 10),
-        "min_child_weight": trial.suggest_int("min_child_weight", 1, 20),
-        "subsample": trial.suggest_float("subsample", 0.5, 1.0),
-        "colsample_bytree": trial.suggest_float("colsample_bytree", 0.5, 1.0),
-        "gamma": trial.suggest_float("gamma", 0.0, 5.0),
-        "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 10.0, log=True),
+        "n_estimators": trial.suggest_int("n_estimators", 150, 360),
+        "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.04, log=True),
+        "max_depth": trial.suggest_int("max_depth", 2, 5),
+        "min_child_weight": trial.suggest_int("min_child_weight", 15, 60),
+        "subsample": trial.suggest_float("subsample", 0.65, 0.90),
+        "colsample_bytree": trial.suggest_float("colsample_bytree", 0.55, 0.85),
+        "gamma": trial.suggest_float("gamma", 0.0, 2.5),
+        "reg_alpha": trial.suggest_float("reg_alpha", 0.5, 5.0),
+        "reg_lambda": trial.suggest_float("reg_lambda", 2.0, 20.0, log=True),
     }
 
 
@@ -135,7 +137,14 @@ def make_objective(
             )
             model.fit(X.iloc[train_idx], y_train, sample_weight=sw)
             proba = model.predict_proba(X.iloc[val_idx])[:, 1]
-            scores.append(metrics.evaluate(y.iloc[val_idx], proba)[metric])
+            eval_res = metrics.evaluate(y.iloc[val_idx], proba)
+            if metric == "composite":
+                auc = eval_res["roc_auc"]
+                bal = eval_res["balanced_accuracy"]
+                fold_score = 0.5 * auc + 0.5 * bal if not np.isnan(auc) else bal
+            else:
+                fold_score = eval_res[metric]
+            scores.append(fold_score)
 
             # Kötü giden denemeleri erkenden buda
             trial.report(float(np.mean(scores)), step)

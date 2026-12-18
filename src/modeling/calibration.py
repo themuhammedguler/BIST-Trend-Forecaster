@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import minimize
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import brier_score_loss
+from sklearn.metrics import brier_score_loss, log_loss
 
 
 def _to_logits(probs: np.ndarray) -> np.ndarray:
@@ -45,6 +46,60 @@ class PlattCalibrator:
             return p
         logits = _to_logits(p).reshape(-1, 1)
         return np.asarray(self._lr.predict_proba(logits)[:, 1], dtype=float)
+
+
+class TemperatureScaler:
+    """Tek parametreli logit Sıcaklık Ölçekleyici (Temperature Scaling).
+
+    Serbest kesim (intercept) eklemediği için 0.50 karar sınırını ve yön
+    doğruluğunu (Accuracy) rejim kayması altında kesin olarak korurken,
+    aşırı güvenli ağaç olasılıklarını yumuşatarak Log Loss ve Brier skorunu düşürür.
+    """
+
+    def __init__(
+        self,
+        temperature: float = 1.0,
+        bounds: tuple[float, float] = (0.8, 1.35),
+    ) -> None:
+        self.temperature = float(temperature)
+        self.bounds = (float(bounds[0]), float(bounds[1]))
+        self._is_fitted = temperature != 1.0
+
+    def fit(self, raw_probs: np.ndarray, y_true: np.ndarray) -> "TemperatureScaler":
+        """Out-of-fold doğrulama olasılıklarında Log Loss'u minimize eden sıcaklığı öğrenir."""
+        y = np.asarray(y_true, dtype=int).ravel()
+        logits = _to_logits(raw_probs)
+        if len(y) < 10 or len(np.unique(y)) < 2:
+            self.temperature = 1.0
+            self._is_fitted = False
+            return self
+
+        def _loss(t_arr: np.ndarray) -> float:
+            t = float(t_arr[0])
+            scaled = 1.0 / (1.0 + np.exp(-logits / t))
+            return float(log_loss(y, np.clip(scaled, 1e-6, 1.0 - 1e-6)))
+
+        res = minimize(_loss, x0=np.array([1.0]), bounds=[self.bounds], method="L-BFGS-B")
+        self.temperature = float(np.clip(res.x[0], self.bounds[0], self.bounds[1]))
+        self._is_fitted = True
+        return self
+
+    def predict_proba(self, raw_probs: np.ndarray) -> np.ndarray:
+        """Ham olasılıkları öğrenilen sıcaklık katsayısıyla ölçekler."""
+        p = np.clip(np.asarray(raw_probs, dtype=float).ravel(), 0.0, 1.0)
+        if abs(self.temperature - 1.0) < 1e-6:
+            return p
+        logits = _to_logits(p)
+        return np.asarray(1.0 / (1.0 + np.exp(-logits / self.temperature)), dtype=float)
+
+    def to_dict(self) -> dict[str, float]:
+        return {"temperature": round(float(self.temperature), 4)}
+
+    @classmethod
+    def from_dict(cls, data: dict | None) -> "TemperatureScaler":
+        if not isinstance(data, dict) or "temperature" not in data:
+            return cls(temperature=1.0)
+        return cls(temperature=float(data["temperature"]))
 
 
 def compute_reliability_curve(
