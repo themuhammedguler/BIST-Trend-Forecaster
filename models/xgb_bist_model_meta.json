@@ -1,16 +1,16 @@
 {
   "version": "1.0",
-  "trained_at": "2026-12-18T21:00:19.774252+00:00",
-  "data_cutoff_date": "2026-01-28",
-  "train_rows": 59088,
+  "trained_at": "2026-12-19T00:08:07.207259+00:00",
+  "data_cutoff_date": "2026-01-29",
+  "train_rows": 59118,
   "test_rows": 6475,
-  "test_accuracy": 0.5449,
+  "test_accuracy": 0.549,
   "metrics": {
-    "accuracy": 0.5449,
-    "balanced_accuracy": 0.5456,
-    "roc_auc": 0.5405,
-    "log_loss": 0.693,
-    "precision": 0.5021
+    "accuracy": 0.549,
+    "balanced_accuracy": 0.5495,
+    "roc_auc": 0.544,
+    "log_loss": 0.6916,
+    "precision": 0.5063
   },
   "features": [
     "rsi",
@@ -39,13 +39,14 @@
     "xu100_trend_20"
   ],
   "best_params": {
-    "n_estimators": 260,
-    "learning_rate": 0.02,
-    "max_depth": 3,
-    "min_child_weight": 35,
-    "reg_lambda": 8.0,
-    "reg_alpha": 1.5,
-    "subsample": 0.75,
-    "colsample_bytree": 0.7
+    "n_estimators": 344,
+    "learning_rate": 0.011305188160404048,
+    "max_depth": 2,
+    "min_child_weight": 17,
+    "subsample": 0.7313325826908161,
+    "colsample_bytree": 0.6666031869068446,
+    "gamma": 0.6783725794347397,
+    "reg_alpha": 4.229318791183682,
+    "reg_lambda": 4.547611147126363
   }
 }
