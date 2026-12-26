@@ -206,5 +206,31 @@
     "mlflow_run_id": null,
     "registered_version": null,
     "timestamp": "2026-12-18T21:00:56.742543+00:00"
+  },
+  {
+    "cutoff_date": "2026-02-04",
+    "model_type": "xgb",
+    "train_rows": 59234,
+    "test_rows": 6479,
+    "promoted": false,
+    "status": "challenger-rejected",
+    "reason": "Challenger (0.5425) Champion'ın (0.5478, tolerans 0.003) gerisinde kaldı (Δ=-0.0053); canlı model korundu.",
+    "accuracy": 0.5434,
+    "balanced_accuracy": 0.5441,
+    "precision": 0.502,
+    "recall": 0.5523,
+    "f1": 0.526,
+    "f1_macro": 0.5428,
+    "roc_auc": 0.5416,
+    "log_loss": 0.6918,
+    "composite_score": 0.5425,
+    "champion_composite": 0.5478,
+    "delta_composite": -0.0053,
+    "ensemble_accuracy": null,
+    "horizon_5d_accuracy": null,
+    "horizon_20d_accuracy": null,
+    "mlflow_run_id": "3cdc39210c364012ab6de8170f340556",
+    "registered_version": "1",
+    "timestamp": "2026-12-26T00:55:49.922727+00:00"
   }
 ]
