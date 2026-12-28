@@ -1,12 +1,12 @@
 {
-  "status": "degraded",
+  "status": "ok",
   "service": "bist-trend-forecaster",
   "version": "4.0.0",
-  "checked_at": "2026-12-25T20:39:03.026930+00:00",
-  "total_latency_ms": 842.0,
-  "data_cutoff_date": "2026-01-28",
-  "train_rows": 59088,
-  "test_rows": 6475,
+  "checked_at": "2026-12-28T23:07:52.164304+00:00",
+  "total_latency_ms": 976.6,
+  "data_cutoff_date": "2026-02-06",
+  "train_rows": 168510,
+  "test_rows": 21979,
   "dependencies": {
     "xgb_primary_1d": "ok",
     "ensemble_3model": "ok",
@@ -14,46 +14,43 @@
     "market_dataset": "ok",
     "feature_pipeline": "ok",
     "audit_ledger": "ok",
-    "concept_drift_14d": "degraded",
-    "external_market_feed": "ok"
+    "concept_drift_14d": "ok"
   },
   "failing_components": [],
-  "degraded_components": [
-    "concept_drift_14d"
-  ],
+  "degraded_components": [],
   "summary": {
     "healthy": 7,
-    "degraded": 1,
+    "degraded": 0,
     "error": 0,
-    "total": 8
+    "total": 7
   },
   "metrics": {
     "healthy_components": 7.0,
-    "degraded_components": 1.0,
+    "degraded_components": 0.0,
     "failing_components": 0.0,
-    "total_components": 8.0,
-    "health_ratio": 0.875,
-    "accuracy": 0.5449,
-    "roc_auc": 0.5405,
-    "hit_rate_14d_pct": 40.37
+    "total_components": 7.0,
+    "health_ratio": 1.0,
+    "accuracy": 0.5464,
+    "roc_auc": 0.5412,
+    "hit_rate_14d_pct": 55.36
   },
   "components": {
     "xgb_primary_1d": {
       "status": "ok",
-      "latency_ms": 14.1,
-      "message": "XGBoost 1G yüklü (24 öznitelik, test_acc=0.5449)",
+      "latency_ms": 101.0,
+      "message": "XGBoost 1G yüklü (24 öznitelik, test_acc=0.5464)",
       "details": {
         "version": "1.0",
         "feature_count": 24,
-        "test_accuracy": 0.5449,
-        "roc_auc": 0.5405,
-        "data_cutoff_date": "2026-01-28",
-        "trained_at": "2026-12-18T21:00:19.774252+00:00"
+        "test_accuracy": 0.5464,
+        "roc_auc": 0.5412,
+        "data_cutoff_date": "2026-02-06",
+        "trained_at": "2026-12-28T23:06:35.087972+00:00"
       }
     },
     "ensemble_3model": {
       "status": "ok",
-      "latency_ms": 55.3,
+      "latency_ms": 119.7,
       "message": "3-Model Ensemble aktif (catboost, lightgbm, xgboost)",
       "details": {
         "loaded_models": [
@@ -63,14 +60,14 @@
         ],
         "weights": {
           "xgboost": 0.3,
-          "lightgbm": 0.25,
-          "catboost": 0.45
+          "lightgbm": 0.2,
+          "catboost": 0.5
         }
       }
     },
     "multi_horizon_models": {
       "status": "ok",
-      "latency_ms": 48.1,
+      "latency_ms": 58.2,
       "message": "Çoklu vade modelleri (5G, 20G) yüklü ve hazır",
       "details": {
         "loaded": [
@@ -81,56 +78,47 @@
     },
     "market_dataset": {
       "status": "ok",
-      "latency_ms": 72.8,
-      "message": "72,464 satır · 30/30 BIST 30 + Makro (son tarih: 2026-12-17)",
+      "latency_ms": 179.4,
+      "message": "201,939 satır · 100/100 BIST 100 + Makro (son tarih: 2026-12-28)",
       "details": {
-        "row_count": 72464,
-        "bist30_covered": 30,
-        "bist30_expected": 30,
+        "row_count": 201939,
+        "bist100_covered": 100,
+        "bist100_expected": 100,
         "has_xu100": true,
         "has_usdtry": true,
-        "latest_date": "2026-12-17"
+        "latest_date": "2026-12-28"
       }
     },
     "feature_pipeline": {
       "status": "ok",
-      "latency_ms": 44.7,
-      "message": "24 öznitelik temiz üretildi (AKBNK.IS)",
+      "latency_ms": 63.2,
+      "message": "24 öznitelik temiz üretildi (AEFES.IS)",
       "details": {
-        "sample_ticker": "AKBNK.IS",
+        "sample_ticker": "AEFES.IS",
         "feature_count": 24
       }
     },
     "audit_ledger": {
       "status": "ok",
-      "latency_ms": 3.7,
-      "message": "1406 kayıt · son tarih 2026-12-25 (0.0s önce)",
+      "latency_ms": 11.4,
+      "message": "1406 kayıt · son tarih 2026-12-25 (74.5s önce)",
       "details": {
         "total_entries": 1406,
         "latest_date": "2026-12-25",
         "latest_created_at": "2026-12-25T20:39:00.959836+00:00",
-        "age_hours": 0.0
+        "age_hours": 74.5
       }
     },
     "concept_drift_14d": {
-      "status": "degraded",
-      "latency_ms": 178.0,
-      "message": "Kavram kayması tespit edildi: 14G isabet %40.37 (< %45)",
-      "details": {
-        "concept_status": "Kavram Kayması",
-        "sample_count": 270,
-        "hit_rate_1d_pct": 40.37,
-        "avg_return_1d_pct": -0.49,
-        "needs_retraining": true
-      }
-    },
-    "external_market_feed": {
       "status": "ok",
-      "latency_ms": 424.7,
-      "message": "Canlı yfinance akışı aktif (XU100.IS: 5 bar)",
+      "latency_ms": 442.9,
+      "message": "14G model isabeti sağlıklı (%55.36, 280 örnek)",
       "details": {
-        "probe_ticker": "XU100.IS",
-        "bars": 5
+        "concept_status": "Sağlıklı",
+        "sample_count": 280,
+        "hit_rate_1d_pct": 55.36,
+        "avg_return_1d_pct": 0.23,
+        "needs_retraining": false
       }
     }
   }

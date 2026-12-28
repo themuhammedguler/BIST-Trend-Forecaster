@@ -1,5 +1,5 @@
 # src/mlops/drift.py
-"""BIST 30 Veri ve Öznitelik Sapması (Data Drift / PSI) İzleme Modülü (#45).
+"""BIST 100 Veri ve Öznitelik Sapması (Data Drift / PSI) İzleme Modülü (#45).
 
 Finansal piyasaların dinamik yapısı nedeniyle modelin eğitildiği dağılım ile canlı
 piyasadaki öznitelik dağılımları zamanla kayabilir. Bu modül, Population Stability Index (PSI)
@@ -371,7 +371,7 @@ def main():
             pass
 
     parser = argparse.ArgumentParser(
-        description="BIST 30 Veri ve Öznitelik Sapması (Data Drift / PSI) İzleme Aracı"
+        description="BIST 100 Veri ve Öznitelik Sapması (Data Drift / PSI) İzleme Aracı"
     )
     parser.add_argument(
         "--data-path",
@@ -420,7 +420,7 @@ def main():
                 fh.write(f"hit_rate_1d_pct={cd['hit_rate_1d_pct'] or ''}\n")
         return
 
-    print("🔍 BIST 30 Veri ve Öznitelik Sapması (Data Drift) Analizi Başlatılıyor...")
+    print("🔍 BIST 100 Veri ve Öznitelik Sapması (Data Drift) Analizi Başlatılıyor...")
     try:
         raw_df = pd.read_csv(args.data_path)
     except Exception as e:

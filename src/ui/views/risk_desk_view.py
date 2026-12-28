@@ -291,11 +291,11 @@ def _render_walk_forward_portfolio_panel(
     threshold: float = config.PROB_THRESHOLD_HIGH,
     cost: float = 0.001,
 ) -> None:
-    """BIST 30 örneklem dışı Walk-Forward Top-K portföy backtesti paneli."""
-    st.markdown("#### BIST 30 Örneklem Dışı Walk-Forward Portföy Backtesti (Top-K vs. XU100)")
+    """BIST 100 örneklem dışı Walk-Forward Top-K portföy backtesti paneli."""
+    st.markdown("#### BIST 100 Örneklem Dışı Walk-Forward Portföy Backtesti (Top-K vs. XU100)")
     st.caption(
         "Yalnızca modelin eğitim kesiminden sonraki örneklem dışı (out-of-sample) günlerde, "
-        "her gün güven eşiğini geçen en yüksek olasılıklı ilk K BIST 30 hissesine maliyetli "
+        "her gün güven eşiğini geçen en yüksek olasılıklı ilk K BIST 100 hissesine maliyetli "
         "(komisyon + kayma) yatırım simülasyonu yürütür."
     )
     pk1, pk2, pk3 = st.columns(3)
@@ -313,12 +313,12 @@ def _render_walk_forward_portfolio_panel(
         )
         / 10000.0
     )
-    if st.button("BIST 30 Portföy Backtestini Çalıştır", key="run_wf_port_btn"):
+    if st.button("BIST 100 Portföy Backtestini Çalıştır", key="run_wf_port_btn"):
         raw_all = get_cached_historical_dataset()
         if raw_all.empty:
-            st.warning("Tarihsel BIST 30 veri seti bulunamadı.")
+            st.warning("Tarihsel BIST 100 veri seti bulunamadı.")
         else:
-            with st.spinner("Örneklem dışı BIST 30 portföy backtesti hesaplanıyor..."):
+            with st.spinner("Örneklem dışı BIST 100 portföy backtesti hesaplanıyor..."):
                 macro_tbl = features.extract_macro_table(raw_all)
                 proc_all = features.add_features(raw_all, drop_incomplete_target=False)
                 meta_info = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
@@ -359,9 +359,9 @@ def _render_walk_forward_portfolio_panel(
                     fig_p.add_trace(
                         go.Scatter(
                             x=port_res.curve.index,
-                            y=port_res.curve["equal_weight_bist30"] * 100,
+                            y=port_res.curve["equal_weight_bist100"] * 100,
                             mode="lines",
-                            name="BIST 30 Eşit Ağırlık",
+                            name="BIST 100 Eşit Ağırlık",
                             line={"color": palette.NEUTRAL_LINE, "dash": "dot"},
                         )
                     )
@@ -391,7 +391,7 @@ def _render_walk_forward_portfolio_panel(
                     pm1.metric(
                         "Portföy Net Getiri",
                         f"%{port_res.strategy['total_return'] * 100:+.2f}",
-                        delta=f"BIST 30 EA: %{ew_ret:+.2f}",
+                        delta=f"BIST 100 EA: %{ew_ret:+.2f}",
                     )
                     ps_s = port_res.strategy["sharpe"]
                     pm2.metric("Portföy Sharpe", f"{ps_s:.2f}" if np.isfinite(ps_s) else "-")
@@ -410,7 +410,7 @@ def render_backtest_lab_section(
     threshold: float = config.PROB_THRESHOLD_HIGH,
     cost: float = 0.001,
 ) -> None:
-    """Güven eşiği taraması, olasılık kalibrasyonu ve BIST 30 Walk-Forward portföy laboratuvarı."""
+    """Güven eşiği taraması, olasılık kalibrasyonu ve BIST 100 Walk-Forward portföy laboratuvarı."""
     st.subheader("Strateji & Portföy Laboratuvarı", anchor=False)
     _render_threshold_and_calibration_panel(model, df_processed, cost=cost)
     st.markdown("---")
@@ -430,7 +430,7 @@ def render_simulation_hub_section(
         [
             "Sanal Portföy (TL)",
             "Makro Şok (Tornado)",
-            "BIST 30 Walk-Forward",
+            "BIST 100 Walk-Forward",
             "Eşik & Kalibrasyon",
         ]
     )

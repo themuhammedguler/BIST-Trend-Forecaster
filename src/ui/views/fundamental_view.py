@@ -447,7 +447,7 @@ def render_macro_shock_section(selected_ticker: str, show_header: bool = True) -
 
 
 def render_peer_comparison_section(selected_ticker: str) -> None:
-    """Seçili hisse ile rakip bir BIST 30 hissesinin DuPont ve Altman Z kıyaslamasını gösterir."""
+    """Seçili hisse ile rakip bir BIST 100 hissesinin DuPont ve Altman Z kıyaslamasını gösterir."""
     st.subheader("Eşler Arası (Peer) Rakip Kıyaslama Matrisi", anchor=False)
     peer_candidates = [
         t.replace(".IS", "") for t in config.TICKERS if t.replace(".IS", "") != selected_ticker

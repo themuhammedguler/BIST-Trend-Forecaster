@@ -59,14 +59,14 @@ def get_prediction_data(ticker):
 
 @st.cache_data(ttl=120, show_spinner=False)
 def get_cached_market_scan(tickers):
-    """Tüm BIST 30 hisselerini 3-model ensemble (yoksa XGBoost) ile canlı (120 sn TTL) tarar."""
+    """Tüm BIST 100 hisselerini 3-model ensemble (yoksa XGBoost) ile canlı (120 sn TTL) tarar."""
     model = load_ensemble_model() or load_model()
     return scanner.scan_market(tickers, model, include_macro=True)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_cached_historical_dataset() -> pd.DataFrame:
-    """Tarihsel BIST 30 veri setini (bist30_combined.csv) önbellekli okur."""
+    """Tarihsel BIST 100 veri setini (bist100_combined.csv) önbellekli okur."""
     if not os.path.exists(config.DATA_PATH):
         return pd.DataFrame()
     return pd.read_csv(config.DATA_PATH)
@@ -74,7 +74,7 @@ def get_cached_historical_dataset() -> pd.DataFrame:
 
 @st.cache_data(ttl=15, show_spinner=False)
 def get_cached_live_market_quotes() -> dict[str, live_market.LiveQuote]:
-    """BIST 30 hisselerinin canlı seans kotasyonlarını tek merkezden (15 sn TTL) tazeler."""
+    """BIST 100 hisselerinin canlı seans kotasyonlarını tek merkezden (15 sn TTL) tazeler."""
     return live_market.fetch_live_quotes()
 
 
@@ -137,7 +137,7 @@ def render_lazy_ticker_header(selected_ticker: str) -> None:
         f'<span style="color: {palette.TEXT_SECONDARY};">Sektör: '
         f'<strong style="color: {palette.ACCENT_OCHRE_LIGHT};">{sector}</strong></span></span>'
         f'<span style="font-size: 0.78rem; color: {palette.TEXT_MUTED};">'
-        f"BIST 30 Kurumsal Analiz</span></div>",
+        f"BIST 100 Kurumsal Analiz</span></div>",
         unsafe_allow_html=True,
     )
 

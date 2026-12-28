@@ -2,8 +2,8 @@
 
 <img src="assets/logo.png" alt="BIST Trend Forecaster Logo" width="120" />
 
-# BIST Trend Forecaster (v4.1)
-### Borsa İstanbul (BIST 30) Yapay Zeka Tabanlı Yön Tahmin, Kantitatif Analiz & MLOps Platformu
+# BIST Trend Forecaster
+### Borsa İstanbul BIST 100 Yapay Zeka Tabanlı Yön Tahmin, Kantitatif Analiz ve MLOps Platformu
 
 [![CI Pipeline](https://img.shields.io/github/actions/workflow/status/themuhammedguler/BIST-Trend-Forecaster/ci.yml?branch=main&label=CI%20Pipeline&logo=github&style=for-the-badge)](https://github.com/themuhammedguler/BIST-Trend-Forecaster/actions)
 [![Unit Tests](https://img.shields.io/badge/Tests-460%2B%20Passed-5FA881?style=for-the-badge&logo=pytest&logoColor=white)](https://github.com/themuhammedguler/BIST-Trend-Forecaster)
@@ -23,7 +23,7 @@
 
 Borsa İstanbul'da yüksek enflasyon ve kur oynaklığı nedeniyle 2018'den 2026'ya hisse fiyat ölçekleri onlarca kat değişmiştir. Bu ortamda klasik makine öğrenimi yaklaşımları üç temel noktada kırılır: rastgele veri bölünmesi geleceği sızdırır (*look-ahead bias*), tekil ağaç modelleri aşırı özgüvenli (yüksek Log Loss) olasılıklar üretir ve üretimde izlenmeyen modeller piyasa rejimi değiştiğinde sessizce bozulur.
 
-**BIST Trend Forecaster**, bu sorunları uçtan uca çözmek için tasarlanmış bir **kantitatif analiz ve kapalı döngü MLOps karar destek platformudur**. BIST 30 hisseleri için **1 günlük, 1 haftalık (5G) ve 1 aylık (20G)** yön olasılıklarını üretir; bu sinyalleri açıklanabilir yapay zeka (TreeSHAP), piyasa şoku koruması, portföy optimizasyonu, temel/KAP analizi ve otomatik model sağlık izleme altyapısıyla tek bir çatı altında birleştirir.
+**BIST Trend Forecaster**, bu sorunları uçtan uca çözmek için tasarlanmış bir **kantitatif analiz ve kapalı döngü MLOps karar destek platformudur**. BIST 100 endeksindeki 100 hisse için **1 günlük, 1 haftalık (5G) ve 1 aylık (20G)** yön olasılıklarını üretir; bu sinyalleri açıklanabilir yapay zeka (TreeSHAP), piyasa şoku koruması, portföy optimizasyonu, temel/KAP analizi ve otomatik model sağlık izleme altyapısıyla tek bir çatı altında birleştirir.
 
 ### Canlı Erişim
 
@@ -38,7 +38,7 @@ Borsa İstanbul'da yüksek enflasyon ve kur oynaklığı nedeniyle 2018'den 2026
 
 ```mermaid
 flowchart LR
-    A["Veri Toplama\n(yfinance BIST 30 + Makro + Canlı Kotasyon)"] --> B["Öznitelik & Veri Kapısı\n(24 Ölçek-Duyarsız Gösterge + Pandera)"]
+    A["Veri Toplama\n(yfinance BIST 100 + Makro + Canlı Kotasyon)"] --> B["Öznitelik & Veri Kapısı\n(24 Ölçek-Duyarsız Gösterge + Pandera)"]
     B --> C["Kalibre 3-Model Topluluk\n(XGBoost · LightGBM · CatBoost · OOF · T=1.35)"]
     C --> D["Karar, Risk & Portföy Motoru\n(TreeSHAP · Risk Guard · Kelly · Markowitz MPT)"]
     D --> E["Kurumsal Web Arayüzü\n(7 Modüler Çalışma Alanı — Streamlit)"]
@@ -50,12 +50,12 @@ flowchart LR
 
 ## Öne Çıkan Yetenekler
 
-- **Çoklu Vade Trend Matrisi (1G / 5G / 20G) ve Konfluans Analizi:** Kısa vadeli gürültüyü orta ve uzun vadeli trendden ayırmak için 1 günlük, 1 haftalık (5 iş günü) ve 1 aylık (20 iş günü) bağımsız modeller çalıştırılır. Her vade için son 20 günlük oynaklıktan türetilen %95 istatistiksel fiyat koridoru ve üç vadenin ortak yönünü sentezleyen konfluans skoru hesaplanır.
-- **Kalibre 3-Model Topluluk Motoru (v4.1):** Tek bir ağaç algoritmasının varyansını azaltmak için XGBoost, LightGBM ve CatBoost modelleri birlikte eğitilir. Eğitim seti içinde ileri yürüyüşlü (*Out-of-Fold*) doğrulamayla çeşitlilik kısıtlı ağırlıklar (`%30 / %25 / %45`) öğrenilir ve 1-parametreli Sıcaklık Ölçekleme (*Temperature Scaling*, `T = 1.35`) uygulanarak `0.50` karar sınırı bozulmadan olasılık kalitesi (Log Loss `0.6919`) iyileştirilir.
-- **BIST 30 Piyasa Fırsat Radarı ve Portföy Optimizasyonu:** Endeksteki 30 hisseyi canlı seans kotasyonlarıyla eş zamanlı tarayarak yükseliş potansiyeli en yüksek ve risk düzeyi en kritik hisseleri ayrıştırır. Sektörel ısı haritası (Treemap), Markowitz Maksimum Sharpe sermaye dağılımı, Kelly pozisyon boyutlandırma ve tarayıcı adresinde kalıcı tutulan kişisel izleme sepetini tek çalışma alanında sunar.
-- **Risk Masası, Piyasa Şoku Kalkanı ve Simülasyon Merkezi:** ADX trend gücü, Pivot destek/direnç, Risk/Ödül (R:R), Fibonacci ve 14 günlük ATR zarar-kes / hedef seviyelerini anlık hesaplar. Endeks veya kur şoklarında `risk_guard` kalkanı alım sinyallerini otomatik nakit korumasına çeker; Simülasyon Merkezi ise TL bazlı Sanal Portföy, Makro Şok Tornado, BIST 30 Walk-Forward ve Eşik/Kalibrasyon analizlerini bir arada yürütür.
+- **Çoklu Vade Trend Matrisi ve Konfluans Analizi:** Kısa vadeli gürültüyü orta ve uzun vadeli trendden ayırmak için 1 günlük, 1 haftalık (5 iş günü) ve 1 aylık (20 iş günü) bağımsız modeller çalıştırılır. Her vade için son 20 günlük oynaklıktan türetilen %95 istatistiksel fiyat koridoru ve üç vadenin ortak yönünü sentezleyen konfluans skoru hesaplanır.
+- **Kalibre 3-Model Topluluk Motoru:** Tek bir ağaç algoritmasının varyansını azaltmak için XGBoost, LightGBM ve CatBoost modelleri BIST 100 verisi üzerinde birlikte eğitilir. Eğitim seti içinde ileri yürüyüşlü (*Out-of-Fold*) doğrulamayla çeşitlilik kısıtlı ağırlıklar (`%30 / %20 / %50`) öğrenilir ve 1-parametreli Sıcaklık Ölçekleme (*Temperature Scaling*, `T = 1.35`) uygulanarak `0.50` karar sınırı bozulmadan olasılık kalitesi (Log Loss `0.6903`) iyileştirilir.
+- **BIST 100 Piyasa Fırsat Radarı ve Portföy Optimizasyonu:** Endeksteki 100 hisseyi canlı seans kotasyonlarıyla eş zamanlı tarayarak yükseliş potansiyeli en yüksek ve risk düzeyi en kritik hisseleri ayrıştırır. Sektörel ısı haritası (Treemap), Markowitz Maksimum Sharpe sermaye dağılımı, Kelly pozisyon boyutlandırma ve tarayıcı adresinde kalıcı tutulan kişisel izleme sepetini tek çalışma alanında sunar.
+- **Risk Masası, Piyasa Şoku Kalkanı ve Simülasyon Merkezi:** ADX trend gücü, Pivot destek/direnç, Risk/Ödül (R:R), Fibonacci ve 14 günlük ATR zarar-kes / hedef seviyelerini anlık hesaplar. Endeks veya kur şoklarında `risk_guard` kalkanı alım sinyallerini otomatik nakit korumasına çeker; Simülasyon Merkezi ise TL bazlı Sanal Portföy, Makro Şok Tornado, BIST 100 Walk-Forward ve Eşik/Kalibrasyon analizlerini bir arada yürütür.
 - **Temel Analiz, KAP Duygu Motoru ve Hibrit Karar:** Teknik model olasılığını yalnızca fiyat hareketleriyle sınırlı bırakmaz; şirketin son KAP bildirimlerini hız sınırlayıcı korumalı Gemini modeliyle (ve yedek haber sınıflandırıcıyla) puanlayarak teknik sinyalle birleştirir. DuPont ROE ayrıştırması, Altman Z-Skoru, DCF değerleme, bilanço özeti ve Eşler Arası (Peer) rakip kıyaslama matrisiyle temel resmi tamamlar.
-- **Açıklanabilir Yapay Zeka (TreeSHAP) ve Kapalı Döngü MLOps:** Her tahminin arkasındaki en etkili 8 göstergeyi TreeSHAP şelale grafiğiyle şeffaf biçimde açıklar. Pandera şema doğrulaması, 8 alt sistemli canlı sağlık teşhisi, PSI veri sapması, 14 günlük gerçekleşen Kavram Kayması izleme (kritik eşikte otomatik Optuna hiperparametre araması), XAI post-mortem kök neden analizi ve FastAPI + ControlCenter entegrasyonuyla modeli üretimde uçtan uca yönetir.
+- **Açıklanabilir Yapay Zeka ve Kapalı Döngü MLOps:** Her tahminin arkasındaki en etkili 8 göstergeyi TreeSHAP şelale grafiğiyle şeffaf biçimde açıklar. Pandera şema doğrulaması, 8 alt sistemli canlı sağlık teşhisi, PSI veri sapması, 14 günlük gerçekleşen Kavram Kayması izleme (kritik eşikte otomatik Optuna hiperparametre araması), XAI post-mortem kök neden analizi ve FastAPI + ControlCenter entegrasyonuyla modeli üretimde uçtan uca yönetir.
 
 ---
 
@@ -63,7 +63,7 @@ flowchart LR
 
 | Karar | Neden? (Çözülen Sorun) | Nasıl Uyguladık? |
 | :--- | :--- | :--- |
-| **Zaman Serisi Kesimi (Temporal Split)** | Rastgele `train_test_split` finansal veride geleceği sızdırır ve yapay yüksek doğruluk üretir. | Tüm hisseler tek bir tarihsel kesim noktasıyla (`get_temporal_split`) ayrılır; test seti (`2026-01-28` sonrası) eğitime ve kalibrasyona hiç dahil edilmez. |
+| **Zaman Serisi Kesimi (Temporal Split)** | Rastgele `train_test_split` finansal veride geleceği sızdırır ve yapay yüksek doğruluk üretir. | Tüm BIST 100 hisseleri tek bir tarihsel kesim noktasıyla (`get_temporal_split`) ayrılır; test seti (`2026-02-06` sonrası) eğitime ve kalibrasyona hiç dahil edilmez. |
 | **Üstel Zaman Ağırlıklı Eğitim (`half_life_days=730`)** | Eski piyasa rejimlerini tamamen atmak örneklem gücünü düşürürken, eşit ağırlık vermek güncel BIST rejimine uyumu yavaşlatır. | Yakın dönem gözlemlere üstel olarak daha fazla ağırlık veren ve ortalaması `1.0`'a normalize edilen zaman sönümleme vektörü kullanılır. |
 | **1-Parametreli Temperature Scaling (`TemperatureScaler`)** | Serbest kesimli Platt kalibrasyonu rejim değişikliğinde `0.50` karar sınırını kaydırarak yön doğruluğunu düşürebilir. | Yalnızca logit ölçeğini ayarlayan tek parametreli sıcaklık ölçekleyici (`T = 1.35`) ile doğruluk korunurken Log Loss ve Brier skoru düşürülür. |
 | **Champion vs. Challenger Terfi Kapısı** | Her haftalık yeniden eğitimde mevcut modeli körlemesine ezmek üretim kalitesini geriletebilir. | Yeni aday model, mevcut canlı şampiyonla aynı örneklem dışı test kesitinde (`0.5 × ROC-AUC + 0.5 × Accuracy`) yarıştırılır; eşiği geçemeyen aday reddedilir ve canlı ağırlıklar korunur. |
@@ -71,34 +71,36 @@ flowchart LR
 
 ---
 
-## Örneklem Dışı Model Performansı (v4.1)
+## Örneklem Dışı Model Performansı
 
-Aşağıdaki metrikler, eğitim ve kalibrasyona hiç dahil edilmemiş **dokunulmamış 2026 örneklem dışı (Out-of-Sample) test kesiti** (`2026-01-28 → 2026-12-15`, `59.088` eğitim / `6.475` test satırı) üzerinde doğrudan ölçülmüştür:
+Aşağıdaki metrikler, eğitim ve kalibrasyona hiç dahil edilmemiş **dokunulmamış 2026 BIST 100 örneklem dışı (Out-of-Sample) test kesiti** (`2026-02-06 → 2026-12-24`, `168.510` eğitim / `21.979` test satırı) üzerinde doğrudan ölçülmüştür:
 
 | Model | Doğruluk (Accuracy) | Dengeli Doğruluk | ROC-AUC | Log Loss | Rol / Not |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **XGBoost (Ana Model)** | `%54.49` | `%54.56` | `0.5405` | `0.6930` | Champion kapısından geçmiş düzenli 1G model (TreeSHAP kaynağı) |
-| **LightGBM (v4.1 Düzenli)** | **`%54.72`** | **`%55.00`** | **`0.5448`** | `0.6945` | Sığ ve yüksek düzenli ağaçlarla en yüksek doğruluk ve ROC-AUC |
-| **CatBoost (Sığ Düzenli)** | `%52.59` | `%52.77` | `0.5354` | `0.6926` | Düşük varyanslı dengeleyici simetrik ağaçlar |
-| **Kalibre Topluluk (Ensemble, `T=1.35`)** | `%53.50` | `%53.67` | `0.5413` | **`0.6919`** | OOF ağırlık (`0.30 / 0.25 / 0.45`) ile en düşük Log Loss (Fırsat Radarı & Günlük Bülten) |
+| **XGBoost (Ana Model)** | **`%54.64`** | **`%54.30`** | **`0.5412`** | **`0.6903`** | Champion kapısından geçmiş düzenli 1G model (TreeSHAP kaynağı) |
+| **LightGBM (Düzenli)** | `%53.63` | `%53.13` | `0.5384` | `0.6916` | Sığ ve yüksek düzenli ağaçlarla topluluk bileşeni |
+| **CatBoost (Sığ Düzenli)** | `%52.85` | `%52.59` | `0.5375` | `0.6911` | Düşük varyanslı dengeleyici simetrik ağaçlar |
+| **Kalibre Topluluk (Ensemble, `T=1.35`)** | `%53.78` | `%53.43` | `0.5391` | **`0.6903`** | OOF ağırlık (`0.30 / 0.20 / 0.50`) ile en düşük Log Loss (Fırsat Radarı & Günlük Bülten) |
 
 ---
 
-## Platform Çalışma Alanları (7 Kurumsal Modül)
+## Platform Çalışma Alanları
 
 | Grup | Çalışma Alanı | Ne Sunar? |
 | :--- | :--- | :--- |
 | **Piyasa & Sinyal** | **Teknik Tahmin & Grafikler** | Canlı seans fiyatı, 1G/5G/20G tahmin matrisi, Hibrit Karar kartı, kilitli mum grafiği, Top-8 TreeSHAP şelalesi ve 6 aylık Backtest. |
-| **Piyasa & Sinyal** | **BIST 30 Fırsat Radarı** | 30 hissenin anlık ensemble taraması, Top 5 fırsat/risk, sektörel ısı haritası (Treemap), Markowitz/Kelly dağılımı ve kalıcı URL izleme sepeti. |
+| **Piyasa & Sinyal** | **BIST 100 Fırsat Radarı** | 100 hissenin anlık ensemble taraması, Top 5 fırsat/risk, sektörel ısı haritası (Treemap), Markowitz/Kelly dağılımı ve kalıcı URL izleme sepeti. |
 | **Piyasa & Sinyal** | **Risk Masası & Teknik Detaylar** | ADX, Golden/Death Cross, Pivot (S1/S2/R1/R2), R:R, Fibonacci, 14G ATR Stop-Loss/Hedef, mum formasyonları, makro göstergeler ve Kelly boyutlandırma. |
 | **Temel & Kantitatif** | **Kantitatif Karne & Rakip Analizi** | DuPont ROE, Altman Z-Skoru, DCF değerleme, temettü güvenliği, bilanço özeti ve Eşler Arası (Peer) rakip kıyaslama matrisi. |
 | **Temel & Kantitatif** | **KAP Haberleri & Duygu Analizi** | Son KAP bildirimleri, hız sınırlayıcı korumalı Gemini duygu/etki puanlaması ve kurumsal haber arşivi. |
-| **Simülasyon & MLOps** | **Simülasyon & Strateji Merkezi** | 4 sekmeli merkez: Sanal Portföy (TL), Makro Şok (Tornado), BIST 30 Örneklem Dışı Walk-Forward ve Eşik/Kalibrasyon taraması. |
+| **Simülasyon & MLOps** | **Simülasyon & Strateji Merkezi** | 4 sekmeli merkez: Sanal Portföy (TL), Makro Şok (Tornado), BIST 100 Örneklem Dışı Walk-Forward ve Eşik/Kalibrasyon taraması. |
 | **Simülasyon & MLOps** | **Model Doğrulama & MLOps** | 3 sekmeli operasyon konsolu: Tahmin Başarı Takibi (XAI Post-Mortem), 8 Bileşenli Sistem Sağlığı & PSI/Kavram Kayması ve Model/Deney Geçmişi. |
 
 ---
 
-## Öznitelik Mühendisliği (24 Gösterge)
+## Öznitelik Mühendisliği
+
+Model, enflasyon ve fiyat ölçeğinden bağımsız **24 teknik, makro ve takvim özniteliği** kullanır:
 
 | Kategori | Göstergeler | Açıklama |
 | :--- | :--- | :--- |
@@ -114,7 +116,7 @@ Aşağıdaki metrikler, eğitim ve kalibrasyona hiç dahil edilmemiş **dokunulm
 
 ## Kurulum ve Çalıştırma
 
-### 1. Yerel Ortam (Streamlit + Opsiyonel FastAPI)
+### 1. Yerel Ortam
 
 ```bash
 git clone https://github.com/themuhammedguler/BIST-Trend-Forecaster.git
@@ -138,7 +140,7 @@ pip install -r requirements-api.txt
 uvicorn api.main:app --host 0.0.0.0 --port 8002
 ```
 
-### 2. Docker Compose (Streamlit + FastAPI)
+### 2. Docker Compose
 
 ```bash
 docker compose up -d --build
@@ -161,7 +163,7 @@ ruff format . --check
 
 ---
 
-## Proje Dizin Yapısı (8 Katmanlı Domain Mimarisi)
+## Proje Dizin Yapısı
 
 ```text
 BIST-TREND-FORECASTER/
@@ -169,7 +171,7 @@ BIST-TREND-FORECASTER/
 ├── api/                         # Bağımsız FastAPI Çıkarım & Telemetri Servisi
 │   ├── main.py                  # /health, /api/v1/observability/summary, /predict, /drift, /metrics
 │   └── schemas.py               # Pydantic v2 yanıt şemaları
-├── data/                        # Veri artefaktları (bist30_combined.csv, prediction_audit.json, system_health.json)
+├── data/                        # Veri artefaktları (bist100_combined.csv, prediction_audit.json, system_health.json)
 ├── models/                      # XGBoost (1G/5G/20G), LightGBM, CatBoost, ensemble_weights.json, meta & plots
 ├── scripts/                     # Operasyon & dağıtım CLI betikleri (sync_hf, notify_controlcenter, keep_alive)
 ├── src/                         # Tek Yönlü Katmanlı Uygulama Paketi

@@ -53,7 +53,7 @@ def build_scanner_payload(clean_tickers: list[str]) -> dict[str, Any]:
         "symbols": {"query": {"types": []}, "tickers": []},
         "columns": ["name", "close", "change", "volume", "high", "low", "open", "Recommend.All"],
         "sort": {"sortBy": "change", "sortOrder": "desc"},
-        "range": [0, max(50, len(clean_tickers))],
+        "range": [0, max(120, len(clean_tickers))],
     }
 
 

@@ -2,7 +2,7 @@
 
 Her iş günü BIST seansı kapandıktan sonra (18:30 TRT / 15:30 UTC):
 1. En güncel seans verilerini toplu olarak çeker.
-2. Tüm BIST 30 hisseleri için yapay zeka modelinden yön tahminlerini üretir.
+2. Tüm BIST 100 hisseleri için yapay zeka modelinden yön tahminlerini üretir.
 3. Tahminleri, giriş fiyatlarını ve sinyalleri prediction_audit.json defterine işler.
 4. Yapılandırılmışsa en güçlü fırsatları çoklu vade konsensüsüyle e-posta bülteni olarak iletir.
 """
@@ -140,7 +140,7 @@ def run_daily_forecast(
         else base_model
     )
 
-    # 2. Piyasa Taraması (BIST 30 + Makro Göstergeler)
+    # 2. Piyasa Taraması (BIST 100 + Makro Göstergeler)
     try:
         df_scan, failed = scanner.scan_market(config.TICKERS, model, include_macro=True)
     except network.MarketDataUnavailableError as exc:
@@ -201,7 +201,7 @@ def run_daily_forecast(
             try:
                 html, _ = build_daily_newsletter(df_scan, report_date=target_date)
                 email_sent = email_alerts.send_email_alert(
-                    subject=f"🏛️ BIST 30 Seans Kapanış ve Çoklu Vade Bülteni ({target_date})",
+                    subject=f"🏛️ BIST 100 Seans Kapanış ve Çoklu Vade Bülteni ({target_date})",
                     html_content=html,
                 )
             except Exception as exc:
@@ -259,7 +259,7 @@ def main() -> None:
     )
 
     print("\n" + "=" * 55)
-    print("📊 BIST 30 GÜNLÜK TAHMİN & LEDGER GÜNCELLEME RAPORU")
+    print("📊 BIST 100 GÜNLÜK TAHMİN & LEDGER GÜNCELLEME RAPORU")
     print("=" * 55)
     print(f"Tarih              : {result.get('date', '-')}")
     print(f"Kaydedilen Tahmin  : {result.get('recorded_count', 0)} hisse")

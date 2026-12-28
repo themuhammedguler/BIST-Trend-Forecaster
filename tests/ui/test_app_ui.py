@@ -16,6 +16,8 @@ from src.fundamental import kap_news
 from src.modeling import explain
 
 APP_PATH = str(Path(__file__).resolve().parents[2] / "app.py")
+DEFAULT_TICKER = config.TICKERS[0]
+DEFAULT_TICKER_CLEAN = DEFAULT_TICKER.replace(".IS", "")
 
 DISPLAYED_COLUMNS = ["rsi", "macd", "sma_10", "sma_50", "volatility"]
 
@@ -25,7 +27,7 @@ def _disable_macro(monkeypatch):
         monkeypatch.setattr(cfg, "MACRO_TICKERS", [])
 
 
-def _fake_download_panel(n_days=130, ticker="AKBNK.IS"):
+def _fake_download_panel(n_days=130, ticker=DEFAULT_TICKER):
     """yf.download(period='6mo')'un gerçek şeklini (MultiIndex sütunlar, 'Date'
     index'i) taklit eden deterministik bir OHLCV paneli üretir. Fiyat serisine
     SON günde belirgin bir sıçrama eklenir ki 'bir gün önceki' veri ile
@@ -48,7 +50,7 @@ def _fake_download_panel(n_days=130, ticker="AKBNK.IS"):
     return panel
 
 
-def _expected_last_row(panel, ticker="AKBNK.IS"):
+def _expected_last_row(panel, ticker=DEFAULT_TICKER):
     """app.py'nin get_prediction_data() içindeki yeniden adlandırma adımlarını
     bire bir uygular, ardından CANLI TAHMİN için doğru davranışı (son günün
     düşürülmemesi) kullanarak beklenen son satırı üretir."""
@@ -143,7 +145,7 @@ def test_explanation_matches_model_contributions(patched_download):
     model.load_model(config.MODEL_PATH)
     row = _expected_last_row(patched_download)[model.get_booster().feature_names]
     explanation, _ = explain.explain_prediction(model, row)
-    expected_summary = explain.summarize_drivers(explanation, "AKBNK")
+    expected_summary = explain.summarize_drivers(explanation, DEFAULT_TICKER_CLEAN)
 
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
@@ -393,7 +395,7 @@ def test_cached_data_does_not_leak_between_tests_first(monkeypatch):
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
 
-    assert at.metric[0].value == f"{panel[('Close', 'AKBNK.IS')].iloc[-1]:.2f} TL"
+    assert at.metric[0].value == f"{panel[('Close', DEFAULT_TICKER)].iloc[-1]:.2f} TL"
 
 
 def test_cached_data_does_not_leak_between_tests_second(monkeypatch):
@@ -404,7 +406,7 @@ def test_cached_data_does_not_leak_between_tests_second(monkeypatch):
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
 
-    assert at.metric[0].value == f"{panel[('Close', 'AKBNK.IS')].iloc[-1]:.2f} TL"
+    assert at.metric[0].value == f"{panel[('Close', DEFAULT_TICKER)].iloc[-1]:.2f} TL"
 
 
 def test_scanner_tab_stays_usable_when_selected_ticker_has_no_data(monkeypatch):
@@ -414,7 +416,9 @@ def test_scanner_tab_stays_usable_when_selected_ticker_has_no_data(monkeypatch):
     monkeypatch.setattr(
         yfinance,
         "download",
-        lambda ticker, *args, **kwargs: pd.DataFrame() if ticker == "AKBNK.IS" else panel.copy(),
+        lambda ticker, *args, **kwargs: (
+            pd.DataFrame() if ticker == DEFAULT_TICKER else panel.copy()
+        ),
     )
 
     at = AppTest.from_file(APP_PATH, default_timeout=30)
@@ -552,12 +556,12 @@ def counted_download(monkeypatch):
 def test_rerun_with_same_ticker_is_served_from_cache(counted_download):
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
-    assert counted_download == ["AKBNK.IS"]
+    assert counted_download == [DEFAULT_TICKER]
 
     at.slider(key="min_confidence_slider").set_value(0.60).run()
 
     assert list(at.exception) == []
-    assert counted_download == ["AKBNK.IS"]
+    assert counted_download == [DEFAULT_TICKER]
 
 
 def test_sidebar_has_no_manual_refresh_button(counted_download):
@@ -575,10 +579,10 @@ def test_switching_tickers_fetches_live_and_reuses_short_window(counted_download
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     at.sidebar.selectbox[0].select("GARAN").run()
-    at.sidebar.selectbox[0].select("AKBNK").run()
+    at.sidebar.selectbox[0].select(DEFAULT_TICKER_CLEAN).run()
 
     assert list(at.exception) == []
-    assert counted_download == ["AKBNK.IS", "GARAN.IS"]
+    assert counted_download == [DEFAULT_TICKER, "GARAN.IS"]
 
 
 def test_app_renders_macro_indicators_expander(monkeypatch):
@@ -627,7 +631,9 @@ def test_app_renders_data_drift_expander(patched_download):
 
 def test_app_renders_kap_llm_expander(monkeypatch, patched_download):
     """Yan menüden seçildiğinde KAP & LLM temel analiz sayfası render edilmeli (#70)."""
-    sample_news = [kap_news.parse_raw_news_item("AKBNK", {"title": "Yeni İş İlişkisi ve Sipariş"})]
+    sample_news = [
+        kap_news.parse_raw_news_item(DEFAULT_TICKER_CLEAN, {"title": "Yeni İş İlişkisi ve Sipariş"})
+    ]
     monkeypatch.setattr(
         "src.fundamental.kap_news.fetch_latest_disclosures",
         lambda ticker, limit=5, custom_fetcher=None: sample_news,
@@ -705,7 +711,7 @@ def test_app_renders_fundamental_summary_in_quant_and_sidebar_chatbot_link(patch
     sidebar_html = "\n".join(m.value for m in at.sidebar.markdown)
     assert "sidebar-chatbot-cta" in sidebar_html
     assert "Finans Chatbot'umuza Git" in sidebar_html
-    assert "ticker=AKBNK" in sidebar_html
+    assert f"ticker={DEFAULT_TICKER_CLEAN}" in sidebar_html
 
     # Kaldırılan tekrarlı kartlar artık yan menüde yer almamalı
     for removed in (
@@ -803,7 +809,7 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
 
     at.sidebar.button(key="nav_card_scanner").click().run()
     assert list(at.exception) == []
-    assert any("BIST 30 Piyasa Fırsat Radarı" in s.value for s in at.subheader)
+    assert any("BIST 100 Piyasa Fırsat Radarı" in s.value for s in at.subheader)
 
     at.sidebar.button(key="nav_card_risk_desk").click().run()
     assert list(at.exception) == []

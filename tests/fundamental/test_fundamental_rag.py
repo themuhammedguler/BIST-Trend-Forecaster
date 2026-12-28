@@ -337,8 +337,8 @@ def test_ask_hybrid_analyst_fallback_with_quant_context():
         assert mock_q.call_args[1]["max_tokens"] == 1024
 
 
-def test_all_30_bist_tickers_have_distinct_calibrated_profiles():
-    """Tüm 30 BIST 30 hissesinin DuPont, Temettü, DCF ve Makro profillerinde tanımlı
+def test_all_100_bist_tickers_have_distinct_calibrated_profiles():
+    """Tüm 100 BIST 100 hissesinin DuPont, Temettü, DCF ve Makro profillerinde tanımlı
     olduğunu ve hiçbirinin jenerik %8.5 / 1500.0 varsayılanına düşmediğini doğrular."""
     from src.core import config
     from src.fundamental.fundamental_rag import (
@@ -348,6 +348,7 @@ def test_all_30_bist_tickers_have_distinct_calibrated_profiles():
         MACRO_TICKER_PROFILES,
     )
 
+    assert len(config.TICKERS) == 100
     for raw_t in config.TICKERS:
         sym = clean_ticker(raw_t)
         assert sym in DEFAULT_DUPONT_PROFILES, f"{sym} DEFAULT_DUPONT_PROFILES içinde eksik"

@@ -12,7 +12,7 @@ Kontrol edilen alt sistemler:
   1. xgb_primary_1d      : Birincil XGBoost 1G modeli, metadata & 1 satır smoke çıkarım
   2. ensemble_3model     : 3-Model Topluluk (XGBoost + LightGBM + CatBoost) yükleme & oy kontrolü
   3. multi_horizon_models: 5G (1H) ve 20G (1A) çoklu vade modelleri
-  4. market_dataset      : data/bist30_combined.csv bütünlüğü, BIST 30 + makro kapsamı & güncellik
+  4. market_dataset      : data/bist100_combined.csv bütünlüğü, BIST 100 + makro kapsamı & güncellik
   5. feature_pipeline    : 24 öznitelik üretim hattı duman testi (NaN / şema kontrolü)
   6. audit_ledger        : data/prediction_audit.json bütünlüğü & son kayıt güncelliği
   7. concept_drift_14d   : Son 14 günlük gerçekleşen isabet oranı & yeniden eğitim ihtiyacı
@@ -268,18 +268,19 @@ def _check_market_dataset() -> tuple[dict[str, Any], pd.DataFrame | None]:
 
         details = {
             "row_count": int(len(df)),
-            "bist30_covered": covered_bist,
-            "bist30_expected": len(expected_bist),
+            "bist100_covered": covered_bist,
+            "bist100_expected": len(expected_bist),
             "has_xu100": has_xu100,
             "has_usdtry": has_usdtry,
             "latest_date": latest_date,
         }
 
-        if covered_bist < 25 or not has_xu100 or not has_usdtry:
+        min_required = max(1, int(len(expected_bist) * 0.85))
+        if covered_bist < min_required or not has_xu100 or not has_usdtry:
             return (
                 _component_result(
                     "degraded",
-                    f"Kısmi veri kapsamı: {covered_bist}/{len(expected_bist)} BIST30, "
+                    f"Kısmi veri kapsamı: {covered_bist}/{len(expected_bist)} BIST 100, "
                     f"XU100={has_xu100}, USDTRY={has_usdtry}",
                     t0,
                     details,
@@ -290,7 +291,7 @@ def _check_market_dataset() -> tuple[dict[str, Any], pd.DataFrame | None]:
         return (
             _component_result(
                 "ok",
-                f"{len(df):,} satır · {covered_bist}/{len(expected_bist)} BIST 30 + Makro "
+                f"{len(df):,} satır · {covered_bist}/{len(expected_bist)} BIST 100 + Makro "
                 f"(son tarih: {latest_date})",
                 t0,
                 details,

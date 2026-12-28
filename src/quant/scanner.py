@@ -1,5 +1,5 @@
 # src/quant/scanner.py
-# BIST 30 hisselerinin tamamını modelden geçirip fırsat radarı sıralaması oluşturan modül
+# BIST 100 hisselerinin tamamını modelden geçirip fırsat radarı sıralaması oluşturan modül
 import pandas as pd
 
 from src.core import config, network

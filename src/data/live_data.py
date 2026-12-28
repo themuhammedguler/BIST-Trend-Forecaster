@@ -1,5 +1,5 @@
 # src/data/live_data.py - Yahoo Finance'ten canlı veri çekip modele hazırlayan ortak yardımcılar
-# (Tek hisse analizi ve BIST 30 taraması aynı işlem hattını kullanır.)
+# (Tek hisse analizi ve BIST 100 taraması aynı işlem hattını kullanır.)
 import pandas as pd
 
 from src.core import config, network

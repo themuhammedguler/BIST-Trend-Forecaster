@@ -1,4 +1,4 @@
-"""BIST 30 piyasa bülteni ve fırsat radarı e-posta bildirim modülü.
+"""BIST 100 piyasa bülteni ve fırsat radarı e-posta bildirim modülü.
 
 Her seans kapanışı sonrasında veya talep edildiğinde çoklu vade konsensüsü
 (1 Gün, 1 Hafta, 1 Ay), fiyat koridorları, teknik göstergeler ve Kelly sermaye
@@ -185,7 +185,7 @@ def build_newsletter_html(
         """
 
     summary_note = market_summary or (
-        "BIST 30 seans kapanışı sonrasında yapay zeka topluluk motoru (XGBoost, CatBoost, "
+        "BIST 100 seans kapanışı sonrasında yapay zeka topluluk motoru (XGBoost, CatBoost, "
         "LightGBM) ve çoklu vade trend modelleri çalıştırılmış; en güçlü alım konfluansı veren "
         "hisseler filtrelenmiştir."
     )
@@ -383,7 +383,7 @@ def send_email_alert(
 
 
 def send_test_email(recipient_email: str | None = None) -> bool:
-    """Hızlı bağlantı testi için örnek BIST 30 verisiyle test bülteni gönderir."""
+    """Hızlı bağlantı testi için örnek BIST 100 verisiyle test bülteni gönderir."""
     target_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     sample_picks = [
         {

@@ -240,9 +240,9 @@ def sweep_confidence_thresholds(
 
 @dataclass
 class PortfolioBacktestResult:
-    """Çoklu hisse (BIST 30) örneklem dışı Walk-Forward portföy backtest sonucu."""
+    """Çoklu hisse (BIST 100) örneklem dışı Walk-Forward portföy backtest sonucu."""
 
-    daily_returns: pd.DataFrame  # strategy, equal_weight_bist30, (opsiyonel) xu100
+    daily_returns: pd.DataFrame  # strategy, equal_weight_bist100, (opsiyonel) xu100
     curve: pd.DataFrame  # kümülatif getiri eğrileri
     strategy: dict
     equal_weight: dict
@@ -263,7 +263,7 @@ def run_portfolio_backtest(
     cost: float = 0.0015,
     xu100_returns: pd.Series | None = None,
 ) -> PortfolioBacktestResult:
-    """Örneklem dışı BIST 30 skorlarından günlük maliyetli Top-K portföy backtesti yürütür.
+    """Örneklem dışı BIST 100 skorlarından günlük maliyetli Top-K portföy backtesti yürütür.
 
     t günü kapanışında `prob >= threshold` koşulunu sağlayan en yüksek olasılıklı en fazla
     `top_k` hisseye eşit ağırlıkla girilir; t -> t+1 getirisi kazanılır ve günlük portföy
@@ -319,7 +319,7 @@ def run_portfolio_backtest(
 
     idx = pd.DatetimeIndex(dates)
     daily_df = pd.DataFrame(
-        {"strategy": strat_rets, "equal_weight_bist30": ew_rets},
+        {"strategy": strat_rets, "equal_weight_bist100": ew_rets},
         index=idx,
     )
     xu_summary = None
@@ -335,7 +335,7 @@ def run_portfolio_backtest(
         daily_returns=daily_df,
         curve=curve_df,
         strategy=summarize(daily_df["strategy"]),
-        equal_weight=summarize(daily_df["equal_weight_bist30"]),
+        equal_weight=summarize(daily_df["equal_weight_bist100"]),
         xu100=xu_summary,
         avg_positions=float(np.mean(pos_counts)),
         active_day_ratio=float(np.mean([c > 0 for c in pos_counts])),

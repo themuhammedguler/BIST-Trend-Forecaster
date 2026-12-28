@@ -83,7 +83,7 @@ async def _lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="BIST-Trend-Forecaster Inference API",
-    description="BIST 30 Çoklu-Model (XGBoost + LightGBM + CatBoost) Çıkarım ve MLOps Servisi",
+    description="BIST 100 Çoklu-Model (XGBoost + LightGBM + CatBoost) Çıkarım ve MLOps Servisi",
     version="4.0.0",
     lifespan=_lifespan,
 )
@@ -262,7 +262,7 @@ def get_observability_summary(live_feed: bool = False) -> ObservabilitySummaryRe
     dependencies=[Depends(verify_api_key)],
 )
 def predict_ticker(ticker: str, live: bool = False) -> PredictionResponse:
-    """Verilen BIST 30 hissesi için 1G + 3-Model Ensemble + 5G/20G tahmin döndürür."""
+    """Verilen BIST 100 hissesi için 1G + 3-Model Ensemble + 5G/20G tahmin döndürür."""
     norm = _normalize_ticker(ticker)
     primary = _load_primary_model()
     if primary is None:
@@ -296,7 +296,7 @@ def predict_ticker(ticker: str, live: bool = False) -> PredictionResponse:
             _METRICS_STATE["prediction_errors_total"] += 1
             raise HTTPException(
                 status_code=404,
-                detail=f"'{norm}' hissesi BIST 30 veri setinde bulunamadı.",
+                detail=f"'{norm}' hissesi BIST 100 veri setinde bulunamadı.",
             )
 
         macro_df = raw_df[raw_df["ticker"].isin(macro_tickers)].copy()

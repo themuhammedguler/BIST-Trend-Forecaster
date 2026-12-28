@@ -23,7 +23,7 @@ _COMPONENT_LABELS: dict[str, str] = {
     "xgb_primary_1d": "XGBoost 1G Model",
     "ensemble_3model": "3-Model Ensemble",
     "multi_horizon_models": "5G / 20G Vadeler",
-    "market_dataset": "BIST 30 Veri Seti",
+    "market_dataset": "BIST 100 Veri Seti",
     "feature_pipeline": "24 Öznitelik Hattı",
     "audit_ledger": "Denetim Defteri",
     "concept_drift_14d": "14G Kavram Kayması",

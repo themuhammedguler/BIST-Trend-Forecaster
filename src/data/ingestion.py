@@ -275,7 +275,7 @@ if __name__ == "__main__":
         except Exception:
             pass
 
-    parser = argparse.ArgumentParser(description="BIST 30 veri seti indirme aracı")
+    parser = argparse.ArgumentParser(description="BIST 100 veri seti indirme aracı")
     parser.add_argument("--start-date", default=None, help="Başlangıç tarihi (YYYY-MM-DD)")
     parser.add_argument(
         "--end-date",

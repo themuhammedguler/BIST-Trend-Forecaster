@@ -1,4 +1,4 @@
-"""BIST 30 Mum Formasyonları ve Dinamik Destek / Direnç Tespiti Modülü.
+"""BIST 100 Mum Formasyonları ve Dinamik Destek / Direnç Tespiti Modülü.
 
 Bu modül, fiyat serilerindeki klasik Japon mum formasyonlarını (Çekiç, Yutan Mum,
 Doji vb.) ve dinamik destek/direnç kırılımlarını tespit ederek makine öğrenimi

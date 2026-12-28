@@ -3,7 +3,7 @@
 Modern Portföy Teorisi (MPT / Mean-Variance Optimization) ile hisselerin
 tahmin edilen getirilerini ve kovaryans matrisini birleştirerek en yüksek
 Sharpe oranını (risk başına düşen getiri) veren optimal sermaye dağılımını hesaplar.
-Ayrıca BIST 30 hisselerinin sektörel yapay zeka görünümünü interaktif ağaç haritası ile sunar.
+Ayrıca BIST 100 hisselerinin sektörel yapay zeka görünümünü interaktif ağaç haritası ile sunar.
 """
 
 from __future__ import annotations
@@ -153,18 +153,18 @@ def build_sector_treemap_figure(
     scan_df: pd.DataFrame,
     color_by: str = "ai_prob",
 ) -> go.Figure:
-    """BIST 30 hisselerinin sektörel yapay zeka görünümünü Plotly Treemap olarak üretir."""
+    """BIST 100 hisselerinin sektörel yapay zeka görünümünü Plotly Treemap olarak üretir."""
     if scan_df is None or scan_df.empty:
         return go.Figure()
 
     df = scan_df.copy()
 
     # Hiyerarşi veri listeleri
-    labels: list[str] = ["BIST 30"]
+    labels: list[str] = ["BIST 100"]
     parents: list[str] = [""]
     values: list[float] = [0.0]
     color_values: list[float] = [50.0]
-    hover_texts: list[str] = ["Tüm BIST 30 Hisseleri"]
+    hover_texts: list[str] = ["Tüm BIST 100 Hisseleri"]
 
     # 1. Sektörleri topla
     sector_groups = df.groupby("Sektör")
@@ -178,7 +178,7 @@ def build_sector_treemap_figure(
         sector_means[sector] = val
 
         labels.append(str(sector))
-        parents.append("BIST 30")
+        parents.append("BIST 100")
         values.append(len(group))
         color_values.append(val)
         hover_texts.append(
@@ -251,7 +251,7 @@ def build_sector_treemap_figure(
 
 
 def get_historical_covariance_matrix(tickers: list[str]) -> pd.DataFrame:
-    """BIST 30 hisselerinin yıllıklandırılmış kovaryans matrisini hesaplar."""
+    """BIST 100 hisselerinin yıllıklandırılmış kovaryans matrisini hesaplar."""
     try:
         if os.path.exists(config.DATA_PATH):
             df = pd.read_csv(config.DATA_PATH)

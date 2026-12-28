@@ -194,7 +194,7 @@ def generate_evaluation_plots(
     ax_cm.set_yticks([0, 1])
     ax_cm.set_xticklabels(["Tahmin: Düşüş (0)", "Tahmin: Yükseliş (1)"], color=text_color)
     ax_cm.set_yticklabels(["Gerçek: Düşüş (0)", "Gerçek: Yükseliş (1)"], color=text_color)
-    ax_cm.set_title("BIST 30 Test Seti — Karışıklık Matrisi", color=text_color, pad=12)
+    ax_cm.set_title("BIST 100 Test Seti — Karışıklık Matrisi", color=text_color, pad=12)
     ax_cm.tick_params(colors=text_color)
     for spine in ax_cm.spines.values():
         spine.set_color(border_color)
@@ -256,7 +256,7 @@ def register_xgb_model(
     if not HAS_MLFLOW or mlflow.active_run() is None:
         return None
 
-    reg_name = model_name or getattr(config, "MLFLOW_MODEL_NAME", "bist30-trend-xgb")
+    reg_name = model_name or getattr(config, "MLFLOW_MODEL_NAME", "bist100-trend-xgb")
     sample = X_sample.head(5) if len(X_sample) > 5 else X_sample
     signature = None
     try:

@@ -60,10 +60,10 @@ def test_run_portfolio_backtest_selects_top_k_and_deducts_turnover_cost():
         df_scored, threshold=0.55, top_k=1, cost=0.002, xu100_returns=xu
     )
 
-    # Top-1 yalnızca AAA'yı seçtiği için eşit ağırlıklı BIST 30'u açık ara yenmeli
+    # Top-1 yalnızca AAA'yı seçtiği için eşit ağırlıklı BIST 100'ü açık ara yenmeli
     assert res_gross.avg_positions == pytest.approx(1.0)
     assert res_gross.active_day_ratio == pytest.approx(1.0)
     assert res_gross.strategy["total_return"] > res_gross.equal_weight["total_return"]
     assert res_net.strategy["total_return"] < res_gross.strategy["total_return"]
     assert res_gross.xu100 is not None
-    assert {"strategy", "equal_weight_bist30", "xu100"} <= set(res_gross.curve.columns)
+    assert {"strategy", "equal_weight_bist100", "xu100"} <= set(res_gross.curve.columns)

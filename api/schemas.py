@@ -58,7 +58,7 @@ class ObservabilitySummaryResponse(BaseModel):
 
 
 class PredictionResponse(BaseModel):
-    ticker: str = Field(..., description="BIST 30 hisse kodu (örn. THYAO)")
+    ticker: str = Field(..., description="BIST 100 hisse kodu (örn. THYAO)")
     as_of_date: str = Field(..., description="Tahminin hesaplandığı en son işlem tarihi")
     last_close: float = Field(..., description="Hissenin son kapanış fiyatı (TL)")
     signal: str = Field(..., description="Yön sinyali (Yükseliş | Düşüş | Nötr)")

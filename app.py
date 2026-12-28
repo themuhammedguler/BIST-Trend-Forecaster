@@ -389,7 +389,7 @@ NAV_GROUPS = [
         "PİYASA & SİNYAL",
         [
             ("nav_card_technical", "Teknik Tahmin & Grafikler"),
-            ("nav_card_scanner", "BIST 30 Fırsat Radarı"),
+            ("nav_card_scanner", "BIST 100 Fırsat Radarı"),
             ("nav_card_risk_desk", "Risk Masası & Teknik Detaylar"),
         ],
     ),
@@ -481,7 +481,7 @@ def _render_single_ticker_tab_safe():
 
 
 is_main_technical_view = selected_view == VIEW_OPTIONS[0]
-is_scanner_view = selected_view == "BIST 30 Fırsat Radarı"
+is_scanner_view = selected_view == "BIST 100 Fırsat Radarı"
 
 # Ana Sayfa Başlığı yalnızca ana teknik görünümde gösterilir
 if is_main_technical_view:

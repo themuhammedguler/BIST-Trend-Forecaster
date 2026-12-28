@@ -82,6 +82,7 @@ def test_add_features_produces_all_config_features():
 
 
 def test_config_defines_sectors_for_all_tickers():
+    assert len(config.TICKERS) == 100
     assert len(config.TICKER_SECTORS) >= len(config.TICKERS)
     for t in config.TICKERS:
         assert t in config.TICKER_SECTORS

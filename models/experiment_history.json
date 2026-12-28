@@ -206,5 +206,31 @@
     "mlflow_run_id": null,
     "registered_version": null,
     "timestamp": "2026-12-18T21:00:56.742543+00:00"
+  },
+  {
+    "cutoff_date": "2026-02-06",
+    "model_type": "xgb",
+    "train_rows": 168510,
+    "test_rows": 21979,
+    "promoted": true,
+    "status": "champion",
+    "reason": "Zorunlu terfi (--force-promote) etkin: Challenger (0.5438) vs Champion (0.5514, Δ=-0.0076).",
+    "accuracy": 0.5464,
+    "balanced_accuracy": 0.543,
+    "precision": 0.5018,
+    "recall": 0.5047,
+    "f1": 0.5032,
+    "f1_macro": 0.5429,
+    "roc_auc": 0.5412,
+    "log_loss": 0.6903,
+    "composite_score": 0.5438,
+    "champion_composite": 0.5514,
+    "delta_composite": -0.0076,
+    "ensemble_accuracy": 0.5378,
+    "horizon_5d_accuracy": 0.4706,
+    "horizon_20d_accuracy": 0.4559,
+    "mlflow_run_id": "206eeb633f3d4dc6bc029952217ace62",
+    "registered_version": "1",
+    "timestamp": "2026-12-28T23:07:10.553214+00:00"
   }
 ]

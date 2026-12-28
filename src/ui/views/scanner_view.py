@@ -1,4 +1,4 @@
-"""BIST 30 Piyasa Fırsat Radarı ve sektör tarayıcı arayüz modülü."""
+"""BIST 100 Piyasa Fırsat Radarı ve sektör tarayıcı arayüz modülü."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from src.ui.components import (
 
 
 def _render_live_pulse_bar(quotes: dict[str, live_market.LiveQuote]) -> None:
-    """Canlı BIST 30 seans nabzını 2 sütunlu temiz Sanzo Wada kartları olarak çizer."""
+    """Canlı BIST 100 seans nabzını 2 sütunlu temiz Sanzo Wada kartları olarak çizer."""
     if not quotes:
         return
 
@@ -57,7 +57,7 @@ def _render_live_pulse_bar(quotes: dict[str, live_market.LiveQuote]) -> None:
         f'<div style="display: flex; justify-content: space-between; align-items: baseline; '
         f'margin-bottom: 10px; flex-wrap: wrap; gap: 6px;">'
         f'<span style="font-size: 0.82rem; font-weight: 700; color: {palette.ACCENT_OCHRE_LIGHT}; '
-        f'letter-spacing: 0.5px; text-transform: uppercase;">BIST 30 Canlı Piyasa Nabzı</span>'
+        f'letter-spacing: 0.5px; text-transform: uppercase;">BIST 100 Canlı Piyasa Nabzı</span>'
         f'<span style="font-size: 0.76rem; color: {palette.TEXT_MUTED};">'
         f"Anlık Son Fiyat & Günlük Değişim</span></div>"
         f'<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); '
@@ -80,7 +80,8 @@ def _render_pre_scan_overview() -> None:
     cards = [
         (
             "Yükseliş & Risk Sıralaması",
-            "30 hissenin tamamı 3-model ensemble ile puanlanır; Top 5 fırsat ve risk ayrıştırılır.",
+            "100 hissenin tamamı 3-model ensemble ile puanlanır; "
+            "Top 5 fırsat ve risk ayrıştırılır.",
             palette.BULL_MAIN,
         ),
         (
@@ -95,7 +96,7 @@ def _render_pre_scan_overview() -> None:
         ),
         (
             "Kişisel İzleme Sepeti",
-            "URL bağlantısına kalıcı işlenen kişisel BIST 30 takip listesi ve performans özeti.",
+            "URL bağlantısına kalıcı işlenen kişisel BIST 100 takip listesi ve performans özeti.",
             palette.WARN_MAIN,
         ),
     ]
@@ -118,14 +119,14 @@ def _render_pre_scan_overview() -> None:
 
 
 def render_market_scanner_tab():
-    """BIST 30 piyasa tarama bölümünü ve liderlik tablolarını render eder."""
-    st.subheader("BIST 30 Piyasa Fırsat Radarı", anchor=False)
+    """BIST 100 piyasa tarama bölümünü ve liderlik tablolarını render eder."""
+    st.subheader("BIST 100 Piyasa Fırsat Radarı", anchor=False)
     st.caption(
-        "BIST 30 endeksindeki tüm hisseleri yapay zeka topluluk modeliyle tarayarak "
+        "BIST 100 endeksindeki tüm hisseleri yapay zeka topluluk modeliyle tarayarak "
         "yükseliş potansiyeli, sektörel güç ve portföy dağılımını tek ekranda özetler."
     )
 
-    # Canlı BIST 30 Seans Nabzı
+    # Canlı BIST 100 Seans Nabzı
     quotes = get_cached_live_market_quotes()
     _render_live_pulse_bar(quotes)
 
@@ -134,7 +135,7 @@ def render_market_scanner_tab():
     c_btn1, c_btn2, _ = st.columns([3, 2, 5])
     with c_btn1:
         if st.button(
-            "BIST 30 Taramasını Başlat",
+            "BIST 100 Taramasını Başlat",
             key="btn_start_scan",
             type="primary",
             width="stretch",
@@ -156,7 +157,7 @@ def render_market_scanner_tab():
         _render_pre_scan_overview()
         return
 
-    with st.spinner("BIST 30 hisseleri taranıyor ve analiz ediliyor..."):
+    with st.spinner("BIST 100 hisseleri taranıyor ve analiz ediliyor..."):
         scan_df, failed_tickers = get_cached_market_scan(tuple(config.TICKERS))
 
     if failed_tickers:
@@ -313,7 +314,7 @@ def render_market_scanner_tab():
     )
 
     with tab_treemap:
-        st.markdown("#### BIST 30 Sektörel Görünüm & Isı Haritası (Treemap)")
+        st.markdown("#### BIST 100 Sektörel Görünüm & Isı Haritası (Treemap)")
         st.caption(
             "Sektörlerin ve hisselerin yapay zeka modeline göre toplu görünümü "
             "(Yeşil: Yükseliş Beklentisi · Kırmızı: Zayıf veya Düşüş Beklentisi)."
@@ -437,7 +438,7 @@ def render_market_scanner_tab():
     with tab_watchlist:
         render_custom_watchlist_section(filtered_scan_df)
 
-    # Tüm BIST 30 Liderlik Tablosu & Tek Tıkla Hisse Detay Geçişi
+    # Tüm BIST 100 Liderlik Tablosu & Tek Tıkla Hisse Detay Geçişi
     st.markdown("---")
     q_col1, q_col2 = st.columns([6, 4], vertical_alignment="bottom")
     jump_options = filtered_scan_df["Hisse"].tolist()
@@ -461,7 +462,7 @@ def render_market_scanner_tab():
     c_head1, c_head2 = st.columns([7, 3], vertical_alignment="center")
     with c_head1:
         render_section_banner(
-            "Tüm BIST 30 Liderlik Tablosu",
+            "Tüm BIST 100 Liderlik Tablosu",
             f"Gösterilen hisse: {total_cnt} · Sütun başlıklarına tıklayarak sıralayabilirsiniz",
             palette.ACCENT_OCHRE,
         )
@@ -470,7 +471,7 @@ def render_market_scanner_tab():
         st.download_button(
             label="CSV / Excel Olarak İndir",
             data=csv_bytes,
-            file_name=f"BIST30_Firsat_Radari_{pd.Timestamp.now().strftime('%Y%m%d')}.csv",
+            file_name=f"BIST100_Firsat_Radari_{pd.Timestamp.now().strftime('%Y%m%d')}.csv",
             mime="text/csv",
             key="btn_download_scan_csv",
             width="stretch",
@@ -514,8 +515,8 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
         options=all_tickers,
         default=url_defaults,
         key="ms_custom_watchlist",
-        placeholder="İzleme sepetinize BIST 30 hissesi seçin",
-        help="İzleme sepetinize dahil etmek istediğiniz BIST 30 hisselerini seçin.",
+        placeholder="İzleme sepetinize BIST 100 hissesi seçin",
+        help="İzleme sepetinize dahil etmek istediğiniz BIST 100 hisselerini seçin.",
     )
 
     if selected_watchlist:

@@ -1,5 +1,5 @@
 # src/quant/simulator.py
-"""BIST 30 TL Bazlı What-If Yatırım ve Portföy Büyüme Simülatörü (#52).
+"""BIST 100 TL Bazlı What-If Yatırım ve Portföy Büyüme Simülatörü (#52).
 
 Kullanıcının belirlediği başlangıç sermayesi (örn: 100.000 TL), hisse senedi ve model
 sinyalleri doğrultusunda portföyün zaman içindeki TL bazlı büyümesini, Al ve Tut
