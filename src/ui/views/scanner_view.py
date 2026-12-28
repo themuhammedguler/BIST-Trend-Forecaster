@@ -2,59 +2,21 @@
 
 from __future__ import annotations
 
-import os
-
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 
 from src.core import config
 from src.data import live_market
 from src.quant import portfolio_optimizer, risk_sizing, scanner
-from src.services import daily_updater, email_alerts
 from src.ui import palette
 from src.ui.components import (
     LOCKED_PLOTLY_CONFIG,
     SCAN_COLUMN_CONFIG,
     get_cached_live_market_quotes,
     get_cached_market_scan,
+    render_kpi_card,
+    render_section_banner,
 )
-
-
-def _render_kpi_card(
-    label: str,
-    value: str,
-    subtext: str,
-    accent: str,
-    value_color: str = palette.TEXT_PRIMARY,
-) -> str:
-    """Sanzo Wada stilinde tek bir KPI özet kartı HTML'i döndürür."""
-    return (
-        f'<div style="background: {palette.BG_SURFACE}; '
-        f"border: 1px solid {palette.BORDER_SUBTLE}; "
-        f"border-top: 3px solid {accent}; border-radius: 10px; "
-        f"padding: 13px 15px; min-height: 98px; "
-        f'box-shadow: 0 3px 10px rgba(0,0,0,0.20);">'
-        f'<div style="font-size: 0.72rem; font-weight: 700; color: {palette.TEXT_MUTED}; '
-        f'text-transform: uppercase; letter-spacing: 0.45px; margin-bottom: 5px;">{label}</div>'
-        f'<div style="font-size: 1.28rem; font-weight: 800; color: {value_color}; '
-        f'line-height: 1.15; margin-bottom: 4px;">{value}</div>'
-        f'<div style="font-size: 0.76rem; color: {palette.TEXT_SECONDARY};">{subtext}</div>'
-        f"</div>"
-    )
-
-
-def _render_section_banner(title: str, subtitle: str, accent: str) -> None:
-    """Tablo veya alt modül üstünde ince sol şeritli editoryal başlık çubuğu."""
-    st.markdown(
-        f'<div style="border-left: 3px solid {accent}; padding: 2px 0 2px 11px; '
-        f'margin: 6px 0 10px 0;">'
-        f'<div style="font-size: 0.98rem; font-weight: 700; color: {palette.TEXT_PRIMARY};">'
-        f"{title}</div>"
-        f'<div style="font-size: 0.78rem; color: {palette.TEXT_MUTED};">{subtitle}</div>'
-        f"</div>",
-        unsafe_allow_html=True,
-    )
 
 
 def _render_live_pulse_bar(quotes: dict[str, live_market.LiveQuote]) -> None:
@@ -133,7 +95,7 @@ def _render_pre_scan_overview() -> None:
         ),
         (
             "Kişisel İzleme Sepeti",
-            "URL bağlantısına kalıcı işlenen kişisel BIST 30 takip listesi ve günlük bülten.",
+            "URL bağlantısına kalıcı işlenen kişisel BIST 30 takip listesi ve performans özeti.",
             palette.WARN_MAIN,
         ),
     ]
@@ -230,10 +192,10 @@ def render_market_scanner_tab():
     filtered_scan_df = (
         scan_df[scan_df["Sektör"].isin(selected_sectors)] if selected_sectors else scan_df
     )
+    high_pct = config.PROB_THRESHOLD_HIGH * 100.0
+    low_pct = (1.0 - config.PROB_THRESHOLD_HIGH) * 100.0
     if signal_filter != "Tümü" and "Yükseliş Olasılığı (%)" in filtered_scan_df.columns:
         prob_series = filtered_scan_df["Yükseliş Olasılığı (%)"]
-        high_pct = config.PROB_THRESHOLD_HIGH * 100.0
-        low_pct = (1.0 - config.PROB_THRESHOLD_HIGH) * 100.0
         if signal_filter == "Yükseliş":
             filtered_scan_df = filtered_scan_df[prob_series >= high_pct]
         elif signal_filter == "Düşüş":
@@ -245,11 +207,11 @@ def render_market_scanner_tab():
         st.info("Seçili sektör ve sinyal filtresine uyan hisse bulunamadı.")
         return
 
-    # Yönetici KPI Özet Şeridi (4 Eşit Sanzo Wada Kartı)
+    # Yönetici KPI Özet Şeridi (4 Eşit Sanzo Wada Kartı — filtre eşiğiyle %100 tutarlı)
     total_cnt = len(filtered_scan_df)
     probs = filtered_scan_df["Yükseliş Olasılığı (%)"]
-    bull_cnt = int((probs >= 52.0).sum())
-    bear_cnt = int((probs <= 48.0).sum())
+    bull_cnt = int((probs >= high_pct).sum())
+    bear_cnt = int((probs <= low_pct).sum())
     avg_prob = float(probs.mean())
     top_row = filtered_scan_df.sort_values("Yükseliş Olasılığı (%)", ascending=False).iloc[0]
     sec_avg = (
@@ -262,7 +224,7 @@ def render_market_scanner_tab():
 
     k1, k2, k3, k4 = st.columns(4)
     k1.markdown(
-        _render_kpi_card(
+        render_kpi_card(
             label="Piyasa Genişliği",
             value=f"{bull_cnt} Alım / {bear_cnt} Risk",
             subtext=f"Toplam {total_cnt} hisse taranıyor",
@@ -272,7 +234,7 @@ def render_market_scanner_tab():
         unsafe_allow_html=True,
     )
     k2.markdown(
-        _render_kpi_card(
+        render_kpi_card(
             label="Ortalama Model Güveni",
             value=f"%{avg_prob:.1f}",
             subtext="Filtrelenen hisseler ortalaması",
@@ -282,7 +244,7 @@ def render_market_scanner_tab():
         unsafe_allow_html=True,
     )
     k3.markdown(
-        _render_kpi_card(
+        render_kpi_card(
             label="En Güçlü Sinyal",
             value=f"{top_row['Hisse']} (%{top_row['Yükseliş Olasılığı (%)']:.1f})",
             subtext=f"{top_row['Sektör']} · {top_row['Son Fiyat (TL)']:.2f} TL",
@@ -292,7 +254,7 @@ def render_market_scanner_tab():
         unsafe_allow_html=True,
     )
     k4.markdown(
-        _render_kpi_card(
+        render_kpi_card(
             label="Lider Sektör",
             value=lead_sec,
             subtext=f"Sektör ortalaması: %{lead_sec_val:.1f}",
@@ -316,7 +278,7 @@ def render_market_scanner_tab():
 
     c1, c2 = st.columns(2, gap="medium")
     with c1:
-        _render_section_banner(
+        render_section_banner(
             "En Yüksek Yükseliş Potansiyeli (Top 5)",
             "Model güven skoru en yüksek 5 hisse",
             palette.BULL_MAIN,
@@ -328,7 +290,7 @@ def render_market_scanner_tab():
             column_config=SCAN_COLUMN_CONFIG,
         )
     with c2:
-        _render_section_banner(
+        render_section_banner(
             "Düşüş Riski En Yüksek (Top 5)",
             "Yükseliş olasılığı en düşük 5 hisse",
             palette.BEAR_MAIN,
@@ -340,14 +302,13 @@ def render_market_scanner_tab():
             column_config=SCAN_COLUMN_CONFIG,
         )
 
-    # Alt Modüller: Temiz Yatay Sekmeler (Emojisiz)
+    # Alt Modüller: 3 Temiz Yatay Sekme (Yalnızca son kullanıcıya yönelik)
     st.markdown("---")
-    tab_treemap, tab_alloc, tab_watchlist, tab_ops = st.tabs(
+    tab_treemap, tab_alloc, tab_watchlist = st.tabs(
         [
             "Sektörel Isı Haritası",
             "Portföy Dağılımı",
             "İzleme Sepetim",
-            "E-Posta Bülteni",
         ]
     )
 
@@ -422,7 +383,7 @@ def render_market_scanner_tab():
                 vol_pct = mpt_res.annual_volatility * 100.0
                 m1, m2, m3 = st.columns(3)
                 m1.markdown(
-                    _render_kpi_card(
+                    render_kpi_card(
                         "Beklenen Yıllık Getiri",
                         f"%{exp_pct:.1f}",
                         "Optimize edilmiş portföy tahmini",
@@ -432,7 +393,7 @@ def render_market_scanner_tab():
                     unsafe_allow_html=True,
                 )
                 m2.markdown(
-                    _render_kpi_card(
+                    render_kpi_card(
                         "Yıllık Volatilite",
                         f"%{vol_pct:.1f}",
                         "Yıllıklandırılmış risk bandı",
@@ -442,7 +403,7 @@ def render_market_scanner_tab():
                     unsafe_allow_html=True,
                 )
                 m3.markdown(
-                    _render_kpi_card(
+                    render_kpi_card(
                         "Sharpe Oranı",
                         f"{mpt_res.sharpe_ratio:.2f}",
                         "Risk başına düzeltilmiş getiri",
@@ -476,9 +437,6 @@ def render_market_scanner_tab():
     with tab_watchlist:
         render_custom_watchlist_section(filtered_scan_df)
 
-    with tab_ops:
-        render_email_alert_section(filtered_scan_df)
-
     # Tüm BIST 30 Liderlik Tablosu & Tek Tıkla Hisse Detay Geçişi
     st.markdown("---")
     q_col1, q_col2 = st.columns([6, 4], vertical_alignment="bottom")
@@ -502,7 +460,7 @@ def render_market_scanner_tab():
 
     c_head1, c_head2 = st.columns([7, 3], vertical_alignment="center")
     with c_head1:
-        _render_section_banner(
+        render_section_banner(
             "Tüm BIST 30 Liderlik Tablosu",
             f"Gösterilen hisse: {total_cnt} · Sütun başlıklarına tıklayarak sıralayabilirsiniz",
             palette.ACCENT_OCHRE,
@@ -578,7 +536,7 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
 
         w1, w2, w3 = st.columns(3)
         w1.markdown(
-            _render_kpi_card(
+            render_kpi_card(
                 "Ortalama Model Güveni",
                 f"%{avg_prob:.1f}",
                 f"{len(wl_df)} hisselik kişisel sepet",
@@ -588,7 +546,7 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
             unsafe_allow_html=True,
         )
         w2.markdown(
-            _render_kpi_card(
+            render_kpi_card(
                 "Günün Ortalama Getirisi",
                 f"%{avg_chg:+.2f}",
                 "Eşit ağırlıklı günlük performans",
@@ -598,7 +556,7 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
             unsafe_allow_html=True,
         )
         w3.markdown(
-            _render_kpi_card(
+            render_kpi_card(
                 "Sepet Görünümü",
                 badge,
                 "Model konsensüs değerlendirmesi",
@@ -626,62 +584,3 @@ def render_custom_watchlist_section(scan_df: pd.DataFrame) -> None:
         )
     else:
         st.caption("Henüz hisse seçilmedi. Yukarıdan hisse seçerek sepetinizi oluşturabilirsiniz.")
-
-
-def render_email_alert_section(filtered_scan_df: pd.DataFrame) -> None:
-    """Otonom seans kapanış e-posta bülteni test ve önizleme bileşeni."""
-    st.markdown("#### Otonom Seans Kapanış E-Posta Alarm Robotu")
-    st.caption(
-        "Her iş günü BIST seansı kapandıktan sonra (18:30 TRT / 15:30 UTC) çoklu vade taraması, "
-        "%95 fiyat koridoru ve Kelly sermaye payı özetini e-posta bülteni olarak iletir."
-    )
-
-    c_prev, c_send = st.columns([1, 1], gap="medium")
-
-    with c_prev:
-        st.markdown("##### Canlı Bülten Önizleme")
-        st.caption("Bugünün piyasa tarama verileriyle hazırlanan e-posta bülteninin tam görünümü:")
-        if st.button("Bugünün Bültenini Önizle", key="btn_preview_newsletter", width="stretch"):
-            st.session_state["show_newsletter_preview"] = True
-
-    with c_send:
-        st.markdown("##### Test E-Postası Gönder")
-        recipient_input = st.text_input(
-            "Alıcı E-Posta Adresi",
-            value=os.getenv("ALERT_RECIPIENT_EMAIL", ""),
-            placeholder="ornek@alanadi.com",
-            key="input_alert_email",
-            help="Bültenin ulaştırılacağı e-posta adresini girin.",
-        )
-        if st.button("Test Gönderimi Yap", key="btn_send_test_email", width="stretch"):
-            if not recipient_input:
-                st.warning("Lütfen geçerli bir alıcı e-posta adresi giriniz.")
-            else:
-                html_content, picks = daily_updater.build_daily_newsletter(filtered_scan_df)
-                if not picks:
-                    st.warning("Bültene eklenebilecek yükseliş sinyalli hisse bulunamadı.")
-                else:
-                    with st.spinner("E-posta gönderiliyor..."):
-                        success = email_alerts.send_email_alert(
-                            subject="[TEST] BIST 30 Seans Kapanış ve Çoklu Vade Bülteni",
-                            html_content=html_content,
-                            recipient_email=recipient_input,
-                        )
-                    if success:
-                        st.success(f"Test e-postası başarıyla iletildi: {recipient_input}")
-                    else:
-                        st.error("E-posta gönderilemedi! Sunucu veya SMTP yapılandırması eksik.")
-                        st.markdown(
-                            """
-                            **2 Dakikada Kolay SMTP Kurulum Rehberi (Resend / Gmail):**
-                            GitHub deponuzda **Settings -> Secrets and variables -> Actions**
-                            altına `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` ve
-                            `ALERT_RECIPIENT_EMAIL` değerlerini eklemeniz yeterlidir.
-                            """
-                        )
-
-    if st.session_state.get("show_newsletter_preview", False):
-        html_preview, _ = daily_updater.build_daily_newsletter(filtered_scan_df)
-        st.markdown("---")
-        st.markdown("##### Bülten Önizleme Penceresi (HTML Responsive):")
-        components.html(html_preview, height=620, scrolling=True)

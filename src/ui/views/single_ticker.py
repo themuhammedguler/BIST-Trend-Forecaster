@@ -34,11 +34,11 @@ from src.ui.views.fundamental_view import (
 from src.ui.views.mlops_view import (
     render_drift_section,
     render_forward_tracking_section,
+    render_mlops_hub_section,
     render_system_health_matrix,
 )
 from src.ui.views.risk_desk_view import (
     BACKTEST_MONTHS,
-    PLOTLY_CONFIG,
     render_backtest,
     render_backtest_lab_section,
     render_financial_tools_section,
@@ -47,6 +47,7 @@ from src.ui.views.risk_desk_view import (
     render_risk_desk_section,
     render_risk_shock_banner,
     render_risk_sizing_section,
+    render_simulation_hub_section,
 )
 
 logger = logging.getLogger(__name__)
@@ -54,7 +55,6 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "BACKTEST_MONTHS",
     "LOCKED_PLOTLY_CONFIG",
-    "PLOTLY_CONFIG",
     "get_cached_fundamental_report",
     "get_cached_live_market_quotes",
     "render_backtest",
@@ -66,6 +66,7 @@ __all__ = [
     "render_hybrid_decision_card",
     "render_kap_llm_section",
     "render_macro_shock_section",
+    "render_mlops_hub_section",
     "render_multi_horizon_matrix",
     "render_paper_trading_simulator_section",
     "render_patterns_and_sr_section",
@@ -74,6 +75,7 @@ __all__ = [
     "render_risk_desk_section",
     "render_risk_shock_banner",
     "render_risk_sizing_section",
+    "render_simulation_hub_section",
     "render_single_ticker_tab",
     "render_system_health_matrix",
 ]
@@ -322,34 +324,36 @@ def render_single_ticker_tab(
     """Tek hisse senedi detay analizi sekmesini ve alt analiz sayfalarını yönlendirir."""
     v = active_view.lower()
     is_risk_desk = "risk masası" in v or "teknik detay" in v
-    is_backtest_lab = "laboratuvar" in v or "strateji" in v
-    is_macro_shock = "makro" in v or "şok" in v or "tornado" in v
+    is_sim_hub = (
+        "simülasyon" in v
+        or "strateji" in v
+        or "laboratuvar" in v
+        or "makro" in v
+        or "şok" in v
+        or "tornado" in v
+        or "paper" in v
+        or "sanal portföy" in v
+    )
     is_quant = (
         "kantitatif" in v or "rakip" in v or "peer" in v or "kıyaslama" in v or "bilanço" in v
     )
     is_kap = "kap" in v
-    is_paper = ("paper" in v or "sanal portföy" in v or "simülatör" in v) and not is_macro_shock
-    is_tracking = (
-        "audit" in v or "doğrulama" in v or "forward" in v or "takip" in v or "başarı" in v
+    is_mlops_hub = (
+        "mlops" in v
+        or "doğrulama" in v
+        or "drift" in v
+        or "sapma" in v
+        or "psi" in v
+        or "audit" in v
+        or "forward" in v
+        or "takip" in v
+        or "başarı" in v
     )
-    is_drift = "drift" in v or "sapma" in v or "psi" in v
-    is_technical = not (
-        is_risk_desk
-        or is_backtest_lab
-        or is_macro_shock
-        or is_quant
-        or is_kap
-        or is_paper
-        or is_tracking
-        or is_drift
-    )
+    is_technical = not (is_risk_desk or is_sim_hub or is_quant or is_kap or is_mlops_hub)
 
-    # OHLCV / model çıkarımı gerektirmeyen saf temel ve makro görünümleri anında (lazy) aç
+    # OHLCV / model çıkarımı gerektirmeyen saf temel görünümü anında (lazy) aç
     if is_quant:
         render_quant_and_peer_section(selected_ticker)
-        return
-    if is_macro_shock:
-        render_macro_shock_section(selected_ticker)
         return
 
     model = load_model()
@@ -370,21 +374,6 @@ def render_single_ticker_tab(
 
         input_data = df_processed.iloc[[-1]]
         X_pred = features.align_model_features(model, input_data)
-
-        if is_technical:
-            min_confidence = st.slider(
-                "Minimum Güven Eşiği",
-                min_value=0.51,
-                max_value=0.70,
-                value=float(prob_high),
-                step=0.01,
-                key="min_confidence_slider",
-                help=(
-                    "Olasılık bu eşiğin üzerinde (ya da 1 - eşik altında) değilse "
-                    "sinyal nötr gösterilir; Çoklu Vade ve Backtest eşiği de buna göre güncellenir."
-                ),
-            )
-            prob_low, prob_high = signals.symmetric_band(min_confidence)
 
         prob = float(model.predict_proba(X_pred)[0][1])
         signal = signals.classify_signal(prob, prob_low, prob_high)
@@ -510,32 +499,66 @@ def render_single_ticker_tab(
             render_hybrid_decision_card(decision)
 
             ens_model = load_ensemble_model()
+            meta_segments: list[str] = []
             if ens_model is not None and len(ens_model.models) >= 2:
                 try:
                     votes = ens_model.predict_model_votes(input_data)
                     vote_parts = []
                     if "xgboost" in votes:
-                        vote_parts.append(f"XGBoost: `%{votes['xgboost'] * 100:.1f}`")
+                        vote_parts.append(f"XGB %{votes['xgboost'] * 100:.1f}")
                     if "lightgbm" in votes:
-                        vote_parts.append(f"LightGBM: `%{votes['lightgbm'] * 100:.1f}`")
+                        vote_parts.append(f"LGBM %{votes['lightgbm'] * 100:.1f}")
                     if "catboost" in votes:
-                        vote_parts.append(f"CatBoost: `%{votes['catboost'] * 100:.1f}`")
-                    st.caption(
-                        "**Canlı Topluluk Oylaması (Ensemble):** "
-                        + " &nbsp;·&nbsp; ".join(vote_parts)
-                        + f" &nbsp;→&nbsp; **Topluluk: `%{votes['ensemble'] * 100:.1f}`**"
+                        vote_parts.append(f"CB %{votes['catboost'] * 100:.1f}")
+                    meta_segments.append(
+                        f'<span><strong style="color: {palette.TEXT_PRIMARY};">'
+                        f"3-Model Topluluk:</strong> {' · '.join(vote_parts)} → "
+                        f'<strong style="color: {palette.ACCENT_OCHRE_LIGHT};">'
+                        f"%{votes['ensemble'] * 100:.1f}</strong></span>"
                     )
                 except Exception as exc:
                     logger.debug("Ensemble oylama detayı gösterilemedi: %s", exc)
 
             snap = tracker.get_ticker_audit_snapshot(selected_ticker, price_frame=full_df)
             if snap["completed_1d"] > 0 and snap["hit_rate_1d_pct"] is not None:
-                st.caption(
-                    f"**Canlı Tahmin Sicili ({selected_ticker}):** Denetim defterinde "
-                    f"`{snap['total_records']}` kayıt · Gerçekleşen 1G İsabet: "
-                    f"**%{snap['hit_rate_1d_pct']:.1f}** ({snap['completed_1d']} seans) · "
-                    f"Ort. Sinyal Getirisi: **%{snap['avg_return_1d_pct']:+.2f}**"
+                ret_col = (
+                    palette.BULL_LIGHT if snap["avg_return_1d_pct"] >= 0 else palette.BEAR_LIGHT
                 )
+                meta_segments.append(
+                    f'<span><strong style="color: {palette.TEXT_PRIMARY};">'
+                    f"1G Sicil ({snap['completed_1d']} seans):</strong> "
+                    f'<strong style="color: {palette.ACCENT_PEACOCK_LIGHT};">'
+                    f"%{snap['hit_rate_1d_pct']:.1f}</strong> · Ort. Getiri: "
+                    f'<strong style="color: {ret_col};">'
+                    f"%{snap['avg_return_1d_pct']:+.2f}</strong></span>"
+                )
+
+            if meta_segments:
+                st.markdown(
+                    f'<div style="background: {palette.BG_SURFACE}; '
+                    f"border: 1px solid {palette.BORDER_SUBTLE}; border-radius: 8px; "
+                    f"padding: 8px 14px; margin-bottom: 12px; display: flex; "
+                    f"justify-content: space-between; align-items: center; flex-wrap: wrap; "
+                    f'gap: 10px; font-size: 0.80rem; color: {palette.TEXT_SECONDARY};">'
+                    + f'<span style="color: {palette.BORDER_SUBTLE};">|</span>'.join(meta_segments)
+                    + "</div>",
+                    unsafe_allow_html=True,
+                )
+
+            # Güven eşiği kontrolü: Hero KPI'ların altında, Çoklu Vade ve Backtest'in üstünde
+            min_confidence = st.slider(
+                "Minimum Güven Eşiği",
+                min_value=0.51,
+                max_value=0.70,
+                value=float(prob_high),
+                step=0.01,
+                key="min_confidence_slider",
+                help=(
+                    "Olasılık bu eşiğin üzerinde (ya da 1 - eşik altında) değilse "
+                    "sinyal nötr gösterilir; Çoklu Vade ve Backtest eşiği de buna göre güncellenir."
+                ),
+            )
+            prob_low, prob_high = signals.symmetric_band(min_confidence)
 
         if is_risk_desk:
             render_risk_desk_section(
@@ -546,8 +569,9 @@ def render_single_ticker_tab(
                 prob=float(prob),
                 signal_int=signal_int,
             )
-        elif is_backtest_lab:
-            render_backtest_lab_section(
+        elif is_sim_hub:
+            render_simulation_hub_section(
+                selected_ticker=selected_ticker,
                 model=model,
                 df_processed=df_processed[["Date", "close", "next_close"] + config.FEATURES]
                 if "next_close" in df_processed.columns
@@ -557,21 +581,10 @@ def render_single_ticker_tab(
             )
         elif is_quant:
             render_quant_and_peer_section(selected_ticker)
-        elif is_macro_shock:
-            render_macro_shock_section(selected_ticker)
         elif is_kap:
             render_kap_llm_section(selected_ticker, report=report)
-        elif is_paper:
-            render_paper_trading_simulator_section(
-                selected_ticker=selected_ticker,
-                full_df=df_processed,
-                model=model,
-                cost=cost,
-            )
-        elif is_tracking:
-            render_forward_tracking_section(selected_ticker, full_df)
-        elif is_drift:
-            render_drift_section(df_processed[config.FEATURES])
+        elif is_mlops_hub:
+            render_mlops_hub_section(selected_ticker, full_df, df_processed[config.FEATURES])
         elif is_technical:
             render_multi_horizon_matrix(
                 selected_ticker=selected_ticker,
@@ -669,24 +682,35 @@ def render_single_ticker_tab(
             explanation, base_prob = explain.explain_prediction(model, X_pred)
             st.markdown(explain.summarize_drivers(explanation, selected_ticker))
 
-            impacts = explanation["impact"] * 100
-            levels = base_prob * 100 + impacts.cumsum()
+            max_drivers = 8
+            if len(explanation) > max_drivers:
+                top_exp = explanation.iloc[:max_drivers]
+                other_count = len(explanation) - max_drivers
+                other_impact = float(explanation.iloc[max_drivers:]["impact"].sum() * 100.0)
+                rel_labels = [explain.FEATURE_LABELS.get(f, f) for f in top_exp["feature"]] + [
+                    f"Diğer {other_count} Gösterge"
+                ]
+                rel_impacts = (top_exp["impact"] * 100.0).tolist() + [other_impact]
+            else:
+                rel_labels = [explain.FEATURE_LABELS.get(f, f) for f in explanation["feature"]]
+                rel_impacts = (explanation["impact"] * 100.0).tolist()
+
+            levels = base_prob * 100.0 + pd.Series(rel_impacts).cumsum()
             fig_explain = go.Figure(
                 go.Waterfall(
-                    measure=["absolute"] + ["relative"] * len(explanation) + ["total"],
-                    x=["Ortalama"]
-                    + [explain.FEATURE_LABELS.get(f, f) for f in explanation["feature"]]
-                    + ["Tahmin"],
-                    y=[base_prob * 100] + impacts.tolist() + [0],
-                    text=[f"%{base_prob * 100:.1f}"]
-                    + [f"{i:+.1f}" for i in impacts]
-                    + [f"%{prob * 100:.1f}"],
+                    measure=["absolute"] + ["relative"] * len(rel_impacts) + ["total"],
+                    x=["Ortalama"] + rel_labels + ["Tahmin"],
+                    y=[base_prob * 100.0] + rel_impacts + [0.0],
+                    text=[f"%{base_prob * 100.0:.1f}"]
+                    + [f"{i:+.1f}" for i in rel_impacts]
+                    + [f"%{prob * 100.0:.1f}"],
                     increasing={"marker": {"color": palette.BULL_MAIN}},
                     decreasing={"marker": {"color": palette.BEAR_MAIN}},
                     totals={"marker": {"color": palette.ACCENT_OCHRE}},
                 )
             )
-            low, high = min(levels.min(), base_prob * 100), max(levels.max(), base_prob * 100)
+            low = min(float(levels.min()), base_prob * 100.0)
+            high = max(float(levels.max()), base_prob * 100.0)
             fig_explain.update_layout(
                 **palette.PLOTLY_LAYOUT_DEFAULTS,
                 yaxis_title="Yükseliş Olasılığı (%)",
@@ -699,12 +723,23 @@ def render_single_ticker_tab(
             st.plotly_chart(fig_explain, width="stretch", config=LOCKED_PLOTLY_CONFIG)
             st.caption(
                 "Ortalama: modelin hiçbir göstergeyi bilmeden verdiği olasılık. "
-                "Her çubuk, ilgili göstergenin bugünkü değerinin olasılığı kaç puan "
-                "artırdığını (yeşil) ya da azalttığını (kırmızı) gösterir."
+                "En etkili 8 gösterge ayrı, kalan göstergeler toplu olarak gösterilir; "
+                "yeşil çubuklar olasılığı artıran, kırmızı çubuklar azaltan etkilerdir."
             )
 
-            st.write("Son günün teknik verileri:")
-            st.dataframe(input_data[["rsi", "macd", "sma_10", "sma_50", "volatility"]])
+            st.markdown("##### Son Seans Teknik Göstergeleri")
+            st.dataframe(
+                input_data[["rsi", "macd", "sma_10", "sma_50", "volatility"]],
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    "rsi": st.column_config.NumberColumn("RSI (14)", format="%.2f"),
+                    "macd": st.column_config.NumberColumn("MACD", format="%.2f"),
+                    "sma_10": st.column_config.NumberColumn("SMA 10 (TL)", format="%.2f"),
+                    "sma_50": st.column_config.NumberColumn("SMA 50 (TL)", format="%.2f"),
+                    "volatility": st.column_config.NumberColumn("Volatilite", format="%.2f"),
+                },
+            )
 
             render_backtest(
                 model,
