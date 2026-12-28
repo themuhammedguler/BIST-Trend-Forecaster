@@ -195,12 +195,6 @@ BIST-TREND-FORECASTER/
 
 ---
 
-## Yasal Uyarı
-
-Bu platformda sunulan tüm yapay zeka yön tahminleri, olasılık hesaplamaları, teknik göstergeler ve portföy optimizasyonu çıktıları **yalnızca bilgilendirme ve karar destek amaçlıdır**. SPK kapsamında **Yatırım Danışmanlığı / Yatırım Tavsiyesi Değildir (YTD)**.
-
----
-
 <div align="center">
 
 Geliştirici: **Muhammed Güler**  
