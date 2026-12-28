@@ -204,7 +204,7 @@ Bu platformda sunulan tüm yapay zeka yön tahminleri, olasılık hesaplamaları
 <div align="center">
 
 Geliştirici: **Muhammed Güler**  
-[GitHub Profil](https://github.com/themuhammedguler) • [LinkedIn](https://www.linkedin.com/in/themuhammedguler) • [Hugging Face](https://huggingface.co/themuhammedguler)
+[GitHub Profil](https://github.com/themuhammedguler) • [LinkedIn](https://www.linkedin.com/in/themuhammedguler) • [Hugging Face](https://huggingface.co/themuhammedguler) • [Kaggle](https://www.kaggle.com/themuhammedguler)
 
 BIST Trend Forecaster © 2026 · Açık Kaynak Karar Destek Platformu
 
