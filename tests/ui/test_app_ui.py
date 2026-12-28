@@ -156,7 +156,12 @@ def test_explanation_renders_contribution_waterfall(patched_download):
     at.run()
 
     assert list(at.exception) == []
-    assert any(trace["type"] == "waterfall" for traces in _chart_traces(at) for trace in traces)
+    wf_traces = [
+        trace for traces in _chart_traces(at) for trace in traces if trace["type"] == "waterfall"
+    ]
+    assert len(wf_traces) >= 1
+    # Top-8 gösterge + 'Diğer N Gösterge' + 'Ortalama' + 'Tahmin' <= 11 çubuk olmalı
+    assert len(wf_traces[0]["x"]) <= 11
 
 
 @pytest.fixture
@@ -702,9 +707,15 @@ def test_app_renders_fundamental_summary_in_quant_and_sidebar_chatbot_link(patch
     assert "Finans Chatbot'umuza Git" in sidebar_html
     assert "ticker=AKBNK" in sidebar_html
 
-    # Kaldırılan kartlar artık yan menüde yer almamalı
-    assert not any(b.key == "nav_card_fundamental" for b in at.sidebar.button)
-    assert not any(b.key == "nav_card_peer" for b in at.sidebar.button)
+    # Kaldırılan tekrarlı kartlar artık yan menüde yer almamalı
+    for removed in (
+        "nav_card_fundamental",
+        "nav_card_peer",
+        "nav_card_simulator",
+        "nav_card_macro_shock",
+        "nav_card_audit",
+    ):
+        assert not any(b.key == removed for b in at.sidebar.button)
 
     # Kantitatif Karne & Rakip Analizi: Karne + Bilanço Özeti + Rakip Kıyaslama bir arada olmalı
     at.sidebar.button(key="nav_card_quant").click().run()
@@ -715,11 +726,13 @@ def test_app_renders_fundamental_summary_in_quant_and_sidebar_chatbot_link(patch
     assert any("Rakip Kıyaslama Matrisi" in s for s in subheaders)
     assert not any("Makroekonomik Şok" in s for s in subheaders)
 
-    # Makro Şok Simülatörü artık Simülasyon & MLOps altında kendi sayfasında olmalı
-    at.sidebar.button(key="nav_card_macro_shock").click().run()
+    # Simülasyon & Strateji Merkezi: Sanal Portföy + Makro Şok + Walk-Forward bir arada olmalı
+    at.sidebar.button(key="nav_card_backtest_lab").click().run()
     assert list(at.exception) == []
-    macro_subheaders = [s.value for s in at.subheader]
-    assert any("Makroekonomik Şok & Tornado Duyarlılık Simülatörü" in s for s in macro_subheaders)
+    sim_subheaders = [s.value for s in at.subheader]
+    assert any("Simülasyon & Strateji Merkezi" in s for s in sim_subheaders)
+    assert any("Sanal Portföy" in s for s in sim_subheaders)
+    assert any("Makroekonomik Şok & Tornado Duyarlılık Simülatörü" in s for s in sim_subheaders)
 
 
 def test_app_respects_url_query_parameter_for_ticker(patched_download):
@@ -762,17 +775,17 @@ def test_sidebar_hides_analytics_badge_text(patched_download):
 
 
 def test_app_renders_forward_tracking_expander(patched_download):
-    """Yan menüden seçildiğinde ileriye dönük takip (Forward Tracking) sayfası render edilmeli."""
+    """Model Doğrulama & MLOps merkezinde ileriye dönük takip (Forward Tracking) render edilmeli."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
-    at.sidebar.button(key="nav_card_audit").click().run()
+    at.sidebar.button(key="nav_card_drift").click().run()
     assert list(at.exception) == []
     subheaders = [s.value for s in at.subheader]
     assert any("Gerçekleşen Model Başarısı" in s for s in subheaders)
 
 
 def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download):
-    """Analiz Menüsü radyo butonları yerine tıklanabilir kart butonlarından oluşmalıdır."""
+    """Analiz Menüsü radyo butonları yerine 7 tıklanabilir kurumsal karttan oluşmalıdır."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert list(at.exception) == []
@@ -784,9 +797,6 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
         "nav_card_quant",
         "nav_card_kap",
         "nav_card_backtest_lab",
-        "nav_card_simulator",
-        "nav_card_macro_shock",
-        "nav_card_audit",
         "nav_card_drift",
     ):
         assert at.sidebar.button(key=key) is not None
@@ -802,13 +812,14 @@ def test_sidebar_uses_clickable_navigation_cards_without_radio(patched_download)
     at.sidebar.button(key="nav_card_backtest_lab").click().run()
     assert list(at.exception) == []
     assert len(at.expander) == 0
-    assert any("Strateji & Portföy Laboratuvarı" in s.value for s in at.subheader)
+    assert any("Simülasyon & Strateji Merkezi" in s.value for s in at.subheader)
+    assert any("Makroekonomik Şok" in s.value for s in at.subheader)
 
     at.sidebar.button(key="nav_card_quant").click().run()
     assert list(at.exception) == []
     assert any("Derin Kantitatif Karne" in s.value for s in at.subheader)
     assert any("Rakip Kıyaslama Matrisi" in s.value for s in at.subheader)
 
-    at.sidebar.button(key="nav_card_macro_shock").click().run()
+    at.sidebar.button(key="nav_card_drift").click().run()
     assert list(at.exception) == []
-    assert any("Makroekonomik Şok" in s.value for s in at.subheader)
+    assert any("Model Doğrulama & MLOps Merkezi" in s.value for s in at.subheader)

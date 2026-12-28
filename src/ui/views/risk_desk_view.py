@@ -13,18 +13,14 @@ from src.modeling import calibration, multi_horizon
 from src.modeling import metadata as model_metadata
 from src.quant import backtest, patterns, risk_guard, risk_sizing, simulator
 from src.ui import palette
-from src.ui.components import LOCKED_PLOTLY_CONFIG, get_cached_historical_dataset
+from src.ui.components import (
+    LOCKED_PLOTLY_CONFIG,
+    get_cached_historical_dataset,
+    render_kpi_card,
+)
+from src.ui.views.fundamental_view import render_macro_shock_section
 
 BACKTEST_MONTHS = 6
-
-PLOTLY_CONFIG: dict[str, object] = {
-    "scrollZoom": True,
-    "displayModeBar": "hover",
-    "doubleClick": "reset+autosize",
-    "responsive": True,
-    "displaylogo": False,
-    "modeBarButtonsToRemove": ["lasso2d", "select2d"],
-}
 
 
 def render_risk_shock_banner(
@@ -202,33 +198,31 @@ def render_backtest(model, df_processed, threshold=config.PROB_THRESHOLD_HIGH, c
         f"Calmar `{calmar_txt}` *(Al-Tut: {bh_calm_txt})*"
     )
 
-    st.markdown("##### Bu Kıyaslama Grafiği Nasıl Okunmalı?")
     st.markdown(
-        """
-        * **Al ve Tut (Gri Çizgi - Benchmark):** Hissenin **kendi saf piyasa getirisi ve
-          doğal fiyat grafiğidir**. 6 ay önce hisseyi alıp aradaki hiçbir düşüş veya yükselişe
-          dokunmadan bugüne kadar öylece tutsaydınız portföyün nasıl değişeceğini gösterir.
-        * **Model Stratejisi (Turkuaz Çizgi):** Yapay zekanın yönettiği **alım-satım
-          portföyüdür**. Model *Yükseliş* öngördüğünde hissede kalarak kârı hedefler; *Düşüş*
-          veya *Belirsiz* öngördüğünde ise hisseyi satıp **TL Nakde** geçer.
-        * **Model (Kelly Dinamik - Yeşil Kesikli Çizgi):** Pozisyon boyutunu sabit %100
-          yapmak yerine güven skoru ve oynaklığa (volatilite) göre dinamik ayarlayan
-          risk kontrollü sermaye dağılımıdır.
-        * **Özet Kuralı:** Strateji çizgisi gri çizginin üzerinde kaldığı sürece; model düşüş
-          günlerinde nakde geçerek hisseye göre **daha az kaybetmiş veya daha çok kazanmış**
-          demektir.
-        """
+        f'<div style="background: {palette.BG_SURFACE}; border: 1px solid {palette.BORDER_SUBTLE}; '
+        f"border-left: 3px solid {palette.ACCENT_PEACOCK}; border-radius: 8px; "
+        f'padding: 10px 14px; margin-top: 8px;">'
+        f'<div style="font-size: 0.80rem; font-weight: 700; color: {palette.TEXT_PRIMARY}; '
+        f'margin-bottom: 6px;">Bu Kıyaslama Grafiği Nasıl Okunmalı?</div>'
+        f'<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); '
+        f'gap: 10px; font-size: 0.77rem; color: {palette.TEXT_SECONDARY}; line-height: 1.4;">'
+        f'<div><strong style="color: {palette.NEUTRAL_LINE};">Al ve Tut:</strong> '
+        f"Hissenin 6 aylık saf piyasa getirisi (referans benchmark).</div>"
+        f'<div><strong style="color: {palette.ACCENT_PEACOCK_LIGHT};">Model Stratejisi:</strong> '
+        f"Yükseliş öngörüsünde hissede kalır, düşüş/belirsizde nakde geçer.</div>"
+        f'<div><strong style="color: {palette.BULL_LIGHT};">Kelly Dinamik:</strong> '
+        f"Pozisyon büyüklüğünü güven skoru ve oynaklığa göre otomatik ölçekler.</div>"
+        f"</div></div>",
+        unsafe_allow_html=True,
     )
 
 
-def render_backtest_lab_section(
+def _render_threshold_and_calibration_panel(
     model,
     df_processed: pd.DataFrame,
-    threshold: float = config.PROB_THRESHOLD_HIGH,
     cost: float = 0.001,
 ) -> None:
-    """Güven eşiği taraması, olasılık kalibrasyonu ve BIST 30 Walk-Forward portföy laboratuvarı."""
-    st.subheader("Strateji & Portföy Laboratuvarı", anchor=False)
+    """Güven eşiği taraması ve olasılık kalibrasyonu paneli."""
     window = backtest.recent_window(df_processed, months=BACKTEST_MONTHS)
     probs = model.predict_proba(features.align_model_features(model, window))[:, 1]
 
@@ -291,7 +285,13 @@ def render_backtest_lab_section(
             )
             st.plotly_chart(fig_rel, width="stretch", config=LOCKED_PLOTLY_CONFIG)
 
-    st.markdown("---")
+
+def _render_walk_forward_portfolio_panel(
+    model,
+    threshold: float = config.PROB_THRESHOLD_HIGH,
+    cost: float = 0.001,
+) -> None:
+    """BIST 30 örneklem dışı Walk-Forward Top-K portföy backtesti paneli."""
     st.markdown("#### BIST 30 Örneklem Dışı Walk-Forward Portföy Backtesti (Top-K vs. XU100)")
     st.caption(
         "Yalnızca modelin eğitim kesiminden sonraki örneklem dışı (out-of-sample) günlerde, "
@@ -404,6 +404,51 @@ def render_backtest_lab_section(
                     )
 
 
+def render_backtest_lab_section(
+    model,
+    df_processed: pd.DataFrame,
+    threshold: float = config.PROB_THRESHOLD_HIGH,
+    cost: float = 0.001,
+) -> None:
+    """Güven eşiği taraması, olasılık kalibrasyonu ve BIST 30 Walk-Forward portföy laboratuvarı."""
+    st.subheader("Strateji & Portföy Laboratuvarı", anchor=False)
+    _render_threshold_and_calibration_panel(model, df_processed, cost=cost)
+    st.markdown("---")
+    _render_walk_forward_portfolio_panel(model, threshold=threshold, cost=cost)
+
+
+def render_simulation_hub_section(
+    selected_ticker: str,
+    model,
+    df_processed: pd.DataFrame,
+    threshold: float = config.PROB_THRESHOLD_HIGH,
+    cost: float = 0.001,
+) -> None:
+    """Sanal Portföy, Makro Şok, Walk-Forward ve Kalibrasyonu birleştiren 4 sekmeli merkez."""
+    st.subheader("Simülasyon & Strateji Merkezi", anchor=False)
+    tab_paper, tab_macro, tab_wf, tab_cal = st.tabs(
+        [
+            "Sanal Portföy (TL)",
+            "Makro Şok (Tornado)",
+            "BIST 30 Walk-Forward",
+            "Eşik & Kalibrasyon",
+        ]
+    )
+    with tab_paper:
+        render_paper_trading_simulator_section(
+            selected_ticker=selected_ticker,
+            full_df=df_processed,
+            model=model,
+            cost=cost,
+        )
+    with tab_macro:
+        render_macro_shock_section(selected_ticker, show_header=False)
+    with tab_wf:
+        _render_walk_forward_portfolio_panel(model, threshold=threshold, cost=cost)
+    with tab_cal:
+        _render_threshold_and_calibration_panel(model, df_processed, cost=cost)
+
+
 def render_risk_sizing_section(selected_ticker: str, prob: float, volatility: float) -> None:
     """Kelly Kriteri ve volatiliteye duyarlı pozisyon boyutlandırma bölümü."""
     st.markdown("#### Sermaye Tahsisi & Pozisyon Boyutlandırma (Kelly)")
@@ -414,15 +459,37 @@ def render_risk_sizing_section(selected_ticker: str, prob: float, volatility: fl
         min_threshold=config.PROB_THRESHOLD_HIGH,
     )
     c1, c2, c3 = st.columns(3)
-    c1.markdown(f"**Önerilen Hisse Payı:** `%{rec.position_size * 100:.1f}`")
-    c2.markdown(f"**Önerilen Nakit Payı:** `%{rec.cash_size * 100:.1f}`")
-    c3.markdown(f"**Risk Seviyesi:** {rec.risk_level}")
-
-    st.caption(
-        f"Hesaplama: Ham Kelly: `%{rec.kelly_raw * 100:.1f}` · "
-        f"Volatilite Çarpanı: `{rec.vol_multiplier:.2f}` "
-        f"(Hedef: %25.0, Hisse: %{volatility * 100:.1f})"
+    c1.markdown(
+        render_kpi_card(
+            "Önerilen Hisse Payı",
+            f"%{rec.position_size * 100:.1f}",
+            f"Ham Kelly: %{rec.kelly_raw * 100:.1f}",
+            palette.BULL_MAIN,
+            palette.BULL_LIGHT,
+        ),
+        unsafe_allow_html=True,
     )
+    c2.markdown(
+        render_kpi_card(
+            "Önerilen Nakit Payı",
+            f"%{rec.cash_size * 100:.1f}",
+            f"Volatilite Çarpanı: {rec.vol_multiplier:.2f}x",
+            palette.ACCENT_PEACOCK,
+            palette.ACCENT_PEACOCK_LIGHT,
+        ),
+        unsafe_allow_html=True,
+    )
+    c3.markdown(
+        render_kpi_card(
+            "Risk Seviyesi",
+            str(rec.risk_level),
+            f"Hisse Oynaklığı: %{volatility * 100:.1f} (Hedef %25)",
+            palette.ACCENT_OCHRE,
+            palette.TEXT_PRIMARY,
+        ),
+        unsafe_allow_html=True,
+    )
+    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
     st.info(rec.summary_note)
 
 
@@ -637,17 +704,47 @@ def render_patterns_and_sr_section(
     st.markdown("#### Mum Formasyonları & Destek / Direnç Kırılım Radarı")
     if sr is not None:
         c1, c2, c3, c4 = st.columns(4)
-        c1.markdown(f"**Kırılım / Durum:**<br>{sr.status_label}", unsafe_allow_html=True)
+        c1.markdown(
+            render_kpi_card(
+                "Kırılım / Durum",
+                str(sr.status_label),
+                "Anlık destek/direnç konumu",
+                palette.ACCENT_OCHRE,
+                palette.TEXT_PRIMARY,
+            ),
+            unsafe_allow_html=True,
+        )
         c2.markdown(
-            f"**Direnç (R1):**<br>`{sr.resistance_1:.2f} TL` "
-            f"({sr.distance_to_resistance_pct:+.1f}%)",
+            render_kpi_card(
+                "Direnç (R1)",
+                f"{sr.resistance_1:.2f} TL",
+                f"Uzaklık: {sr.distance_to_resistance_pct:+.1f}%",
+                palette.BEAR_MAIN,
+                palette.BEAR_LIGHT,
+            ),
             unsafe_allow_html=True,
         )
-        c3.markdown(f"**Pivot Seviyesi:**<br>`{sr.pivot:.2f} TL`", unsafe_allow_html=True)
+        c3.markdown(
+            render_kpi_card(
+                "Pivot Seviyesi",
+                f"{sr.pivot:.2f} TL",
+                "Günlük denge noktası",
+                palette.ACCENT_PEACOCK,
+                palette.ACCENT_PEACOCK_LIGHT,
+            ),
+            unsafe_allow_html=True,
+        )
         c4.markdown(
-            f"**Destek (S1):**<br>`{sr.support_1:.2f} TL` (-{sr.distance_to_support_pct:.1f}%)",
+            render_kpi_card(
+                "Destek (S1)",
+                f"{sr.support_1:.2f} TL",
+                f"Uzaklık: -{sr.distance_to_support_pct:.1f}%",
+                palette.BULL_MAIN,
+                palette.BULL_LIGHT,
+            ),
             unsafe_allow_html=True,
         )
+        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     if c_patterns:
         st.markdown("##### Son Günlerde Tespit Edilen Mum Formasyonları:")
@@ -734,30 +831,49 @@ def render_paper_trading_simulator_section(
 
     m1, m2, m3, m4 = st.columns(4)
     m1.markdown(
-        f"**Son Portföy Değeri:**<br>`{sim_res.final_value:,.2f} TL` "
-        f"(%{sim_res.total_return_pct:+.1f})",
+        render_kpi_card(
+            "Son Portföy Değeri",
+            f"{sim_res.final_value:,.2f} TL",
+            f"Toplam Getiri: %{sim_res.total_return_pct:+.1f}",
+            palette.BULL_MAIN if sim_res.total_return_pct >= 0 else palette.BEAR_MAIN,
+            palette.BULL_LIGHT if sim_res.total_return_pct >= 0 else palette.BEAR_LIGHT,
+        ),
         unsafe_allow_html=True,
     )
     m2.markdown(
-        f"**Net Kâr / Zarar:**<br>`{sim_res.net_profit_tl:+,.2f} TL`",
+        render_kpi_card(
+            "Net Kâr / Zarar",
+            f"{sim_res.net_profit_tl:+,.2f} TL",
+            f"Komisyon: {sim_res.total_commission_paid:,.2f} TL",
+            palette.ACCENT_OCHRE,
+            palette.BULL_LIGHT if sim_res.net_profit_tl >= 0 else palette.BEAR_LIGHT,
+        ),
         unsafe_allow_html=True,
     )
     m3.markdown(
-        f"**Al ve Tut (Buy & Hold):**<br>`{sim_res.buy_hold_final_value:,.2f} TL` "
-        f"(Alfa: `{sim_res.alpha_tl:+,.2f} TL`)",
+        render_kpi_card(
+            "Al ve Tut (Benchmark)",
+            f"{sim_res.buy_hold_final_value:,.2f} TL",
+            f"Alfa: {sim_res.alpha_tl:+,.2f} TL",
+            palette.ACCENT_PEACOCK,
+            palette.ACCENT_PEACOCK_LIGHT,
+        ),
         unsafe_allow_html=True,
     )
     m4.markdown(
-        f"**Kazanma Oranı (Win Rate):**<br>`%{sim_res.win_rate * 100:.1f}` "
-        f"({sim_res.winning_trades} Kâr / {sim_res.trades_count} İşlem)",
+        render_kpi_card(
+            "Kazanma Oranı",
+            f"%{sim_res.win_rate * 100:.1f}",
+            (
+                f"{sim_res.winning_trades}/{sim_res.trades_count} İşlem · "
+                f"Max DD: -%{sim_res.max_drawdown_pct:.1f}"
+            ),
+            palette.BULL_DEEP,
+            palette.TEXT_PRIMARY,
+        ),
         unsafe_allow_html=True,
     )
-
-    st.caption(
-        f"Ödenen Komisyon: **{sim_res.total_commission_paid:,.2f} TL** · "
-        f"Maksimum Çekilme (Max Drawdown): **-%{sim_res.max_drawdown_pct:.1f}** · "
-        f"Zararlı İşlemler: **{sim_res.losing_trades}**"
-    )
+    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
     if not sim_res.daily_timeline.empty:
         fig_sim = go.Figure()
@@ -816,12 +932,39 @@ def render_risk_desk_section(
         st.markdown("---")
         st.markdown("#### Makro Piyasa Göstergeleri (BIST 100 & USD/TRY)")
         m1, m2, m3 = st.columns(3)
-        xu_pct = input_data["xu100_ret"].iloc[-1] * 100
-        rel_pct = input_data["rel_strength_bist"].iloc[-1] * 100
-        fx_pct = input_data["usdtry_change"].iloc[-1] * 100
-        m1.write(f"**BIST 100 Getirisi:** %{xu_pct:+.2f}")
-        m2.write(f"**BIST 100 Rölatif Güç:** %{rel_pct:+.2f}")
-        m3.write(f"**USD/TRY Değişimi:** %{fx_pct:+.2f}")
+        xu_pct = float(input_data["xu100_ret"].iloc[-1] * 100)
+        rel_pct = float(input_data["rel_strength_bist"].iloc[-1] * 100)
+        fx_pct = float(input_data["usdtry_change"].iloc[-1] * 100)
+        m1.markdown(
+            render_kpi_card(
+                "BIST 100 Getirisi",
+                f"%{xu_pct:+.2f}",
+                "Endeks günlük yönü",
+                palette.BULL_MAIN if xu_pct >= 0 else palette.BEAR_MAIN,
+                palette.BULL_LIGHT if xu_pct >= 0 else palette.BEAR_LIGHT,
+            ),
+            unsafe_allow_html=True,
+        )
+        m2.markdown(
+            render_kpi_card(
+                "BIST 100 Rölatif Güç",
+                f"%{rel_pct:+.2f}",
+                f"{selected_ticker} endeks farkı",
+                palette.ACCENT_PEACOCK,
+                palette.BULL_LIGHT if rel_pct >= 0 else palette.BEAR_LIGHT,
+            ),
+            unsafe_allow_html=True,
+        )
+        m3.markdown(
+            render_kpi_card(
+                "USD/TRY Değişimi",
+                f"%{fx_pct:+.2f}",
+                "Günlük kur hareketi",
+                palette.ACCENT_OCHRE,
+                palette.TEXT_PRIMARY,
+            ),
+            unsafe_allow_html=True,
+        )
 
     st.markdown("---")
     if len(full_df) >= 10:

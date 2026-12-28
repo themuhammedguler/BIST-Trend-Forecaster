@@ -101,6 +101,15 @@ st.markdown(
         width: 100% !important;
     }}
 
+    /* Streamlit varsayılan prototip araçlarını (Deploy / Menü / Footer) gizle */
+    #MainMenu,
+    footer,
+    [data-testid="stDeployButton"],
+    [data-testid="stToolbarActions"] {{
+        display: none !important;
+        visibility: hidden !important;
+    }}
+
     /* Streamlit element toolbar ve fullscreen / enlarge butonlarını kesin olarak gizle */
     [data-testid="stElementToolbar"],
     [data-testid="stElementToolbarButton"],
@@ -394,11 +403,8 @@ NAV_GROUPS = [
     (
         "SİMÜLASYON & MLOPS",
         [
-            ("nav_card_backtest_lab", "Strateji & Portföy Laboratuvarı"),
-            ("nav_card_simulator", "Sanal Portföy Simülatörü"),
-            ("nav_card_macro_shock", "Makro Şok Simülatörü"),
-            ("nav_card_audit", "Tahmin Başarı Takibi"),
-            ("nav_card_drift", "Model Sağlığı & MLOps (PSI)"),
+            ("nav_card_backtest_lab", "Simülasyon & Strateji Merkezi"),
+            ("nav_card_drift", "Model Doğrulama & MLOps"),
         ],
     ),
 ]

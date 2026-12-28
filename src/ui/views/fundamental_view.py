@@ -9,7 +9,11 @@ import streamlit as st
 from src.core import config, rate_limiter
 from src.fundamental import fundamental_rag, kap_llm, kap_news
 from src.ui import palette
-from src.ui.components import LOCKED_PLOTLY_CONFIG
+from src.ui.components import (
+    LOCKED_PLOTLY_CONFIG,
+    render_kpi_card,
+    render_lazy_ticker_header,
+)
 
 _LLM_LIMITER = rate_limiter.SlidingWindowRateLimiter(max_per_minute=4, max_per_hour=20)
 _LLM_TS_STATE_KEY = "llm_request_timestamps"
@@ -72,21 +76,49 @@ def render_kap_llm_section(
 
     if is_rag_source:
         if analysis.provider == "gemini":
-            provider_badge = "Gemini LLM (RAG KAP)"
+            provider_badge = "Yapay Zeka (Gemini)"
         else:
-            provider_badge = "RAG Chatbot KAP Verisi"
+            provider_badge = "Kurumsal KAP Arşivi"
     else:
         provider_badge = (
-            "Gemini LLM"
+            "Yapay Zeka (Gemini)"
             if analysis.provider == "gemini"
-            else "Kural Tabanlı (Yedek Mod)"
+            else "Otomatik Haber Sınıflandırıcı"
             if analysis.provider == "rule_based"
             else "Bildirim Yok"
         )
     c1, c2, c3 = st.columns(3)
-    c1.markdown(f"**KAP Etki Rozeti:** {analysis.badge}")
-    c2.markdown(f"**Etki Skoru:** `{analysis.impact_score:+.2f}`")
-    c3.markdown(f"**Analiz Kaynağı:** `{provider_badge}`")
+    c1.markdown(
+        render_kpi_card(
+            "KAP Etki Rozeti",
+            str(analysis.badge),
+            "Haber akışı yön değerlendirmesi",
+            palette.ACCENT_OCHRE,
+            palette.TEXT_PRIMARY,
+        ),
+        unsafe_allow_html=True,
+    )
+    c2.markdown(
+        render_kpi_card(
+            "Etki Skoru",
+            f"{analysis.impact_score:+.2f}",
+            "-1.0 (Negatif) ile +1.0 (Pozitif) arası",
+            palette.BULL_MAIN if analysis.impact_score >= 0 else palette.BEAR_MAIN,
+            palette.BULL_LIGHT if analysis.impact_score >= 0 else palette.BEAR_LIGHT,
+        ),
+        unsafe_allow_html=True,
+    )
+    c3.markdown(
+        render_kpi_card(
+            "Analiz Motoru",
+            provider_badge,
+            "Aktif temel analiz kaynağı",
+            palette.ACCENT_PEACOCK,
+            palette.ACCENT_PEACOCK_LIGHT,
+        ),
+        unsafe_allow_html=True,
+    )
+    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     if analysis.summary:
         st.markdown(f"**Özet Değerlendirme:** {analysis.summary}")
@@ -111,7 +143,7 @@ def render_kap_llm_section(
 
     if is_rag_source and report is not None and report.recent_disclosures:
         st.markdown("---")
-        st.markdown("**Son KAP & Finansal Bildirimleri (RAG Chatbot Veri Deposu):**")
+        st.markdown("**Son KAP & Finansal Bildirimleri (Kurumsal Arşiv):**")
         formatted_rows = []
         for item in report.recent_disclosures:
             etki_val = str(item.get("Etki", item.get("impact", "Nötr")))
@@ -165,11 +197,7 @@ def render_fundamental_summary_section(
     c1, c2, c3 = st.columns(3)
     c1.markdown(f"**Temel Görünüm:** {report.badge}")
     c2.markdown(f"**Rapor Tarihi:** `{report.report_date or 'Güncel'}`")
-    source_badge = (
-        "Yerel Önbellek"
-        if report.source == "local_cache"
-        else ("Chatbot API" if report.source == "api" else "GitHub Veri Deposu")
-    )
+    source_badge = "Canlı Finansal API" if report.source == "api" else "Kurumsal Bilanço Arşivi"
     c3.markdown(f"**Veri Kaynağı:** `{source_badge}`")
 
     if report.fundamental_summary:
@@ -179,10 +207,30 @@ def render_fundamental_summary_section(
     r_col1, r_col2, r_col3, r_col4 = st.columns(4)
     pe_str = f"{km.pe_ratio:.2f}" if km.pe_ratio is not None else "—"
     pb_str = f"{km.pb_ratio:.2f}" if km.pb_ratio is not None else "—"
-    r_col1.markdown(f"**F/K Oranı:** `{pe_str}`")
-    r_col2.markdown(f"**PD/DD:** `{pb_str}`")
-    r_col3.markdown(f"**Net Kâr Trendi:** `{km.net_profit_margin_trend}`")
-    r_col4.markdown(f"**Borçluluk:** `{km.debt_to_equity}`")
+    r_col1.markdown(
+        render_kpi_card("F/K Oranı", pe_str, "Fiyat / Kazanç", palette.ACCENT_OCHRE),
+        unsafe_allow_html=True,
+    )
+    r_col2.markdown(
+        render_kpi_card("PD/DD Oranı", pb_str, "Piyasa / Defter Değeri", palette.ACCENT_PEACOCK),
+        unsafe_allow_html=True,
+    )
+    r_col3.markdown(
+        render_kpi_card(
+            "Net Kâr Trendi",
+            str(km.net_profit_margin_trend),
+            "Dönemsel marj yönü",
+            palette.BULL_MAIN,
+        ),
+        unsafe_allow_html=True,
+    )
+    r_col4.markdown(
+        render_kpi_card(
+            "Borçluluk", str(km.debt_to_equity), "Finansal kaldıraç profili", palette.WARN_MAIN
+        ),
+        unsafe_allow_html=True,
+    )
+    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     if report.catalysts or report.risk_factors:
         cat_col, risk_col = st.columns(2)
@@ -200,76 +248,127 @@ def render_fundamental_summary_section(
 
 def render_quant_and_peer_section(selected_ticker: str) -> None:
     """Derin Kantitatif Karne, Bilanço Özeti ve Eşler Arası (Peer) Rakip Kıyaslama görünümü."""
-    st.subheader(
-        "Derin Kantitatif Karne (DuPont ROE • Altman Z • DCF • Temettü)",
-        anchor=False,
-    )
-    quant_data = fundamental_rag.fetch_quant_metrics(selected_ticker)
-    q_src = (
-        "Canlı Chatbot API (v2)"
-        if quant_data.get("source") == "api_v2"
-        else "Yerleşik Deterministik Referans Motoru"
-    )
-    st.caption(f"Veri Kaynağı: **{q_src}**")
-    dup = quant_data.get("dupont", {})
-    alt = quant_data.get("altman_z", {})
-    dcf = quant_data.get("dcf_valuation", {})
-    div = quant_data.get("dividend_safety", {})
+    render_lazy_ticker_header(selected_ticker)
+    tab_quant, tab_peer = st.tabs(["Kantitatif Karne & Bilanço", "Rakip Kıyaslama Matrisi"])
 
-    q_col1, q_col2, q_col3, q_col4 = st.columns(4)
-    q_col1.markdown(
-        f"**Özkaynak Kârlılığı (ROE):**<br>`%{dup.get('roe_pct', 0.0):.1f}`",
-        unsafe_allow_html=True,
-    )
-    q_col2.markdown(
-        f"**Net Kâr Marjı:**<br>`%{dup.get('net_profit_margin_pct', 0.0):.1f}`",
-        unsafe_allow_html=True,
-    )
-    q_col3.markdown(
-        f"**Aktif Devir / Kaldıraç:**<br>`{dup.get('asset_turnover', 0.0):.2f}x` / "
-        f"`{dup.get('equity_multiplier', 1.0):.2f}x`",
-        unsafe_allow_html=True,
-    )
-    q_col4.markdown(
-        f"**Altman Z-Skoru:**<br>`{alt.get('z_score', 0.0):.2f}` ({alt.get('zone', '—')})",
-        unsafe_allow_html=True,
-    )
-    st.caption(
-        f"**DuPont Ana İtici Güç:** {dup.get('driver', '—')} — "
-        f"{dup.get('quality_assessment', '')} | **Finansal Dayanıklılık:** "
-        f"{alt.get('interpretation', '')}"
-    )
+    with tab_quant:
+        st.subheader(
+            "Derin Kantitatif Karne (DuPont ROE • Altman Z • DCF • Temettü)",
+            anchor=False,
+        )
+        quant_data = fundamental_rag.fetch_quant_metrics(selected_ticker)
+        q_src = (
+            "Canlı Finansal API"
+            if quant_data.get("source") == "api_v2"
+            else "Finansal Referans Motoru"
+        )
+        st.caption(f"Veri Kaynağı: **{q_src}**")
+        dup = quant_data.get("dupont", {})
+        alt = quant_data.get("altman_z", {})
+        dcf = quant_data.get("dcf_valuation", {})
+        div = quant_data.get("dividend_safety", {})
 
-    fair_val = dcf.get("estimated_fair_value_million_tl", 0.0)
-    d_col1, d_col2, d_col3, d_col4 = st.columns(4)
-    d_col1.markdown(
-        f"**DCF Adil Şirket Değeri:**<br>`{fair_val:,.0f} M TL`",
-        unsafe_allow_html=True,
-    )
-    d_col2.markdown(
-        f"**Temettü Güvenlik Skoru:**<br>`{div.get('dividend_safety_score', 0.0):.0f} / 100`",
-        unsafe_allow_html=True,
-    )
-    d_col3.markdown(
-        f"**Temettü Verimi / Dağıtım:**<br>`%{div.get('yield_pct', 0.0):.1f}` / "
-        f"`%{div.get('payout_pct', 0.0):.1f}`",
-        unsafe_allow_html=True,
-    )
-    d_col4.markdown(
-        f"**Serbest Nakit Akış (FCF) Marjı:**<br>`%{div.get('fcf_margin_pct', 0.0):.1f}`",
-        unsafe_allow_html=True,
-    )
-    st.caption(f"**Temettü Sınıfı:** {div.get('category', '—')} — {div.get('takeaway', '')}")
+        q_col1, q_col2, q_col3, q_col4 = st.columns(4)
+        q_col1.markdown(
+            render_kpi_card(
+                "Özkaynak Kârlılığı (ROE)",
+                f"%{dup.get('roe_pct', 0.0):.1f}",
+                f"Ana güç: {dup.get('driver', '—')}",
+                palette.BULL_MAIN,
+                palette.BULL_LIGHT,
+            ),
+            unsafe_allow_html=True,
+        )
+        q_col2.markdown(
+            render_kpi_card(
+                "Net Kâr Marjı",
+                f"%{dup.get('net_profit_margin_pct', 0.0):.1f}",
+                "Operasyonel kârlılık",
+                palette.ACCENT_PEACOCK,
+                palette.ACCENT_PEACOCK_LIGHT,
+            ),
+            unsafe_allow_html=True,
+        )
+        q_col3.markdown(
+            render_kpi_card(
+                "Aktif Devir / Kaldıraç",
+                f"{dup.get('asset_turnover', 0.0):.2f}x / {dup.get('equity_multiplier', 1.0):.2f}x",
+                "DuPont verimlilik dengesi",
+                palette.ACCENT_OCHRE,
+                palette.TEXT_PRIMARY,
+            ),
+            unsafe_allow_html=True,
+        )
+        q_col4.markdown(
+            render_kpi_card(
+                "Altman Z-Skoru",
+                f"{alt.get('z_score', 0.0):.2f}",
+                str(alt.get("zone", "—")),
+                palette.BULL_DEEP,
+                palette.TEXT_PRIMARY,
+            ),
+            unsafe_allow_html=True,
+        )
+        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
-    st.markdown("---")
-    render_fundamental_summary_section(selected_ticker)
+        fair_val = dcf.get("estimated_fair_value_million_tl", 0.0)
+        d_col1, d_col2, d_col3, d_col4 = st.columns(4)
+        d_col1.markdown(
+            render_kpi_card(
+                "DCF Adil Değer",
+                f"{fair_val:,.0f} M TL",
+                "İndirgenmiş nakit akışı",
+                palette.ACCENT_OCHRE,
+                palette.ACCENT_OCHRE_LIGHT,
+            ),
+            unsafe_allow_html=True,
+        )
+        d_col2.markdown(
+            render_kpi_card(
+                "Temettü Güvenliği",
+                f"{div.get('dividend_safety_score', 0.0):.0f} / 100",
+                str(div.get("category", "—")),
+                palette.BULL_MAIN,
+                palette.BULL_LIGHT,
+            ),
+            unsafe_allow_html=True,
+        )
+        d_col3.markdown(
+            render_kpi_card(
+                "Temettü Verimi / Dağıtım",
+                f"%{div.get('yield_pct', 0.0):.1f} / %{div.get('payout_pct', 0.0):.1f}",
+                "Yıllık temettü profili",
+                palette.ACCENT_PEACOCK,
+                palette.TEXT_PRIMARY,
+            ),
+            unsafe_allow_html=True,
+        )
+        d_col4.markdown(
+            render_kpi_card(
+                "Serbest Nakit (FCF) Marjı",
+                f"%{div.get('fcf_margin_pct', 0.0):.1f}",
+                "Nakit yaratma kapasitesi",
+                palette.WARN_MAIN,
+                palette.TEXT_PRIMARY,
+            ),
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            f"**Finansal Dayanıklılık:** {alt.get('interpretation', '')} · "
+            f"**Temettü Değerlendirmesi:** {div.get('takeaway', '')}"
+        )
 
-    st.markdown("---")
-    render_peer_comparison_section(selected_ticker)
+        st.markdown("---")
+        render_fundamental_summary_section(selected_ticker)
+
+    with tab_peer:
+        render_peer_comparison_section(selected_ticker)
 
 
-def render_macro_shock_section(selected_ticker: str) -> None:
+def render_macro_shock_section(selected_ticker: str, show_header: bool = True) -> None:
     """Makroekonomik Şok (Kur, Faiz, Petrol) & Tornado Duyarlılık Simülatörü."""
+    if show_header:
+        render_lazy_ticker_header(selected_ticker)
     st.subheader("Makroekonomik Şok & Tornado Duyarlılık Simülatörü", anchor=False)
     st.caption(
         f"**{selected_ticker}** için USD/TRY kuru, TCMB politika faizi ve Brent petrol "
@@ -370,9 +469,7 @@ def render_peer_comparison_section(selected_ticker: str) -> None:
     )
     peer_res = fundamental_rag.fetch_peer_comparison(selected_ticker, peer_ticker)
     p_src = (
-        "Canlı Chatbot API (v2)"
-        if peer_res.get("source") == "api_v2"
-        else "Yerleşik Deterministik Referans Motoru"
+        "Canlı Finansal API" if peer_res.get("source") == "api_v2" else "Finansal Referans Motoru"
     )
     st.caption(f"Veri Kaynağı: **{p_src}**")
     comp_a = peer_res.get("company_a", {})

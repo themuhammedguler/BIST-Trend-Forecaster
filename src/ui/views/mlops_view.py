@@ -196,13 +196,15 @@ def render_drift_section(df_features: pd.DataFrame) -> None:
         if cd_report["needs_retraining"]:
             st.error(
                 "Son 14 günlük gerçekleşen isabet oranı %45 kritik eşiğinin altında! "
-                "Kapalı döngü MLOps otomasyonu (`retrain.yml`) bir sonraki çalışmada "
-                "otomatik Optuna hiperparametre optimizasyonunu (`--tune`) tetikleyecektir."
+                "Otomatik haftalık yeniden eğitim pipeline'ı bir sonraki döngüde "
+                "hiperparametre optimizasyonunu devreye alacaktır."
             )
     except Exception:
         st.caption("Kavram kayması izleme verisi henüz oluşmadı.")
 
-    st.markdown("---")
+
+def _render_model_and_experiments_panel(drift_badge: str) -> None:
+    """Model mimari özeti, MLOps deney geçmişi ve Champion değerlendirme grafikleri."""
     st.subheader("Model Bilgisi & Mimari Özeti", anchor=False)
     model_meta = model_metadata.load_metadata(config.MODEL_META_PATH)
     if model_meta:
@@ -215,8 +217,8 @@ def render_drift_section(df_features: pd.DataFrame) -> None:
         if "metrics" in model_meta and "roc_auc" in model_meta["metrics"]:
             mc4.write(f"**ROC-AUC:** {model_meta['metrics']['roc_auc']:.3f}")
         mc5.write(f"**Öznitelik Sayısı:** {len(model_meta.get('features', []))}")
-        mc6.write(f"**Veri Sağlığı (PSI):** {summary['badge']}")
-        st.write("**Model Motoru:** XGBoost · LightGBM · CatBoost")
+        mc6.write(f"**Veri Sağlığı (PSI):** {drift_badge}")
+        st.write("**Model Motoru:** XGBoost · LightGBM · CatBoost (Kalibre Topluluk)")
     else:
         st.write("Model meta-verisi bulunamadı.")
 
@@ -226,8 +228,8 @@ def render_drift_section(df_features: pd.DataFrame) -> None:
     if not history:
         st.info(
             "Henüz kaydedilmiş bir MLOps deney tarihçesi bulunmuyor. "
-            "Haftalık `retrain.yml` veya yerel `python -m src.modeling.train` çalıştırıldığında "
-            "Champion vs. Challenger sonuçları burada listelenecektir."
+            "Haftalık otomatik model eğitimi tamamlandığında Champion vs. Challenger "
+            "sonuçları burada listelenecektir."
         )
         return
 
@@ -322,9 +324,32 @@ def render_drift_section(df_features: pd.DataFrame) -> None:
                 st.image(fi_img, caption="XGBoost Öznitelik Önem Sıralaması (Top 20)")
 
     st.caption(
-        "Veri kaynağı: `models/experiment_history.json` & `models/plots/` "
-        "(Pandera Şema Kapısı + Champion/Challenger Head-to-Head + MLflow Model Registry)."
+        "Deney ve model performans kayıtları otomatik MLOps pipeline'ı "
+        "(Veri Kalite Kapısı + Champion/Challenger Yarışı + Model Registry) tarafından güncellenir."
     )
+
+
+def render_mlops_hub_section(
+    selected_ticker: str,
+    full_df: pd.DataFrame,
+    df_features: pd.DataFrame,
+) -> None:
+    """Tahmin Başarı Takibi, Sistem Sağlığı/Drift ve Model Geçmişini 3 sekmede birleştirir."""
+    st.subheader("Model Doğrulama & MLOps Merkezi", anchor=False)
+    _, summary = drift.compute_series_drift_by_split(df_features, recent_rows=60)
+    tab_audit, tab_health, tab_model = st.tabs(
+        [
+            "Tahmin Başarı Takibi",
+            "Sistem Sağlığı & Drift",
+            "Model & Deney Geçmişi",
+        ]
+    )
+    with tab_audit:
+        render_forward_tracking_section(selected_ticker, full_df)
+    with tab_health:
+        render_drift_section(df_features)
+    with tab_model:
+        _render_model_and_experiments_panel(summary["badge"])
 
 
 def _attach_postmortem_diagnosis(
