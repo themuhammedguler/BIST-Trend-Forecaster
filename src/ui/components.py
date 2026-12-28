@@ -10,6 +10,7 @@ from src.core import config
 from src.data import live_data, live_market
 from src.modeling import ensemble
 from src.quant import scanner
+from src.ui import palette
 
 # Tüm sayfalarda kaydırma/zoom kilitli, temiz Plotly yapılandırması
 LOCKED_PLOTLY_CONFIG: dict[str, object] = {
@@ -75,6 +76,70 @@ def get_cached_historical_dataset() -> pd.DataFrame:
 def get_cached_live_market_quotes() -> dict[str, live_market.LiveQuote]:
     """BIST 30 hisselerinin canlı seans kotasyonlarını tek merkezden (15 sn TTL) tazeler."""
     return live_market.fetch_live_quotes()
+
+
+def render_kpi_card(
+    label: str,
+    value: str,
+    subtext: str = "",
+    accent: str = palette.ACCENT_OCHRE,
+    value_color: str = palette.TEXT_PRIMARY,
+) -> str:
+    """Sanzo Wada stilinde tek bir kurumsal KPI özet kartı HTML'i döndürür."""
+    sub_html = (
+        f'<div style="font-size: 0.76rem; color: {palette.TEXT_SECONDARY};">{subtext}</div>'
+        if subtext
+        else ""
+    )
+    return (
+        f'<div style="background: {palette.BG_SURFACE}; '
+        f"border: 1px solid {palette.BORDER_SUBTLE}; "
+        f"border-top: 3px solid {accent}; border-radius: 10px; "
+        f"padding: 13px 15px; min-height: 92px; "
+        f'box-shadow: 0 3px 10px rgba(0,0,0,0.20);">'
+        f'<div style="font-size: 0.72rem; font-weight: 700; color: {palette.TEXT_MUTED}; '
+        f'text-transform: uppercase; letter-spacing: 0.45px; margin-bottom: 5px;">{label}</div>'
+        f'<div style="font-size: 1.24rem; font-weight: 800; color: {value_color}; '
+        f'line-height: 1.18; margin-bottom: 4px;">{value}</div>'
+        f"{sub_html}"
+        f"</div>"
+    )
+
+
+def render_section_banner(
+    title: str,
+    subtitle: str,
+    accent: str = palette.ACCENT_OCHRE,
+) -> None:
+    """Tablo veya alt modül üstünde ince sol şeritli editoryal başlık çubuğu."""
+    st.markdown(
+        f'<div style="border-left: 3px solid {accent}; padding: 2px 0 2px 11px; '
+        f'margin: 6px 0 10px 0;">'
+        f'<div style="font-size: 0.98rem; font-weight: 700; color: {palette.TEXT_PRIMARY};">'
+        f"{title}</div>"
+        f'<div style="font-size: 0.78rem; color: {palette.TEXT_MUTED};">{subtitle}</div>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def render_lazy_ticker_header(selected_ticker: str) -> None:
+    """OHLCV yüklemeyen hızlı görünümlerde aktif hisse ve sektör bağlam şeridi gösterir."""
+    sector = config.get_ticker_sector(selected_ticker)
+    st.markdown(
+        f'<div style="background: {palette.BG_SURFACE}; '
+        f"border: 1px solid {palette.BORDER_SUBTLE}; "
+        f"border-left: 3px solid {palette.ACCENT_OCHRE}; border-radius: 8px; "
+        f"padding: 8px 14px; margin-bottom: 14px; display: flex; "
+        f'justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">'
+        f'<span style="font-size: 0.88rem; color: {palette.TEXT_PRIMARY};">'
+        f"<strong>{selected_ticker}</strong> &nbsp;·&nbsp; "
+        f'<span style="color: {palette.TEXT_SECONDARY};">Sektör: '
+        f'<strong style="color: {palette.ACCENT_OCHRE_LIGHT};">{sector}</strong></span></span>'
+        f'<span style="font-size: 0.78rem; color: {palette.TEXT_MUTED};">'
+        f"BIST 30 Kurumsal Analiz</span></div>",
+        unsafe_allow_html=True,
+    )
 
 
 def render_safely(render):
