@@ -254,7 +254,9 @@ def get_historical_covariance_matrix(tickers: list[str]) -> pd.DataFrame:
     """BIST 100 hisselerinin yıllıklandırılmış kovaryans matrisini hesaplar."""
     try:
         if os.path.exists(config.DATA_PATH):
-            df = pd.read_csv(config.DATA_PATH)
+            from src.data import ingestion
+
+            df = ingestion.load_dataset(config.DATA_PATH)
             piv = df.pivot(index="Date", columns="ticker", values="close").pct_change(
                 fill_method=None
             )

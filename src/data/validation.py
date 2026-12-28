@@ -1,7 +1,7 @@
 # src/data/validation.py
 """Pandera tabanlı veri şema ve kalite doğrulama kapısı (MLOps Data Quality Gate).
 
-Hem tarihsel eğitim veri setinin (`bist100_combined.csv.gz`) hem de Yahoo Finance'ten
+Hem tarihsel eğitim veri setinin (`data/bist100/*.csv`) hem de Yahoo Finance'ten
 çekilen canlı OHLCV ve hesaplanmış 24 teknik özniteliğin bütünlüğünü doğrular.
 Bozuk, negatif fiyatlı, NaN/Inf içeren veya eksik sütunlu verilerin modele
 sızmasını eğitim ve çıkarım aşamasında engeller.

@@ -112,7 +112,7 @@ jobs:
         id: git_diff
         run: |
           git status --porcelain
-          if [ -n "$(git status --porcelain models/ data/bist100_combined.csv.gz data/system_health.json)" ]; then
+          if [ -n "$(git status --porcelain models/ data/bist100/ data/system_health.json)" ]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
@@ -129,7 +129,7 @@ jobs:
           delete-branch: true
           add-paths: |
             models/
-            data/bist100_combined.csv.gz
+            data/bist100/
             data/system_health.json
           body: |
             ## Automated Model Retraining & MLOps Report
@@ -146,7 +146,7 @@ jobs:
               - `models/xgb_5d_model.json` & `models/xgb_20d_model.json` (1W & 1M Multi-Horizon Models)
               - `models/lgbm_bist_model.txt`, `models/catboost_bist_model.cbm`, `models/ensemble_meta.json` & `models/ensemble_weights.json` (Calibrated Ensemble Models)
               - `models/experiment_history.json` (MLOps Experiment Ledger)
-              - `data/bist100_combined.csv.gz` (if new rows ingested)
+              - `data/bist100/` (if new rows ingested)
             - **Validation:** Full test suite executed and passed cleanly.
 
       - name: Synchronize with Hugging Face Space

@@ -73,7 +73,9 @@ def small_dataset(tmp_path, monkeypatch):
     if not os.path.exists(config.DATA_PATH):
         pytest.skip("veri seti yok")
 
-    df = pd.read_csv(config.DATA_PATH)
+    from src.data import ingestion
+
+    df = ingestion.load_dataset(config.DATA_PATH)
     macro_tickers = {"XU100", "USDTRY", "XU100.IS", "USDTRY=X"}
     df = df[
         (df["ticker"].isin(["AKBNK", "GARAN", "THYAO"]) | df["ticker"].isin(macro_tickers))

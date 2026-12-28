@@ -79,7 +79,9 @@ def test_rejected_challenger_preserves_champion_and_refreshes_metadata(small_dat
 
     champ = xgb.XGBClassifier()
     champ.load_model(config.MODEL_PATH)
-    processed = features.add_features(pd.read_csv(config.DATA_PATH))
+    from src.data import ingestion
+
+    processed = features.add_features(ingestion.load_dataset(config.DATA_PATH))
     X_train, X_test, _, y_test, _, cutoff = model_train.get_temporal_split(
         processed, refreshed["features"]
     )

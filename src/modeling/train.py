@@ -10,7 +10,7 @@ from sklearn.metrics import classification_report
 
 try:
     from src.core import config
-    from src.data import features
+    from src.data import features, ingestion
     from src.data import validation as data_validation
     from src.mlops import mlflow_tracking
     from src.mlops import promotion as model_promotion
@@ -19,7 +19,7 @@ try:
     from src.modeling import tune as tune_module
 except ImportError:
     from src.core import config
-    from src.data import features
+    from src.data import features, ingestion
     from src.data import validation as data_validation
     from src.mlops import mlflow_tracking
     from src.mlops import promotion as model_promotion
@@ -124,7 +124,7 @@ def train_model(
 ):
     # 1. Veriyi Yükle ve Pandera Şeması ile Doğrula
     print("Veri yükleniyor...")
-    df = pd.read_csv(config.DATA_PATH)
+    df = ingestion.load_dataset(config.DATA_PATH)
     data_validation.validate_ohlcv_frame(df, context="training")
     print("✅ Pandera OHLCV şema doğrulaması başarılı.")
 

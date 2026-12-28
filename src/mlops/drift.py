@@ -404,7 +404,9 @@ def main():
 
         preds = tracker.load_predictions()
         try:
-            price_df = pd.read_csv(args.data_path)
+            from src.data import ingestion
+
+            price_df = ingestion.load_dataset(args.data_path)
         except Exception:
             price_df = pd.DataFrame()
         cd = evaluate_concept_drift(preds, price_df, window_days=14, min_samples=10)
@@ -422,7 +424,9 @@ def main():
 
     print("🔍 BIST 100 Veri ve Öznitelik Sapması (Data Drift) Analizi Başlatılıyor...")
     try:
-        raw_df = pd.read_csv(args.data_path)
+        from src.data import ingestion
+
+        raw_df = ingestion.load_dataset(args.data_path)
     except Exception as e:
         print(f"❌ Veri dosyası okunamadı: {e}")
         sys.exit(1)

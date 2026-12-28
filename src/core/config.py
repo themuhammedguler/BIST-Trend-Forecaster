@@ -3,7 +3,7 @@ import os
 
 # Proje ana dizini (src/core/config.py -> 3 seviye yukarı = repo kökü)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DATA_PATH = os.path.join(BASE_DIR, "data", "bist100_combined.csv.gz")
+DATA_PATH = os.path.join(BASE_DIR, "data", "bist100")
 MODEL_PATH = os.path.join(BASE_DIR, "models", "xgb_bist_model.json")
 MODEL_META_PATH = os.path.join(BASE_DIR, "models", "xgb_bist_model_meta.json")
 EXPERIMENT_HISTORY_PATH = os.path.join(BASE_DIR, "models", "experiment_history.json")

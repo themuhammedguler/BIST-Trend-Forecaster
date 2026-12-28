@@ -171,7 +171,7 @@ BIST-TREND-FORECASTER/
 ├── api/                         # Bağımsız FastAPI Çıkarım & Telemetri Servisi
 │   ├── main.py                  # /health, /api/v1/observability/summary, /predict, /drift, /metrics
 │   └── schemas.py               # Pydantic v2 yanıt şemaları
-├── data/                        # Veri artefaktları (bist100_combined.csv.gz, prediction_audit.json, system_health.json)
+├── data/                        # Veri artefaktları (data/bist100/ yıllık CSV'ler, prediction_audit.json, system_health.json)
 ├── models/                      # XGBoost (1G/5G/20G), LightGBM, CatBoost, ensemble_weights.json, meta & plots
 ├── scripts/                     # Operasyon & dağıtım CLI betikleri (sync_hf, notify_controlcenter, keep_alive)
 ├── src/                         # Tek Yönlü Katmanlı Uygulama Paketi

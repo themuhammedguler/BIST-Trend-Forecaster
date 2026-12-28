@@ -558,7 +558,9 @@ if __name__ == "__main__":
 
     data_file = args.data_path or config.DATA_PATH
     print(f"Veri yükleniyor: {data_file}")
-    raw_df = pd.read_csv(data_file)
+    from src.data import ingestion
+
+    raw_df = ingestion.load_dataset(data_file)
     if args.tickers:
         selected = [t.strip() for t in args.tickers.split(",")]
         # Makro sembolleri koruyarak filtrele

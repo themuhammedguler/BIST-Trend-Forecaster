@@ -147,18 +147,20 @@ def _load_horizon_models() -> dict[str, Any]:
 
 
 def _load_dataset() -> pd.DataFrame:
-    """Tarihsel CSV dosyasını dosya mtime değişmedikçe bellekten sunar."""
+    """Tarihsel CSV veri setini mtime değişmedikçe bellekten sunar."""
+    from src.data import ingestion
+
     path = config.DATA_PATH
     if not os.path.exists(path):
         raise HTTPException(status_code=503, detail="Tarihsel piyasa veri seti bulunamadı.")
-    mtime = os.path.getmtime(path)
+    mtime = ingestion.dataset_mtime(path)
     if (
         _DATASET_CACHE["df"] is not None
         and _DATASET_CACHE["path"] == path
         and _DATASET_CACHE["mtime"] == mtime
     ):
         return _DATASET_CACHE["df"]
-    df = pd.read_csv(path)
+    df = ingestion.load_dataset(path)
     _DATASET_CACHE["path"] = path
     _DATASET_CACHE["mtime"] = mtime
     _DATASET_CACHE["df"] = df

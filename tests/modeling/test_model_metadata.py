@@ -117,7 +117,9 @@ def test_shipped_metadata_matches_measured_test_scores():
     meta = model_metadata.load_metadata(config.MODEL_META_PATH)
     model = xgb.XGBClassifier()
     model.load_model(config.MODEL_PATH)
-    processed = features.add_features(pd.read_csv(config.DATA_PATH))
+    from src.data import ingestion
+
+    processed = features.add_features(ingestion.load_dataset(config.DATA_PATH))
     X_train, X_test, _, y_test, _, cutoff = model_train.get_temporal_split(
         processed, meta["features"]
     )

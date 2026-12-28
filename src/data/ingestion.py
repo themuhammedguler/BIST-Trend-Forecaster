@@ -1,5 +1,6 @@
 # src/data/ingestion.py
 import argparse
+import glob
 import os
 import sys
 from datetime import date
@@ -12,6 +13,47 @@ try:
 except ImportError:
     from src.core import config, network
     from src.data import validation as data_validation
+
+
+def load_dataset(path: str | None = None) -> pd.DataFrame:
+    """Tarihsel OHLCV veri setini tek CSV dosyasından veya yıl bazlı CSV klasöründen yükler."""
+    target = path or config.DATA_PATH
+    if os.path.isdir(target):
+        parts = sorted(glob.glob(os.path.join(target, "*.csv")))
+        if not parts:
+            raise FileNotFoundError(f"Veri dizininde CSV dosyası bulunamadı: {target}")
+        frames = [pd.read_csv(p) for p in parts]
+        return pd.concat(frames, ignore_index=True)
+    return pd.read_csv(target)
+
+
+def save_dataset(df: pd.DataFrame, path: str | None = None) -> str:
+    """Tarihsel OHLCV veri setini yıl bazlı düz metin CSV parçaları veya tek CSV olarak kaydeder."""
+    target = path or config.DATA_PATH
+    is_single_file = target.lower().endswith((".csv", ".gz")) and not os.path.isdir(target)
+    if is_single_file:
+        out_dir = os.path.dirname(target)
+        if out_dir and not os.path.exists(out_dir):
+            os.makedirs(out_dir, exist_ok=True)
+        df.to_csv(target, index=False, float_format="%.4f")
+        return target
+
+    os.makedirs(target, exist_ok=True)
+    years = pd.to_datetime(df["Date"]).dt.year
+    for yr, grp in df.groupby(years, sort=True):
+        out_file = os.path.join(target, f"{int(yr)}.csv")
+        grp.sort_values(by=["Date", "ticker"]).to_csv(out_file, index=False, float_format="%.4f")
+    return target
+
+
+def dataset_mtime(path: str | None = None) -> float:
+    """Veri seti dosyasının veya dizindeki en güncel CSV parçasının mtime değerini döndürür."""
+    target = path or config.DATA_PATH
+    if os.path.isdir(target):
+        parts = glob.glob(os.path.join(target, "*.csv"))
+        if parts:
+            return max(os.path.getmtime(p) for p in parts)
+    return os.path.getmtime(target)
 
 
 def _download_ticker_frames(start, end, include_macro=True):
@@ -92,7 +134,7 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
         )
 
     try:
-        existing_df = pd.read_csv(out_path)
+        existing_df = load_dataset(out_path)
     except Exception as e:
         print(f"Mevcut dosya okunamadı ({e}), tam indirmeye dönülüyor...")
         return fetch_data(
@@ -201,11 +243,7 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
     combined_df.sort_values(by=["Date", "ticker"], inplace=True)
     data_validation.validate_ohlcv_frame(combined_df, context="data_ingestion_incremental")
 
-    out_dir = os.path.dirname(out_path)
-    if out_dir and not os.path.exists(out_dir):
-        os.makedirs(out_dir, exist_ok=True)
-
-    combined_df.to_csv(out_path, index=False, float_format="%.4f")
+    save_dataset(combined_df, out_path)
     added_rows = len(combined_df) - len(existing_df)
     print(f"\n🎉 Veri seti güncellendi: {out_path}")
     print(f"Eklenen yeni satır sayısı: {added_rows}")
@@ -257,11 +295,7 @@ def fetch_data(
     data_validation.validate_ohlcv_frame(final_df, context="data_ingestion_full")
 
     # Kaydet
-    out_dir = os.path.dirname(out_path)
-    if out_dir and not os.path.exists(out_dir):
-        os.makedirs(out_dir, exist_ok=True)
-
-    final_df.to_csv(out_path, index=False, float_format="%.4f")
+    save_dataset(final_df, out_path)
     print(f"\n🎉 Veri seti oluşturuldu: {out_path}")
     print(f"Toplam Satır Sayısı: {len(final_df)}")
     return final_df
