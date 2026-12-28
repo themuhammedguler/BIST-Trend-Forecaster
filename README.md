@@ -2,11 +2,11 @@
 
 <img src="assets/logo.png" alt="BIST Trend Forecaster Logo" width="120" />
 
-# BIST Trend Forecaster (v4.0)
-### Borsa İstanbul (BIST 30) Yapay Zeka Tabanlı Yön Tahmin, Quant & MLOps Karar Destek Platformu
+# BIST Trend Forecaster (v4.1)
+### Borsa İstanbul (BIST 30) Yapay Zeka Tabanlı Yön Tahmin, Kantitatif Analiz & MLOps Platformu
 
 [![CI Pipeline](https://img.shields.io/github/actions/workflow/status/themuhammedguler/BIST-Trend-Forecaster/ci.yml?branch=main&label=CI%20Pipeline&logo=github&style=for-the-badge)](https://github.com/themuhammedguler/BIST-Trend-Forecaster/actions)
-[![Unit Tests](https://img.shields.io/badge/Tests-455%2B%20Passed-5FA881?style=for-the-badge&logo=pytest&logoColor=white)](https://github.com/themuhammedguler/BIST-Trend-Forecaster)
+[![Unit Tests](https://img.shields.io/badge/Tests-460%2B%20Passed-5FA881?style=for-the-badge&logo=pytest&logoColor=white)](https://github.com/themuhammedguler/BIST-Trend-Forecaster)
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.13-5B9AA0?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![Code Style](https://img.shields.io/badge/Code%20Style-Ruff-161F28?style=for-the-badge&logo=ruff&logoColor=white)](https://docs.astral.sh/ruff/)
 [![License](https://img.shields.io/badge/License-MIT-D49B54?style=for-the-badge)](LICENSE)
@@ -19,48 +19,86 @@
 
 ---
 
-## Proje Genel Bakışı
+## Proje Genel Bakışı ve Problem Tanımı
 
-**BIST Trend Forecaster**, Borsa İstanbul (BIST 30) endeksindeki hisse senetlerinin **1 Günlük, 1 Haftalık (5G) ve 1 Aylık (20G)** yön eğilimlerini ve risk metriklerini tahmin eden uçtan uca bir makine öğrenimi (MLOps) karar destek platformudur.
+Borsa İstanbul'da yüksek enflasyon ve kur oynaklığı nedeniyle 2018'den 2026'ya hisse fiyat ölçekleri onlarca kat değişmiştir. Bu ortamda klasik makine öğrenimi yaklaşımları üç temel noktada kırılır: rastgele veri bölünmesi geleceği sızdırır (*look-ahead bias*), tekil ağaç modelleri aşırı özgüvenli (yüksek Log Loss) olasılıklar üretir ve üretimde izlenmeyen modeller piyasa rejimi değiştiğinde sessizce bozulur.
 
-Platform; **3-Model Topluluk Motoru (XGBoost + LightGBM + CatBoost)**, **24 enflasyon-bağımsız öznitelik**, **TreeSHAP açıklanabilirlik**, **Modern Portföy Teorisi (Markowitz MPT)**, **Kelly pozisyon boyutlandırma**, **Piyasa Şoku Koruma Kalkanı**, **bağımsız FastAPI çıkarım servisi** ve **ControlCenter 8 bileşenli sağlık/gözlemlenebilirlik köprüsü** ile donatılmıştır.
+**BIST Trend Forecaster**, bu sorunları uçtan uca çözmek için tasarlanmış bir **kantitatif analiz ve kapalı döngü MLOps karar destek platformudur**. BIST 30 hisseleri için **1 günlük, 1 haftalık (5G) ve 1 aylık (20G)** yön olasılıklarını üretir; bu sinyalleri açıklanabilir yapay zeka (TreeSHAP), piyasa şoku koruması, portföy optimizasyonu, temel/KAP analizi ve otomatik model sağlık izleme altyapısıyla tek bir çatı altında birleştirir.
 
-### Canlı Demo ve Erişim
+### Canlı Erişim
 
-| Platform | Durum | Canlı Bağlantı |
+| Platform | Durum | Bağlantı |
 | :--- | :---: | :--- |
 | **Streamlit Cloud** | Yayında | [![Streamlit App](https://static.streamlit.app/badges/streamlit_badge_black_white.svg)](https://bist-trend-forecaster.streamlit.app/) |
 | **Hugging Face Spaces** | Yayında | [![Hugging Face Spaces](https://img.shields.io/badge/Hugging%20Face-Spaces-5B9AA0)](https://huggingface.co/spaces/themuhammedguler/BIST-Trend-Forecaster) |
 
 ---
 
-## Mimari Akış
+## Sistem Mimarisi
 
 ```mermaid
 flowchart LR
-    A["Veri Toplama\n(yfinance BIST 30 + Makro + Canlı Kotasyon)"] --> B["Feature Engineering v4.0\n(24 Enflasyon-Bağımsız Öznitelik + Pandera)"]
-    B --> C["3-Model Ensemble & Çoklu Vade\n(XGBoost · LightGBM · CatBoost · 1G/5G/20G)"]
-    C --> D["Karar & Risk Motoru\n(TreeSHAP · Risk Guard · Kelly · Markowitz MPT)"]
-    D --> E["Streamlit Sanzo Wada UI\n(3 Gruplu 11 Modüler Analiz Kartı)"]
-    C --> F["FastAPI + Prometheus + ControlCenter\n(/health · /predict · /drift · /metrics)"]
-    C --> G["Otonom GitHub Actions\n(18:30 TRT Günlük Tarama + Haftalık Retrain)"]
+    A["Veri Toplama\n(yfinance BIST 30 + Makro + Canlı Kotasyon)"] --> B["Öznitelik & Veri Kapısı\n(24 Ölçek-Duyarsız Gösterge + Pandera)"]
+    B --> C["Kalibre 3-Model Topluluk\n(XGBoost · LightGBM · CatBoost · OOF · T=1.35)"]
+    C --> D["Karar, Risk & Portföy Motoru\n(TreeSHAP · Risk Guard · Kelly · Markowitz MPT)"]
+    D --> E["Kurumsal Web Arayüzü\n(7 Modüler Çalışma Alanı — Streamlit)"]
+    C --> F["FastAPI & Gözlemlenebilirlik\n(/health · /predict · /drift · /metrics · ControlCenter)"]
+    C --> G["Otonom Operasyonlar\n(18:23 TRT Günlük Tarama · Haftalık Retrain)"]
 ```
 
 ---
 
 ## Öne Çıkan Yetenekler
 
-- **Çoklu Vade Trend Matrisi (1G / 5G / 20G) & Konfluans Skoru:** Kısa, orta ve uzun vadeli bağımsız modeller, %95 istatistiksel fiyat koridoru ve vade uyum teşhisi.
-- **3-Model Topluluk Motoru (v4.0-ensemble):** XGBoost, LightGBM ve CatBoost yumuşak oylaması + üstel zaman ağırlıklı eğitim (`half_life_days=730`) + Champion vs. Challenger terfi kapısı (`Test Accuracy ~%54.5–%54.8`, `ROC-AUC ~0.541+`).
-- **BIST 30 Piyasa Fırsat Radarı:** 30 hisseyi 3-model ensemble ile tarar; canlı piyasa nabzı, sektör & sinyal yönü filtresi, sektörel ısı haritası (Treemap), Markowitz MPT + Kelly portföy dağılımı, kalıcı URL izleme sepeti ve tek tıkla detay analize geçiş sunar.
-- **Risk Masası, Strateji Laboratuvarı & Paper Trading:** Gruplanmış ADX / Pivot / R:R / Fibonacci / ATR kartları, Piyasa Şoku Koruma Kalkanı (`risk_guard.py`), In-Sample / Out-of-Sample ayırıcılı Backtest, Threshold Sweep, Olasılık Kalibrasyonu (Brier / ECE) ve BIST 30 Walk-Forward portföy simülasyonu.
-- **Temel Analiz, KAP LLM & Kantitatif Karne:** Gemini hız-sınırlayıcı korumalı (`rate_limiter.py`) KAP duygu analizi, DuPont ROE, Altman Z-Skoru, DCF değerleme, Makro Şok Tornado simülatörü ve rakip (Peer) kıyaslama matrisi.
-- **Kapalı Döngü MLOps & ControlCenter Köprüsü:** 8 alt sistemli canlı sağlık teşhisi (`src/mlops/health_diagnostics.py` → `data/system_health.json`), PSI veri sapması, 14 günlük gerçekleşen Kavram Kayması (`--check-concept-drift` → otomatik Optuna `--tune`), XAI post-mortem kök neden analizi (`src/mlops/diagnosis.py`) ve HMAC-SHA256 ControlCenter push webhook'u.
-- **Sanzo Wada Tasarım Sistemi:** *A Dictionary of Color Combinations* (1933) pigment kombinasyonlarından (`#0E141B` / `#161F28` / `#F2EDE4` / `#D49B54` / `#5B9AA0` / `#5FA881` / `#D16052`) türetilmiş tekil palet (`src/ui/palette.py`).
+- **Çoklu Vade Trend Matrisi (1G / 5G / 20G) ve Konfluans Analizi:** Kısa vadeli gürültüyü orta ve uzun vadeli trendden ayırmak için 1 günlük, 1 haftalık (5 iş günü) ve 1 aylık (20 iş günü) bağımsız modeller çalıştırılır. Her vade için son 20 günlük oynaklıktan türetilen %95 istatistiksel fiyat koridoru ve üç vadenin ortak yönünü sentezleyen konfluans skoru hesaplanır.
+- **Kalibre 3-Model Topluluk Motoru (v4.1):** Tek bir ağaç algoritmasının varyansını azaltmak için XGBoost, LightGBM ve CatBoost modelleri birlikte eğitilir. Eğitim seti içinde ileri yürüyüşlü (*Out-of-Fold*) doğrulamayla çeşitlilik kısıtlı ağırlıklar (`%30 / %25 / %45`) öğrenilir ve 1-parametreli Sıcaklık Ölçekleme (*Temperature Scaling*, `T = 1.35`) uygulanarak `0.50` karar sınırı bozulmadan olasılık kalitesi (Log Loss `0.6919`) iyileştirilir.
+- **BIST 30 Piyasa Fırsat Radarı ve Portföy Optimizasyonu:** Endeksteki 30 hisseyi canlı seans kotasyonlarıyla eş zamanlı tarayarak yükseliş potansiyeli en yüksek ve risk düzeyi en kritik hisseleri ayrıştırır. Sektörel ısı haritası (Treemap), Markowitz Maksimum Sharpe sermaye dağılımı, Kelly pozisyon boyutlandırma ve tarayıcı adresinde kalıcı tutulan kişisel izleme sepetini tek çalışma alanında sunar.
+- **Risk Masası, Piyasa Şoku Kalkanı ve Simülasyon Merkezi:** ADX trend gücü, Pivot destek/direnç, Risk/Ödül (R:R), Fibonacci ve 14 günlük ATR zarar-kes / hedef seviyelerini anlık hesaplar. Endeks veya kur şoklarında `risk_guard` kalkanı alım sinyallerini otomatik nakit korumasına çeker; Simülasyon Merkezi ise TL bazlı Sanal Portföy, Makro Şok Tornado, BIST 30 Walk-Forward ve Eşik/Kalibrasyon analizlerini bir arada yürütür.
+- **Temel Analiz, KAP Duygu Motoru ve Hibrit Karar:** Teknik model olasılığını yalnızca fiyat hareketleriyle sınırlı bırakmaz; şirketin son KAP bildirimlerini hız sınırlayıcı korumalı Gemini modeliyle (ve yedek haber sınıflandırıcıyla) puanlayarak teknik sinyalle birleştirir. DuPont ROE ayrıştırması, Altman Z-Skoru, DCF değerleme, bilanço özeti ve Eşler Arası (Peer) rakip kıyaslama matrisiyle temel resmi tamamlar.
+- **Açıklanabilir Yapay Zeka (TreeSHAP) ve Kapalı Döngü MLOps:** Her tahminin arkasındaki en etkili 8 göstergeyi TreeSHAP şelale grafiğiyle şeffaf biçimde açıklar. Pandera şema doğrulaması, 8 alt sistemli canlı sağlık teşhisi, PSI veri sapması, 14 günlük gerçekleşen Kavram Kayması izleme (kritik eşikte otomatik Optuna hiperparametre araması), XAI post-mortem kök neden analizi ve FastAPI + ControlCenter entegrasyonuyla modeli üretimde uçtan uca yönetir.
 
 ---
 
-## Feature Engineering v4.0 (24 Öznitelik)
+## Mühendislik Kararları: Neyi, Neden ve Nasıl Yaptık?
+
+| Karar | Neden? (Çözülen Sorun) | Nasıl Uyguladık? |
+| :--- | :--- | :--- |
+| **Zaman Serisi Kesimi (Temporal Split)** | Rastgele `train_test_split` finansal veride geleceği sızdırır ve yapay yüksek doğruluk üretir. | Tüm hisseler tek bir tarihsel kesim noktasıyla (`get_temporal_split`) ayrılır; test seti (`2026-01-28` sonrası) eğitime ve kalibrasyona hiç dahil edilmez. |
+| **Üstel Zaman Ağırlıklı Eğitim (`half_life_days=730`)** | Eski piyasa rejimlerini tamamen atmak örneklem gücünü düşürürken, eşit ağırlık vermek güncel BIST rejimine uyumu yavaşlatır. | Yakın dönem gözlemlere üstel olarak daha fazla ağırlık veren ve ortalaması `1.0`'a normalize edilen zaman sönümleme vektörü kullanılır. |
+| **1-Parametreli Temperature Scaling (`TemperatureScaler`)** | Serbest kesimli Platt kalibrasyonu rejim değişikliğinde `0.50` karar sınırını kaydırarak yön doğruluğunu düşürebilir. | Yalnızca logit ölçeğini ayarlayan tek parametreli sıcaklık ölçekleyici (`T = 1.35`) ile doğruluk korunurken Log Loss ve Brier skoru düşürülür. |
+| **Champion vs. Challenger Terfi Kapısı** | Her haftalık yeniden eğitimde mevcut modeli körlemesine ezmek üretim kalitesini geriletebilir. | Yeni aday model, mevcut canlı şampiyonla aynı örneklem dışı test kesitinde (`0.5 × ROC-AUC + 0.5 × Accuracy`) yarıştırılır; eşiği geçemeyen aday reddedilir ve canlı ağırlıklar korunur. |
+| **Eğitim–Servis Tutarlılığı (Zero Train-Serve Skew)** | Yalnızca çoklu hisse tablosunda hesaplanabilen öznitelikler canlı tek-hisse çıkarımında bozulur. | Tüm 24 öznitelik tek hissenin OHLCV verisi ile BIST 100 / USD/TRY makro serisinden eğitimde ve canlıda birebir aynı kodla üretilir; artımlı veri indirmede Pandera şema kapısı uygulanır. |
+
+---
+
+## Örneklem Dışı Model Performansı (v4.1)
+
+Aşağıdaki metrikler, eğitim ve kalibrasyona hiç dahil edilmemiş **dokunulmamış 2026 örneklem dışı (Out-of-Sample) test kesiti** (`2026-01-28 → 2026-12-15`, `59.088` eğitim / `6.475` test satırı) üzerinde doğrudan ölçülmüştür:
+
+| Model | Doğruluk (Accuracy) | Dengeli Doğruluk | ROC-AUC | Log Loss | Rol / Not |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **XGBoost (Ana Model)** | `%54.49` | `%54.56` | `0.5405` | `0.6930` | Champion kapısından geçmiş düzenli 1G model (TreeSHAP kaynağı) |
+| **LightGBM (v4.1 Düzenli)** | **`%54.72`** | **`%55.00`** | **`0.5448`** | `0.6945` | Sığ ve yüksek düzenli ağaçlarla en yüksek doğruluk ve ROC-AUC |
+| **CatBoost (Sığ Düzenli)** | `%52.59` | `%52.77` | `0.5354` | `0.6926` | Düşük varyanslı dengeleyici simetrik ağaçlar |
+| **Kalibre Topluluk (Ensemble, `T=1.35`)** | `%53.50` | `%53.67` | `0.5413` | **`0.6919`** | OOF ağırlık (`0.30 / 0.25 / 0.45`) ile en düşük Log Loss (Fırsat Radarı & Günlük Bülten) |
+
+---
+
+## Platform Çalışma Alanları (7 Kurumsal Modül)
+
+| Grup | Çalışma Alanı | Ne Sunar? |
+| :--- | :--- | :--- |
+| **Piyasa & Sinyal** | **Teknik Tahmin & Grafikler** | Canlı seans fiyatı, 1G/5G/20G tahmin matrisi, Hibrit Karar kartı, kilitli mum grafiği, Top-8 TreeSHAP şelalesi ve 6 aylık Backtest. |
+| **Piyasa & Sinyal** | **BIST 30 Fırsat Radarı** | 30 hissenin anlık ensemble taraması, Top 5 fırsat/risk, sektörel ısı haritası (Treemap), Markowitz/Kelly dağılımı ve kalıcı URL izleme sepeti. |
+| **Piyasa & Sinyal** | **Risk Masası & Teknik Detaylar** | ADX, Golden/Death Cross, Pivot (S1/S2/R1/R2), R:R, Fibonacci, 14G ATR Stop-Loss/Hedef, mum formasyonları, makro göstergeler ve Kelly boyutlandırma. |
+| **Temel & Kantitatif** | **Kantitatif Karne & Rakip Analizi** | DuPont ROE, Altman Z-Skoru, DCF değerleme, temettü güvenliği, bilanço özeti ve Eşler Arası (Peer) rakip kıyaslama matrisi. |
+| **Temel & Kantitatif** | **KAP Haberleri & Duygu Analizi** | Son KAP bildirimleri, hız sınırlayıcı korumalı Gemini duygu/etki puanlaması ve kurumsal haber arşivi. |
+| **Simülasyon & MLOps** | **Simülasyon & Strateji Merkezi** | 4 sekmeli merkez: Sanal Portföy (TL), Makro Şok (Tornado), BIST 30 Örneklem Dışı Walk-Forward ve Eşik/Kalibrasyon taraması. |
+| **Simülasyon & MLOps** | **Model Doğrulama & MLOps** | 3 sekmeli operasyon konsolu: Tahmin Başarı Takibi (XAI Post-Mortem), 8 Bileşenli Sistem Sağlığı & PSI/Kavram Kayması ve Model/Deney Geçmişi. |
+
+---
+
+## Öznitelik Mühendisliği (24 Gösterge)
 
 | Kategori | Göstergeler | Açıklama |
 | :--- | :--- | :--- |
@@ -105,6 +143,7 @@ uvicorn api.main:app --host 0.0.0.0 --port 8002
 ```bash
 docker compose up -d --build
 ```
+
 - Streamlit Arayüzü: `http://localhost:8501`
 - FastAPI & Swagger: `http://localhost:8002/docs`
 - Sağlık & Gözlemlenebilirlik: `GET /health`, `GET /api/v1/observability/summary`, `GET /metrics`
@@ -122,16 +161,16 @@ ruff format . --check
 
 ---
 
-## Proje Dizin Yapısı (Katmanlı Domain Mimarisi)
+## Proje Dizin Yapısı (8 Katmanlı Domain Mimarisi)
 
 ```text
 BIST-TREND-FORECASTER/
-├── .github/workflows/           # CI, 18:30 TRT günlük tarama, haftalık retrain, keep-alive
-├── api/                         # Presentation #1 — Bağımsız FastAPI Çıkarım & Telemetri Servisi
+├── .github/workflows/           # CI, 18:23 TRT günlük tarama, haftalık retrain, keep-alive
+├── api/                         # Bağımsız FastAPI Çıkarım & Telemetri Servisi
 │   ├── main.py                  # /health, /api/v1/observability/summary, /predict, /drift, /metrics
 │   └── schemas.py               # Pydantic v2 yanıt şemaları
 ├── data/                        # Veri artefaktları (bist30_combined.csv, prediction_audit.json, system_health.json)
-├── models/                      # XGBoost (1G/5G/20G), LightGBM, CatBoost, meta & plots
+├── models/                      # XGBoost (1G/5G/20G), LightGBM, CatBoost, ensemble_weights.json, meta & plots
 ├── scripts/                     # Operasyon & dağıtım CLI betikleri (sync_hf, notify_controlcenter, keep_alive)
 ├── src/                         # Tek Yönlü Katmanlı Uygulama Paketi
 │   ├── core/                    # config, network, session_calendar, rate_limiter
@@ -141,11 +180,11 @@ BIST-TREND-FORECASTER/
 │   ├── fundamental/             # kap_news, kap_llm, fundamental_rag, colab_llm
 │   ├── mlops/                   # drift, tracker, diagnosis, promotion, mlflow_tracking, health_diagnostics
 │   ├── services/                # daily_updater, email_alerts, analytics
-│   └── ui/                      # Presentation #2 — Modüler Sanzo Wada Streamlit Arayüzü
-│       ├── palette.py           # Sanzo Wada tekil renk sistemi
-│       ├── components.py        # Ortak önbellekler, kilitli Plotly & hata koruma
+│   └── ui/                      # Modüler Streamlit Arayüzü
+│       ├── palette.py           # Tekil tema ve renk sabitleri
+│       ├── components.py        # Ortak KPI kartları, önbellekler, kilitli Plotly & hata koruma
 │       └── views/               # single_ticker, scanner_view, risk_desk_view, fundamental_view, mlops_view
-├── tests/                       # `src/` katmanlarını birebir aynalayan 455+ test paketi
+├── tests/                       # `src/` katmanlarını birebir aynalayan 460+ test paketi
 ├── .env.example                 # Ortam değişkenleri şablonu
 ├── app.py                       # Ana Streamlit giriş noktası (Streamlit Cloud & HF Spaces)
 ├── Dockerfile                   # Slim non-root üretim konteyneri
