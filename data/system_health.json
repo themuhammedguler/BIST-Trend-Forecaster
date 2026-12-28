@@ -2,8 +2,8 @@
   "status": "ok",
   "service": "bist-trend-forecaster",
   "version": "4.0.0",
-  "checked_at": "2026-12-28T23:07:52.164304+00:00",
-  "total_latency_ms": 976.6,
+  "checked_at": "2026-12-28T23:15:30.495301+00:00",
+  "total_latency_ms": 1596.0,
   "data_cutoff_date": "2026-02-06",
   "train_rows": 168510,
   "test_rows": 21979,
@@ -32,12 +32,12 @@
     "health_ratio": 1.0,
     "accuracy": 0.5464,
     "roc_auc": 0.5412,
-    "hit_rate_14d_pct": 55.36
+    "hit_rate_14d_pct": 55.0
   },
   "components": {
     "xgb_primary_1d": {
       "status": "ok",
-      "latency_ms": 101.0,
+      "latency_ms": 152.4,
       "message": "XGBoost 1G yüklü (24 öznitelik, test_acc=0.5464)",
       "details": {
         "version": "1.0",
@@ -50,7 +50,7 @@
     },
     "ensemble_3model": {
       "status": "ok",
-      "latency_ms": 119.7,
+      "latency_ms": 111.9,
       "message": "3-Model Ensemble aktif (catboost, lightgbm, xgboost)",
       "details": {
         "loaded_models": [
@@ -67,7 +67,7 @@
     },
     "multi_horizon_models": {
       "status": "ok",
-      "latency_ms": 58.2,
+      "latency_ms": 31.2,
       "message": "Çoklu vade modelleri (5G, 20G) yüklü ve hazır",
       "details": {
         "loaded": [
@@ -78,7 +78,7 @@
     },
     "market_dataset": {
       "status": "ok",
-      "latency_ms": 179.4,
+      "latency_ms": 191.0,
       "message": "201,939 satır · 100/100 BIST 100 + Makro (son tarih: 2026-12-28)",
       "details": {
         "row_count": 201939,
@@ -91,7 +91,7 @@
     },
     "feature_pipeline": {
       "status": "ok",
-      "latency_ms": 63.2,
+      "latency_ms": 138.0,
       "message": "24 öznitelik temiz üretildi (AEFES.IS)",
       "details": {
         "sample_ticker": "AEFES.IS",
@@ -100,23 +100,23 @@
     },
     "audit_ledger": {
       "status": "ok",
-      "latency_ms": 11.4,
-      "message": "1406 kayıt · son tarih 2026-12-25 (74.5s önce)",
+      "latency_ms": 4.5,
+      "message": "1406 kayıt · son tarih 2026-12-25 (74.6s önce)",
       "details": {
         "total_entries": 1406,
         "latest_date": "2026-12-25",
         "latest_created_at": "2026-12-25T20:39:00.959836+00:00",
-        "age_hours": 74.5
+        "age_hours": 74.6
       }
     },
     "concept_drift_14d": {
       "status": "ok",
-      "latency_ms": 442.9,
-      "message": "14G model isabeti sağlıklı (%55.36, 280 örnek)",
+      "latency_ms": 966.2,
+      "message": "14G model isabeti sağlıklı (%55.0, 280 örnek)",
       "details": {
         "concept_status": "Sağlıklı",
         "sample_count": 280,
-        "hit_rate_1d_pct": 55.36,
+        "hit_rate_1d_pct": 55.0,
         "avg_return_1d_pct": 0.23,
         "needs_retraining": false
       }

@@ -66,7 +66,7 @@ def get_cached_market_scan(tickers):
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_cached_historical_dataset() -> pd.DataFrame:
-    """Tarihsel BIST 100 veri setini (bist100_combined.csv) önbellekli okur."""
+    """Tarihsel BIST 100 veri setini (bist100_combined.csv.gz) önbellekli okur."""
     if not os.path.exists(config.DATA_PATH):
         return pd.DataFrame()
     return pd.read_csv(config.DATA_PATH)

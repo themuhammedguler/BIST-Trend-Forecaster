@@ -205,7 +205,7 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
     if out_dir and not os.path.exists(out_dir):
         os.makedirs(out_dir, exist_ok=True)
 
-    combined_df.to_csv(out_path, index=False)
+    combined_df.to_csv(out_path, index=False, float_format="%.4f")
     added_rows = len(combined_df) - len(existing_df)
     print(f"\n🎉 Veri seti güncellendi: {out_path}")
     print(f"Eklenen yeni satır sayısı: {added_rows}")
@@ -261,7 +261,7 @@ def fetch_data(
     if out_dir and not os.path.exists(out_dir):
         os.makedirs(out_dir, exist_ok=True)
 
-    final_df.to_csv(out_path, index=False)
+    final_df.to_csv(out_path, index=False, float_format="%.4f")
     print(f"\n🎉 Veri seti oluşturuldu: {out_path}")
     print(f"Toplam Satır Sayısı: {len(final_df)}")
     return final_df

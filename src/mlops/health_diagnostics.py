@@ -12,7 +12,7 @@ Kontrol edilen alt sistemler:
   1. xgb_primary_1d      : Birincil XGBoost 1G modeli, metadata & 1 satır smoke çıkarım
   2. ensemble_3model     : 3-Model Topluluk (XGBoost + LightGBM + CatBoost) yükleme & oy kontrolü
   3. multi_horizon_models: 5G (1H) ve 20G (1A) çoklu vade modelleri
-  4. market_dataset      : data/bist100_combined.csv bütünlüğü, BIST 100 + makro kapsamı & güncellik
+  4. market_dataset      : data/bist100_combined.csv.gz bütünlüğü, BIST 100 + makro kapsamı
   5. feature_pipeline    : 24 öznitelik üretim hattı duman testi (NaN / şema kontrolü)
   6. audit_ledger        : data/prediction_audit.json bütünlüğü & son kayıt güncelliği
   7. concept_drift_14d   : Son 14 günlük gerçekleşen isabet oranı & yeniden eğitim ihtiyacı
