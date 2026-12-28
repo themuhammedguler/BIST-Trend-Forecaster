@@ -29,8 +29,8 @@ Borsa İstanbul'da yüksek enflasyon ve kur oynaklığı nedeniyle 2018'den 2026
 
 | Platform | Durum | Bağlantı |
 | :--- | :---: | :--- |
-| **Streamlit Cloud** | Yayında | [![Streamlit App](https://static.streamlit.app/badges/streamlit_badge_black_white.svg)](https://bist-trend-forecaster.streamlit.app/) |
-| **Hugging Face Spaces** | Yayında | [![Hugging Face Spaces](https://img.shields.io/badge/Hugging%20Face-Spaces-5B9AA0)](https://huggingface.co/spaces/themuhammedguler/BIST-Trend-Forecaster) |
+| **Streamlit Cloud** | Yayında | [![Streamlit App](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)](https://bist-trend-forecaster.streamlit.app/) |
+| **Hugging Face Spaces** | Yayında | [![Hugging Face Spaces](https://img.shields.io/badge/Hugging%20Face-Spaces-5B9AA0?logo=huggingface&logoColor=white)](https://huggingface.co/spaces/themuhammedguler/BIST-Trend-Forecaster) |
 
 ---
 
