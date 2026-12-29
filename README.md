@@ -20,6 +20,9 @@
 
 ---
 
+> [!NOTE]
+> **UI Tadilatta:** Yeni arayüz (React 19 + FastAPI web terminali) aktif olarak tadilat ve geliştirme aşamasındadır. Bu süreçte mevcut canlı sürüm yayında kalmaya devam etmektedir.
+
 ## Proje Genel Bakışı ve Problem Tanımı
 
 Borsa İstanbul'da yüksek enflasyon ve kur oynaklığı nedeniyle 2018'den 2026'ya hisse fiyat ölçekleri onlarca kat değişmiştir. Bu ortamda klasik makine öğrenimi yaklaşımları üç temel noktada kırılır: rastgele veri bölünmesi geleceği sızdırır (*look-ahead bias*), tekil ağaç modelleri aşırı özgüvenli (yüksek Log Loss) olasılıklar üretir ve üretimde izlenmeyen modeller piyasa rejimi değiştiğinde sessizce bozulur.
