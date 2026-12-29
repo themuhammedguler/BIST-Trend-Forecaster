@@ -134,6 +134,7 @@ export function CandlestickChart({
       width: el.clientWidth,
       height,
       layout: {
+        attributionLogo: false,
         background: {
           type: ColorType.VerticalGradient,
           topColor: c.bgSurface,
