@@ -703,15 +703,13 @@ def test_scanner_renders_portfolio_allocation_expander(patched_download):
 
 
 def test_app_renders_fundamental_summary_in_quant_and_sidebar_chatbot_link(patched_download):
-    """Bilanço özeti Kantitatif Karne sekmesinde, Chatbot bağlantısı ise sol menü altında olmalı."""
+    """Bilanço özeti Kantitatif Karne sekmesinde olmalı, Chatbot CTA sol menüde bulunmamalıdır."""
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
 
-    # Sol menünün en altında özel HTML Chatbot CTA butonu olmalı (aktif hisse URL'sini taşımalı)
     sidebar_html = "\n".join(m.value for m in at.sidebar.markdown)
-    assert "sidebar-chatbot-cta" in sidebar_html
-    assert "Finans Chatbot'umuza Git" in sidebar_html
-    assert f"ticker={DEFAULT_TICKER_CLEAN}" in sidebar_html
+    assert "sidebar-chatbot-cta" not in sidebar_html
+    assert "Finans Chatbot'umuza Git" not in sidebar_html
 
     # Kaldırılan tekrarlı kartlar artık yan menüde yer almamalı
     for removed in (

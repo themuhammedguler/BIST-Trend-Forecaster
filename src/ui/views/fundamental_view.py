@@ -190,7 +190,7 @@ def render_fundamental_summary_section(
     if report is None:
         st.caption(
             f"{selected_ticker} için önceden üretilmiş statik bilanço özeti bulunamadı. "
-            "Sol menünün altındaki Chatbot bağlantısından canlı RAG analizini başlatabilirsiniz."
+            "Kantitatif rasyo ve değerleme metriklerini üstteki kartlardan inceleyebilirsiniz."
         )
         return
 

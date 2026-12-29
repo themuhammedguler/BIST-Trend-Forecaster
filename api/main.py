@@ -37,9 +37,32 @@ from api.schemas import (
 from api.spa_routes import router as spa_router
 from src.core import config
 from src.data import features, live_data, live_market
-from src.mlops import drift, health_diagnostics, tracker
-from src.modeling import ensemble, multi_horizon
-from src.modeling import metadata as model_metadata
+
+
+def _load_dotenv_once() -> None:
+    """Yerel .env dosyasındaki değişkenleri mevcut ortamı ezmeden yükler."""
+    env_path = os.path.join(config.BASE_DIR, ".env")
+    if not os.path.isfile(env_path):
+        return
+    try:
+        with open(env_path, encoding="utf-8") as fh:
+            for raw_line in fh:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                key = k.strip()
+                val = v.strip().strip('"').strip("'")
+                if key:
+                    os.environ.setdefault(key, val)
+    except OSError:
+        pass
+
+
+_load_dotenv_once()
+from src.mlops import drift, health_diagnostics, tracker  # noqa: E402
+from src.modeling import ensemble, multi_horizon  # noqa: E402
+from src.modeling import metadata as model_metadata  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

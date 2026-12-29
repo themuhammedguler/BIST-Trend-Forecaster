@@ -130,6 +130,12 @@ export const WORKSPACE_TOUR_STEPS: Record<WorkspaceId, TourStep[]> = {
       subTab: "walkforward",
       title: "BIST 100 Örneklem Dışı Walk-Forward",
       description: "Top-K portföy backtestini BIST 100 Eşit Ağırlık ve XU100 endeksiyle kıyaslar."
+    },
+    {
+      targetId: "sim-cal",
+      subTab: "calibration",
+      title: "Eşik Taraması & Kalibrasyon",
+      description: "Farklı güven eşiklerindeki getiriyi ve model olasılık kalibrasyonunu (Brier / ECE) gösterir."
     }
   ],
   mlops: [

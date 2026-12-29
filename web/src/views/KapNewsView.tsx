@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiGet } from "../api/client";
 import { SignedMetric } from "../components/data/SignedMetric";
 
@@ -14,47 +14,108 @@ interface KapPayload {
 
 export function KapNewsView({ ticker }: { ticker: string }) {
   const [data, setData] = useState<KapPayload | null>(null);
+  const [filter, setFilter] = useState<"ALL" | "POS" | "NEU" | "NEG">("ALL");
 
   useEffect(() => {
     apiGet<KapPayload>(`/api/v1/ticker/${ticker}/kap`).then(setData);
   }, [ticker]);
 
+  const filteredDisclosures = useMemo(() => {
+    if (!data) return [];
+    if (filter === "ALL") return data.disclosures;
+    return data.disclosures.filter((d) => {
+      const txt = `${d.badge} ${d.category}`.toLowerCase();
+      if (filter === "POS") return txt.includes("pozitif") || txt.includes("🟢");
+      if (filter === "NEG") return txt.includes("negatif") || txt.includes("🔴");
+      return !txt.includes("pozitif") && !txt.includes("negatif") && !txt.includes("🟢") && !txt.includes("🔴");
+    });
+  }, [data, filter]);
+
   if (!data) return <div className="card">KAP bildirimleri analiz ediliyor...</div>;
+
+  const providerLabel =
+    data.provider === "gemini"
+      ? "Gemini Yapay Zeka"
+      : data.provider === "rule_based"
+        ? "Haber Sınıflandırıcı"
+        : "KAP Arşivi";
+
+  const meterPct = Math.min(100, Math.max(0, ((data.impact_score + 1) / 2) * 100));
 
   return (
     <div className="stack">
-      <section className="card stack" data-tour-id="kap-summary">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-          <div>
-            <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 700 }}>KAP DUYGU & ETKİ SKORU</div>
-            <div style={{ fontSize: "1.15rem", fontWeight: 800, marginTop: 4 }}>{data.badge}</div>
-          </div>
-          <SignedMetric
-            value={data.impact_score}
-            suffix=""
-            explanation={
-              data.impact_score > 0
-                ? "Pozitif haber akışı"
-                : data.impact_score < 0
-                  ? "Negatif haber akışı"
-                  : "Nötr haber akışı"
-            }
-          />
+      <section className="grid-3" data-tour-id="kap-summary">
+        <div className="card">
+          <div className="kpi-label">KAP ETKİ ROZETİ</div>
+          <div className="kpi-value" style={{ fontSize: "1.18rem" }}>{data.badge}</div>
+          <div className="kpi-sub">Haber akışı yön değerlendirmesi</div>
         </div>
-        {data.summary && <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)" }}>{data.summary}</div>}
-        {data.bullets.length > 0 && (
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.83rem", color: "var(--text-secondary)" }}>
-            {data.bullets.map((b, i) => (
-              <li key={i}>{b}</li>
-            ))}
-          </ul>
-        )}
+        <div className="card">
+          <div className="kpi-label">DUYGU / ETKİ SKORU (-1 … +1)</div>
+          <div style={{ margin: "8px 0" }}>
+            <SignedMetric
+              value={data.impact_score}
+              suffix=""
+              explanation={
+                data.impact_score > 0
+                  ? "Pozitif haber akışı"
+                  : data.impact_score < 0
+                    ? "Negatif haber akışı"
+                    : "Nötr haber akışı"
+              }
+            />
+          </div>
+          <div className="progress-track">
+            <div
+              className="progress-fill"
+              style={{
+                width: `${meterPct}%`,
+                background: data.impact_score > 0 ? "var(--bull)" : data.impact_score < 0 ? "var(--bear)" : "var(--warn)"
+              }}
+            />
+          </div>
+        </div>
+        <div className="card">
+          <div className="kpi-label">ANALİZ MOTORU</div>
+          <div className="kpi-value" style={{ fontSize: "1.12rem", color: "var(--accent-primary)" }}>{providerLabel}</div>
+          <div className="kpi-sub">{data.disclosures.length} bildirim incelendi</div>
+        </div>
       </section>
 
+      {(data.summary || data.bullets.length > 0) && (
+        <section className="card stack" style={{ gap: 8 }}>
+          <h3 className="card-title">Temel Değerlendirme & Öne Çıkanlar</h3>
+          {data.summary && <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)", lineHeight: 1.55 }}>{data.summary}</div>}
+          {data.bullets.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.84rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
+              {data.bullets.map((b, i) => (
+                <li key={i}>{b}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <section className="card" data-tour-id="kap-table">
-        <h3 className="card-title" style={{ marginBottom: 10 }}>Son KAP Bildirimleri</h3>
-        {data.disclosures.length === 0 ? (
-          <div style={{ fontSize: "0.83rem", color: "var(--text-muted)" }}>Son dönemde kayıtlı bildirim bulunamadı.</div>
+        <div className="card-header">
+          <h3 className="card-title">Son KAP Bildirimleri ({filteredDisclosures.length})</h3>
+          <div className="seg-group">
+            {(
+              [
+                ["ALL", "Tümü"],
+                ["POS", "Pozitif"],
+                ["NEU", "Nötr"],
+                ["NEG", "Negatif"]
+              ] as const
+            ).map(([k, lbl]) => (
+              <button key={k} type="button" className={`seg-btn ${filter === k ? "active" : ""}`} onClick={() => setFilter(k)}>
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
+        {filteredDisclosures.length === 0 ? (
+          <div className="kpi-sub">Bu filtreye uyan KAP bildirimi bulunamadı.</div>
         ) : (
           <div className="data-table-wrap">
             <table className="data-table">
@@ -66,7 +127,7 @@ export function KapNewsView({ ticker }: { ticker: string }) {
                 </tr>
               </thead>
               <tbody>
-                {data.disclosures.map((d, i) => (
+                {filteredDisclosures.map((d, i) => (
                   <tr key={i}>
                     <td>{d.date}</td>
                     <td>{d.badge || d.category}</td>

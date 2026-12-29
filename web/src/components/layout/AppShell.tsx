@@ -1,14 +1,14 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Activity,
   BarChart3,
   BookOpen,
   Compass,
-  ExternalLink,
   FlaskConical,
   HelpCircle,
   Menu,
   Newspaper,
+  Search,
   ShieldAlert,
   X
 } from "lucide-react";
@@ -27,11 +27,12 @@ interface AppShellProps {
   onSelectTicker: (ticker: string) => void;
   activeView: WorkspaceId;
   onSelectView: (view: WorkspaceId) => void;
-  chatbotUrl: string;
   tourStepCount: number;
   onStartTour: () => void;
   children: React.ReactNode;
 }
+
+const QUICK_TICKERS = ["THYAO", "ASELS", "AKBNK", "TUPRS", "GARAN"];
 
 const NAV_GROUPS: Array<{
   label: string;
@@ -40,23 +41,23 @@ const NAV_GROUPS: Array<{
   {
     label: "PİYASA & SİNYAL",
     items: [
-      { id: "technical", title: "Teknik Tahmin & Grafikler", icon: <BarChart3 size={16} /> },
-      { id: "scanner", title: "BIST 100 Fırsat Radarı", icon: <Compass size={16} /> },
-      { id: "risk-desk", title: "Risk Masası & Teknik Detaylar", icon: <ShieldAlert size={16} /> }
+      { id: "technical", title: "Teknik Tahmin & Grafikler", icon: <BarChart3 size={15} /> },
+      { id: "scanner", title: "BIST 100 Fırsat Radarı", icon: <Compass size={15} /> },
+      { id: "risk-desk", title: "Risk Masası & Teknik Detaylar", icon: <ShieldAlert size={15} /> }
     ]
   },
   {
     label: "TEMEL & KANTİTATİF",
     items: [
-      { id: "fundamental", title: "Kantitatif Karne & Rakip Analizi", icon: <BookOpen size={16} /> },
-      { id: "kap", title: "KAP Haberleri & Duygu Analizi", icon: <Newspaper size={16} /> }
+      { id: "fundamental", title: "Kantitatif Karne & Rakip Analizi", icon: <BookOpen size={15} /> },
+      { id: "kap", title: "KAP Haberleri & Duygu Analizi", icon: <Newspaper size={15} /> }
     ]
   },
   {
     label: "SİMÜLASYON & MLOPS",
     items: [
-      { id: "simulation", title: "Simülasyon & Strateji Merkezi", icon: <FlaskConical size={16} /> },
-      { id: "mlops", title: "Model Doğrulama & MLOps", icon: <Activity size={16} /> }
+      { id: "simulation", title: "Simülasyon & Strateji Merkezi", icon: <FlaskConical size={15} /> },
+      { id: "mlops", title: "Model Doğrulama & MLOps", icon: <Activity size={15} /> }
     ]
   }
 ];
@@ -77,15 +78,27 @@ export function AppShell({
   onSelectTicker,
   activeView,
   onSelectView,
-  chatbotUrl,
   tourStepCount,
   onStartTour,
   children
 }: AppShellProps) {
   const { theme, themes, setThemeId } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const deepLink = `${chatbotUrl.replace(/\/$/, "")}/?ticker=${selectedTicker}`;
+  const activeTickerObj = useMemo(
+    () => tickers.find((t) => t.code === selectedTicker),
+    [tickers, selectedTicker]
+  );
+
+  const filteredTickers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return tickers;
+    const matches = tickers.filter(
+      (t) => t.code.toLowerCase().includes(q) || t.sector.toLowerCase().includes(q)
+    );
+    return matches.length > 0 ? matches : tickers;
+  }, [tickers, searchQuery]);
 
   const renderSidebarContent = (onAfterSelect?: () => void) => (
     <>
@@ -93,17 +106,47 @@ export function AppShell({
         <img src="/brand/avatar.png" alt="BIST Forecaster" className="brand-avatar" />
         <div>
           <div className="brand-title">BIST Forecaster</div>
-          <div className="brand-sub">BIST 100 Yapay Zeka Terminali</div>
+          <div className="brand-sub">BIST 100 Kantitatif Terminal</div>
         </div>
       </div>
 
-      <div>
-        <label
-          htmlFor="ticker-select"
-          style={{ display: "block", fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", marginBottom: 5 }}
-        >
-          HİSSE SEÇİMİ
-        </label>
+      <div className="sidebar-section-card">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <label htmlFor="ticker-select" className="kpi-label">
+            Hisse Seçimi
+          </label>
+          <span style={{ fontSize: "0.70rem", color: "var(--text-muted)" }}>
+            {tickers.length} hisse
+          </span>
+        </div>
+
+        <div className="sidebar-search-box">
+          <Search size={14} className="sidebar-search-icon" />
+          <input
+            type="text"
+            className="sidebar-search-input"
+            placeholder="Kod veya sektör ara..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && filteredTickers.length > 0) {
+                onSelectTicker(filteredTickers[0].code);
+                onAfterSelect?.();
+              }
+            }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="sidebar-search-clear"
+              onClick={() => setSearchQuery("")}
+              aria-label="Aramayı temizle"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+
         <select
           id="ticker-select"
           className="select-prominent"
@@ -113,19 +156,35 @@ export function AppShell({
             onAfterSelect?.();
           }}
         >
-          {tickers.map((t) => (
+          {filteredTickers.map((t) => (
             <option key={t.code} value={t.code}>
               {t.code} · {t.sector}
             </option>
           ))}
         </select>
+
+        <div className="quick-ticker-chips">
+          {QUICK_TICKERS.map((sym) => (
+            <button
+              key={sym}
+              type="button"
+              className={`quick-chip ${selectedTicker === sym ? "active" : ""}`}
+              onClick={() => {
+                onSelectTicker(sym);
+                onAfterSelect?.();
+              }}
+            >
+              {sym}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <nav style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {NAV_GROUPS.map((grp) => (
           <div key={grp.label}>
             <div className="nav-group-label">{grp.label}</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {grp.items.map((item) => (
                 <button
                   key={item.id}
@@ -136,7 +195,7 @@ export function AppShell({
                     onAfterSelect?.();
                   }}
                 >
-                  {item.icon}
+                  <span className="nav-icon-wrap">{item.icon}</span>
                   <span>{item.title}</span>
                 </button>
               ))}
@@ -145,13 +204,17 @@ export function AppShell({
         ))}
       </nav>
 
-      <div>
-        <label
-          htmlFor="theme-select"
-          style={{ display: "block", fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", marginBottom: 5 }}
-        >
-          Tema Seçimi
-        </label>
+      <div className="theme-picker-card">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <label htmlFor="theme-select" className="kpi-label">
+            Tema Seçimi
+          </label>
+          <div className="swatch-row">
+            {theme.swatches.map((hex, i) => (
+              <span key={i} className="swatch-dot" style={{ backgroundColor: hex }} />
+            ))}
+          </div>
+        </div>
         <select
           id="theme-select"
           className="select-prominent"
@@ -165,11 +228,6 @@ export function AppShell({
           ))}
         </select>
       </div>
-
-      <a href={deepLink} target="_blank" rel="noopener noreferrer" className="chatbot-cta">
-        <span>Finans Chatbot&apos;umuza Git</span>
-        <ExternalLink size={14} />
-      </a>
     </>
   );
 
@@ -180,18 +238,14 @@ export function AppShell({
       <main className="main-area">
         <header className="topbar">
           <h1>{VIEW_TITLES[activeView]}</h1>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span
-              style={{
-                padding: "5px 10px",
-                borderRadius: 7,
-                background: "var(--bg-surface)",
-                border: "1px solid var(--border-subtle)",
-                fontSize: "0.80rem",
-                fontWeight: 700
-              }}
-            >
-              {selectedTicker}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span className="pill-badge pill-neutral">
+              <strong>{selectedTicker}</strong>
+              {activeTickerObj?.sector && (
+                <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>
+                  · {activeTickerObj.sector}
+                </span>
+              )}
             </span>
             {tourStepCount > 0 && (
               <button type="button" className="btn btn-primary" onClick={onStartTour}>

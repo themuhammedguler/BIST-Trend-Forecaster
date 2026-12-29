@@ -1,18 +1,27 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis
 } from "recharts";
 import { apiPost } from "../api/client";
-import { ChartCard, RECHARTS_CURSOR_STYLE, RECHARTS_TOOLTIP_STYLE } from "../components/charts/ThemedRecharts";
+import {
+  ChartCard,
+  formatTL,
+  RECHARTS_CURSOR_STYLE,
+  RECHARTS_LEGEND_STYLE,
+  RECHARTS_TOOLTIP_STYLE
+} from "../components/charts/ThemedRecharts";
+import { ComparisonTable } from "../components/data/ComparisonTable";
 import { SignedMetric } from "../components/data/SignedMetric";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -38,6 +47,7 @@ interface PaperPayload {
   ppf_final_value: number;
   ppf_return_pct: number;
   ppf_alpha_pct: number;
+  win_rate_pct: number;
   max_drawdown_pct: number;
   trades_count: number;
   timeline: Array<{ date: string; portfolio_value: number; buy_hold_value: number; ppf_value: number }>;
@@ -57,9 +67,17 @@ interface WalkForwardPayload {
     equal_weight_return_pct: number;
     xu100_return_pct: number | null;
     sharpe: number;
+    sortino: number;
     max_drawdown_pct: number;
+    avg_positions: number;
     curve: Array<{ date: string; strategy_pct: number; equal_weight_pct: number; xu100_pct?: number }>;
   };
+  threshold_sweep: Array<Record<string, unknown>>;
+  calibration: {
+    brier: number;
+    ece: number;
+    curve: Array<{ mean_predicted: number; observed_rate: number; count: number }>;
+  } | null;
 }
 
 export function SimulationHubView({
@@ -72,51 +90,90 @@ export function SimulationHubView({
   onChangeTab: (tab: string) => void;
 }) {
   const { theme } = useTheme();
+
+  // Paper Trading state
   const [paperPreset, setPaperPreset] = useState("balanced");
+  const [capital, setCapital] = useState(100000);
+  const [paperThr, setPaperThr] = useState(0.53);
+  const [ppfRate, setPpfRate] = useState(0.42);
+  const [months, setMonths] = useState(6);
   const [paperData, setPaperData] = useState<PaperPayload | null>(null);
   const [paperKey, setPaperKey] = useState(0);
 
+  // Macro Shock state
   const [macroPreset, setMacroPreset] = useState("base");
+  const [usdShock, setUsdShock] = useState(10);
+  const [rateShock, setRateShock] = useState(250);
+  const [oilShock, setOilShock] = useState(15);
   const [macroData, setMacroData] = useState<MacroPayload | null>(null);
   const [macroKey, setMacroKey] = useState(0);
 
+  // Walk-Forward + Calibration state
+  const [wfThr, setWfThr] = useState(0.54);
+  const [topK, setTopK] = useState(5);
   const [wfData, setWfData] = useState<WalkForwardPayload | null>(null);
   const [wfLoading, setWfLoading] = useState(false);
   const [wfKey, setWfKey] = useState(0);
+  const [calKey, setCalKey] = useState(0);
+
+  const applyPaperPreset = (key: string) => {
+    setPaperPreset(key);
+    const p = PAPER_PRESETS[key];
+    if (p) {
+      setCapital(p.capital);
+      setPaperThr(p.threshold);
+      setMonths(p.months);
+      setPpfRate(p.ppfRate);
+    }
+  };
+
+  const applyMacroPreset = (key: string) => {
+    setMacroPreset(key);
+    const m = MACRO_PRESETS[key];
+    if (m) {
+      setUsdShock(m.usd);
+      setRateShock(m.rate);
+      setOilShock(m.oil);
+    }
+  };
 
   useEffect(() => {
-    const p = PAPER_PRESETS[paperPreset];
     apiPost<PaperPayload>("/api/v1/simulation/paper-trading", {
       ticker,
-      initial_capital: p.capital,
-      threshold: p.threshold,
-      cost_pct: p.costPct,
-      months: p.months,
-      ppf_annual_rate: p.ppfRate
+      initial_capital: capital,
+      threshold: paperThr,
+      cost_pct: 0.1,
+      months,
+      ppf_annual_rate: ppfRate
     }).then(setPaperData);
-  }, [ticker, paperPreset]);
+  }, [ticker, capital, paperThr, months, ppfRate]);
 
   useEffect(() => {
-    const m = MACRO_PRESETS[macroPreset];
     apiPost<MacroPayload>("/api/v1/simulation/macro-shock", {
       ticker,
-      usd_change_pct: m.usd,
-      rate_change_bps: m.rate,
-      oil_change_pct: m.oil
+      usd_change_pct: usdShock,
+      rate_change_bps: rateShock,
+      oil_change_pct: oilShock
     }).then(setMacroData);
-  }, [ticker, macroPreset]);
+  }, [ticker, usdShock, rateShock, oilShock]);
 
-  const runWalkForward = () => {
+  const runWalkForward = useCallback(() => {
     setWfLoading(true);
     apiPost<WalkForwardPayload>("/api/v1/simulation/walk-forward", {
       ticker,
-      threshold: 0.54,
-      top_k: 5,
+      threshold: wfThr,
+      top_k: topK,
       cost_bps: 10
     })
       .then(setWfData)
       .finally(() => setWfLoading(false));
-  };
+  }, [ticker, wfThr, topK]);
+
+  useEffect(() => {
+    if ((activeTab === "walkforward" || activeTab === "calibration") && !wfData && !wfLoading) {
+      runWalkForward();
+    }
+  }, [activeTab, wfData, wfLoading, runWalkForward]);
 
   return (
     <div className="stack">
@@ -130,68 +187,95 @@ export function SimulationHubView({
         <button type="button" className={`tab-btn ${activeTab === "walkforward" ? "active" : ""}`} onClick={() => onChangeTab("walkforward")}>
           BIST 100 Walk-Forward
         </button>
+        <button type="button" className={`tab-btn ${activeTab === "calibration" ? "active" : ""}`} onClick={() => onChangeTab("calibration")}>
+          Eşik & Kalibrasyon
+        </button>
       </div>
 
       {activeTab === "paper" && (
         <section className="stack" data-tour-id="sim-paper">
-          <div className="card" style={{ maxWidth: 460 }}>
-            <label style={{ fontSize: "0.74rem", color: "var(--text-muted)", fontWeight: 700 }}>
-              HAZIR STRATEJİ ŞABLONU
-            </label>
-            <select className="select-prominent" value={paperPreset} onChange={(e) => setPaperPreset(e.target.value)}>
-              {Object.entries(PAPER_PRESETS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
+          <div className="card grid-4" style={{ alignItems: "end" }}>
+            <div>
+              <label className="kpi-label">HAZIR ŞABLON</label>
+              <select className="select-prominent" value={paperPreset} onChange={(e) => applyPaperPreset(e.target.value)}>
+                {Object.entries(PAPER_PRESETS).map(([k, v]) => (
+                  <option key={k} value={k}>{v.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="kpi-label">SERMAYE (TL)</label>
+              <input
+                type="number"
+                className="select-prominent"
+                min={10000}
+                step={10000}
+                value={capital}
+                onChange={(e) => setCapital(Math.max(1000, Number(e.target.value)))}
+              />
+            </div>
+            <div>
+              <label className="kpi-label">GÜVEN EŞİĞİ: %{Math.round(paperThr * 100)}</label>
+              <input type="range" min={0.5} max={0.65} step={0.01} value={paperThr} onChange={(e) => setPaperThr(Number(e.target.value))} style={{ width: "100%" }} />
+            </div>
+            <div>
+              <label className="kpi-label">PPF YILLIK FAİZ: %{Math.round(ppfRate * 100)}</label>
+              <input type="range" min={0.1} max={0.65} step={0.01} value={ppfRate} onChange={(e) => setPpfRate(Number(e.target.value))} style={{ width: "100%" }} />
+            </div>
           </div>
 
           {paperData && (
             <>
-              <div className="grid-3">
+              <div className="grid-4">
                 <div className="card">
-                  <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 700 }}>PORTFÖY SON DEĞERİ</div>
-                  <div style={{ fontSize: "1.35rem", fontWeight: 800, margin: "6px 0" }}>
+                  <div className="kpi-label">PORTFÖY SON DEĞERİ</div>
+                  <div className="kpi-value" style={{ fontSize: "1.3rem" }}>
                     {Math.round(paperData.final_value).toLocaleString("tr-TR")} TL
                   </div>
                   <SignedMetric value={paperData.total_return_pct} explanation="Model net getirisi" />
                 </div>
                 <div className="card">
-                  <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 700 }}>PPF ALPHA (PARA PİYASASI FONU)</div>
+                  <div className="kpi-label">PPF ALPHA</div>
                   <div style={{ margin: "10px 0" }}>
                     <SignedMetric
                       value={paperData.ppf_alpha_pct}
                       explanation={
                         paperData.ppf_alpha_pct >= 0
-                          ? `PPF (+%${paperData.ppf_return_pct}) üzerinde net alpha`
+                          ? `PPF (+%${paperData.ppf_return_pct}) üzerinde`
                           : `PPF (+%${paperData.ppf_return_pct}) gerisinde`
                       }
                     />
                   </div>
                 </div>
                 <div className="card">
-                  <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 700 }}>AL-TUT FARKI (ALPHA)</div>
+                  <div className="kpi-label">AL-TUT FARKI</div>
                   <div style={{ margin: "10px 0" }}>
-                    <SignedMetric
-                      value={paperData.alpha_pct}
-                      explanation={`Al-Tut: %${paperData.buy_hold_return_pct.toFixed(1)} · ${paperData.trades_count} işlem`}
-                    />
+                    <SignedMetric value={paperData.alpha_pct} explanation={`Al-Tut: %${paperData.buy_hold_return_pct.toFixed(1)}`} />
                   </div>
+                </div>
+                <div className="card">
+                  <div className="kpi-label">İŞLEM & RİSK</div>
+                  <div className="kpi-value" style={{ fontSize: "1.2rem" }}>%{paperData.win_rate_pct} İsabet</div>
+                  <div className="kpi-sub">{paperData.trades_count} işlem · Maks. Düşüş %{paperData.max_drawdown_pct}</div>
                 </div>
               </div>
 
               <ChartCard title="Sanal Portföy Büyüme Eğrisi (TL)" onReset={() => setPaperKey((k) => k + 1)}>
-                <div style={{ width: "100%", height: 290 }}>
+                <div style={{ width: "100%", height: 300 }}>
                   <ResponsiveContainer key={paperKey}>
-                    <LineChart data={paperData.timeline}>
+                    <LineChart data={paperData.timeline} margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>
                       <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
                       <XAxis dataKey="date" stroke={theme.colors.textMuted} tick={{ fontSize: 11 }} minTickGap={24} />
-                      <YAxis stroke={theme.colors.textMuted} />
-                      <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
-                      <Line type="monotone" dataKey="portfolio_value" name="Model Portföyü (TL)" stroke={theme.colors.bull} dot={false} strokeWidth={2.3} />
-                      <Line type="monotone" dataKey="buy_hold_value" name="Al ve Tut (TL)" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
-                      <Line type="monotone" dataKey="ppf_value" name="PPF (%42/yıl)" stroke={theme.colors.accentPrimary} strokeDasharray="4 4" dot={false} strokeWidth={1.8} />
+                      <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => formatTL(v)} />
+                      <Tooltip
+                        contentStyle={RECHARTS_TOOLTIP_STYLE}
+                        cursor={RECHARTS_CURSOR_STYLE}
+                        formatter={(val: number, name: string) => [`${Math.round(val).toLocaleString("tr-TR")} TL`, name]}
+                      />
+                      <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
+                      <Line type="monotone" dataKey="portfolio_value" name="Model Portföyü" stroke={theme.colors.bull} dot={false} strokeWidth={2.4} />
+                      <Line type="monotone" dataKey="buy_hold_value" name="Al ve Tut" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
+                      <Line type="monotone" dataKey="ppf_value" name={`PPF (%${Math.round(ppfRate * 100)}/yıl)`} stroke={theme.colors.accentPrimary} strokeDasharray="5 4" dot={false} strokeWidth={1.9} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -203,86 +287,200 @@ export function SimulationHubView({
 
       {activeTab === "macro" && (
         <section className="stack" data-tour-id="sim-macro">
-          <div className="card" style={{ maxWidth: 520 }}>
-            <label style={{ fontSize: "0.74rem", color: "var(--text-muted)", fontWeight: 700 }}>
-              MAKROEKONOMİK ŞOK SENARYOSU
-            </label>
-            <select className="select-prominent" value={macroPreset} onChange={(e) => setMacroPreset(e.target.value)}>
-              {Object.entries(MACRO_PRESETS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
+          <div className="card grid-4" style={{ alignItems: "end" }}>
+            <div>
+              <label className="kpi-label">HAZIR ŞOK SENARYOSU</label>
+              <select className="select-prominent" value={macroPreset} onChange={(e) => applyMacroPreset(e.target.value)}>
+                {Object.entries(MACRO_PRESETS).map(([k, v]) => (
+                  <option key={k} value={k}>{v.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="kpi-label">USD/TRY: {usdShock >= 0 ? "+" : ""}{usdShock}%</label>
+              <input type="range" min={-20} max={40} step={5} value={usdShock} onChange={(e) => setUsdShock(Number(e.target.value))} style={{ width: "100%" }} />
+            </div>
+            <div>
+              <label className="kpi-label">FAİZ: {rateShock >= 0 ? "+" : ""}{rateShock} bps</label>
+              <input type="range" min={-500} max={750} step={50} value={rateShock} onChange={(e) => setRateShock(Number(e.target.value))} style={{ width: "100%" }} />
+            </div>
+            <div>
+              <label className="kpi-label">BRENT PETROL: {oilShock >= 0 ? "+" : ""}{oilShock}%</label>
+              <input type="range" min={-30} max={50} step={5} value={oilShock} onChange={(e) => setOilShock(Number(e.target.value))} style={{ width: "100%" }} />
+            </div>
           </div>
 
           {macroData && (
-            <ChartCard
-              title={`${ticker} Makro Şok Duyarlılığı (${macroData.sector})`}
-              onReset={() => setMacroKey((k) => k + 1)}
-              extra={
-                <SignedMetric
-                  value={macroData.total_impact_pct}
-                  explanation={macroData.resilience_badge}
-                />
-              }
-            >
-              <div style={{ fontSize: "0.84rem", color: "var(--text-secondary)", marginBottom: 10 }}>
-                {macroData.verdict}
+            <>
+              <ChartCard
+                title={`${ticker} Makro Şok Duyarlılığı (${macroData.sector})`}
+                subtitle={macroData.verdict}
+                onReset={() => setMacroKey((k) => k + 1)}
+                extra={<SignedMetric value={macroData.total_impact_pct} explanation={macroData.resilience_badge} />}
+              >
+                <div style={{ width: "100%", height: 240 }}>
+                  <ResponsiveContainer key={macroKey}>
+                    <BarChart data={macroData.tornado} layout="vertical" margin={{ left: 24, right: 24 }}>
+                      <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
+                      <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => `${v > 0 ? "+" : ""}${v}%`} />
+                      <YAxis type="category" dataKey="factor" width={180} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
+                      <ReferenceLine x={0} stroke={theme.colors.borderProminent} strokeWidth={1.5} />
+                      <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} formatter={(v: number) => [`${v > 0 ? "+" : ""}${v.toFixed(2)}%`, "Net Kâr Etkisi"]} />
+                      <Bar dataKey="impact_pct" name="Net Kâr Etkisi (%)" radius={[0, 5, 5, 0]}>
+                        {macroData.tornado.map((entry, idx) => (
+                          <Cell key={idx} fill={entry.impact_pct >= 0 ? theme.colors.bull : theme.colors.bear} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </ChartCard>
+
+              <div className="grid-3">
+                {macroData.tornado.map((item) => (
+                  <div className="card" key={item.factor}>
+                    <div className="kpi-label">{item.factor}</div>
+                    <div style={{ margin: "8px 0" }}>
+                      <SignedMetric value={item.impact_pct} />
+                    </div>
+                    <div className="kpi-sub">{item.driver}</div>
+                  </div>
+                ))}
               </div>
-              <div style={{ width: "100%", height: 240 }}>
-                <ResponsiveContainer key={macroKey}>
-                  <BarChart data={macroData.tornado} layout="vertical" margin={{ left: 30, right: 20 }}>
-                    <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
-                    <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => `${v > 0 ? "+" : ""}${v}%`} />
-                    <YAxis type="category" dataKey="factor" width={175} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
-                    <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
-                    <Bar dataKey="impact_pct" name="Net Kâr Etkisi (%)" radius={[0, 4, 4, 0]}>
-                      {macroData.tornado.map((entry, idx) => (
-                        <Cell key={idx} fill={entry.impact_pct >= 0 ? theme.colors.bull : theme.colors.bear} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
+            </>
           )}
         </section>
       )}
 
       {activeTab === "walkforward" && (
         <section className="stack" data-tour-id="sim-wf">
-          <div className="card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-            <strong>BIST 100 Örneklem Dışı Top-5 Portföy Backtesti</strong>
+          <div className="card grid-3" style={{ alignItems: "end" }}>
+            <div>
+              <label className="kpi-label">GİRİŞ EŞİĞİ: %{Math.round(wfThr * 100)}</label>
+              <input type="range" min={0.5} max={0.62} step={0.01} value={wfThr} onChange={(e) => setWfThr(Number(e.target.value))} style={{ width: "100%" }} />
+            </div>
+            <div>
+              <label className="kpi-label">GÜNLÜK TOP-K HİSSE: {topK}</label>
+              <input type="range" min={2} max={10} step={1} value={topK} onChange={(e) => setTopK(Number(e.target.value))} style={{ width: "100%" }} />
+            </div>
             <button type="button" className="btn btn-primary" onClick={runWalkForward} disabled={wfLoading}>
-              {wfLoading ? "Hesaplanıyor..." : "Walk-Forward Backtesti Çalıştır"}
+              {wfLoading ? "Hesaplanıyor..." : "Walk-Forward Yeniden Hesapla"}
             </button>
           </div>
+
           {wfData && (
-            <ChartCard
-              title="Walk-Forward Kümülatif Net Getiri (%)"
-              onReset={() => setWfKey((k) => k + 1)}
-              extra={
-                <SignedMetric
-                  value={wfData.portfolio.strategy_return_pct - wfData.portfolio.equal_weight_return_pct}
-                  explanation={`BIST 100 EA (%${wfData.portfolio.equal_weight_return_pct}) farkı`}
-                />
-              }
-            >
-              <div style={{ width: "100%", height: 290 }}>
-                <ResponsiveContainer key={wfKey}>
-                  <LineChart data={wfData.portfolio.curve}>
-                    <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
-                    <XAxis dataKey="date" stroke={theme.colors.textMuted} tick={{ fontSize: 11 }} minTickGap={24} />
-                    <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${v}`} />
-                    <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
-                    <Line type="monotone" dataKey="strategy_pct" name="AI Top-5 (Net %)" stroke={theme.colors.bull} dot={false} strokeWidth={2.3} />
-                    <Line type="monotone" dataKey="equal_weight_pct" name="BIST 100 Eşit Ağırlık (%)" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
-                    <Line type="monotone" dataKey="xu100_pct" name="XU100 (%)" stroke={theme.colors.accentPrimary} strokeDasharray="4 4" dot={false} strokeWidth={1.8} />
-                  </LineChart>
-                </ResponsiveContainer>
+            <>
+              <div className="grid-4">
+                <div className="card">
+                  <div className="kpi-label">AI TOP-{topK} NET GETİRİ</div>
+                  <div style={{ marginTop: 8 }}>
+                    <SignedMetric value={wfData.portfolio.strategy_return_pct} explanation="Komisyon sonrası" />
+                  </div>
+                </div>
+                <div className="card">
+                  <div className="kpi-label">BIST 100 EA FARKI</div>
+                  <div style={{ marginTop: 8 }}>
+                    <SignedMetric
+                      value={wfData.portfolio.strategy_return_pct - wfData.portfolio.equal_weight_return_pct}
+                      explanation={`BIST 100 EA: %${wfData.portfolio.equal_weight_return_pct}`}
+                    />
+                  </div>
+                </div>
+                <div className="card">
+                  <div className="kpi-label">SHARPE / SORTINO</div>
+                  <div className="kpi-value" style={{ fontSize: "1.2rem" }}>
+                    {wfData.portfolio.sharpe.toFixed(2)} / {wfData.portfolio.sortino.toFixed(2)}
+                  </div>
+                </div>
+                <div className="card">
+                  <div className="kpi-label">MAKS. DÜŞÜŞ</div>
+                  <div className="kpi-value" style={{ fontSize: "1.2rem", color: "var(--bear)" }}>
+                    %{wfData.portfolio.max_drawdown_pct.toFixed(2)}
+                  </div>
+                  <div className="kpi-sub">Ort. {wfData.portfolio.avg_positions} hisse</div>
+                </div>
               </div>
-            </ChartCard>
+
+              <ChartCard title="Walk-Forward Kümülatif Net Getiri (%)" onReset={() => setWfKey((k) => k + 1)}>
+                <div style={{ width: "100%", height: 300 }}>
+                  <ResponsiveContainer key={wfKey}>
+                    <LineChart data={wfData.portfolio.curve}>
+                      <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
+                      <XAxis dataKey="date" stroke={theme.colors.textMuted} tick={{ fontSize: 11 }} minTickGap={24} />
+                      <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${v}`} />
+                      <ReferenceLine y={0} stroke={theme.colors.borderProminent} strokeDasharray="3 3" />
+                      <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} formatter={(v: number, n: string) => [`%${v.toFixed(2)}`, n]} />
+                      <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
+                      <Line type="monotone" dataKey="strategy_pct" name={`AI Top-${topK} (Net)`} stroke={theme.colors.bull} dot={false} strokeWidth={2.4} />
+                      <Line type="monotone" dataKey="equal_weight_pct" name="BIST 100 Eşit Ağırlık" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
+                      <Line type="monotone" dataKey="xu100_pct" name="XU100 Al-Tut" stroke={theme.colors.accentPrimary} strokeDasharray="5 4" dot={false} strokeWidth={1.8} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </ChartCard>
+            </>
+          )}
+        </section>
+      )}
+
+      {activeTab === "calibration" && (
+        <section className="stack" data-tour-id="sim-cal">
+          {wfLoading && !wfData && <div className="card">Eşik taraması ve kalibrasyon hesaplanıyor...</div>}
+          {wfData && (
+            <>
+              {wfData.calibration && (
+                <ChartCard
+                  title="Olasılık Kalibrasyonu (Reliability Curve)"
+                  subtitle="Modelin ürettiği olasılıkların gerçekleşen yükseliş oranıyla uyumu"
+                  onReset={() => setCalKey((k) => k + 1)}
+                  extra={
+                    <span className="pill-badge pill-neutral">
+                      Brier: <strong>{wfData.calibration.brier}</strong> · ECE: <strong>{wfData.calibration.ece}</strong>
+                    </span>
+                  }
+                >
+                  <div style={{ width: "100%", height: 250 }}>
+                    <ResponsiveContainer key={calKey}>
+                      <LineChart data={wfData.calibration.curve}>
+                        <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
+                        <XAxis dataKey="mean_predicted" stroke={theme.colors.textMuted} tickFormatter={(v) => `%${(v * 100).toFixed(0)}`} />
+                        <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${(v * 100).toFixed(0)}`} />
+                        <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
+                        <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
+                        <Line type="monotone" dataKey="observed_rate" name="Gerçekleşen Oran" stroke={theme.colors.accentPrimary} strokeWidth={2.4} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
+              )}
+
+              {wfData.threshold_sweep.length > 0 && (
+                <div className="card">
+                  <h3 className="card-title" style={{ marginBottom: 10 }}>Güven Eşiği Hassasiyet Taraması</h3>
+                  <ComparisonTable
+                    rows={wfData.threshold_sweep}
+                    columns={[
+                      { key: "e", label: "Eşik", render: (r) => String(r["Eşik"] ?? "") },
+                      {
+                        key: "g",
+                        label: "Toplam Getiri (%)",
+                        render: (r) => `%${Number(r["Toplam Getiri (%)"] ?? 0).toFixed(2)}`,
+                        numericValue: (r) => Number(r["Toplam Getiri (%)"] ?? 0),
+                        rule: { threshold: 0, higherIsBetter: true }
+                      },
+                      {
+                        key: "s",
+                        label: "Sharpe",
+                        render: (r) => Number(r["Sharpe"] ?? 0).toFixed(2),
+                        numericValue: (r) => Number(r["Sharpe"] ?? 0),
+                        rule: { threshold: 0.5, higherIsBetter: true }
+                      },
+                      { key: "p", label: "Pozisyon Oranı (%)", render: (r) => `%${Number(r["Pozisyon Oranı (%)"] ?? 0).toFixed(1)}` }
+                    ]}
+                  />
+                </div>
+              )}
+            </>
           )}
         </section>
       )}

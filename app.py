@@ -5,7 +5,6 @@ import os
 import streamlit as st
 
 from src.core import config
-from src.fundamental import fundamental_rag
 from src.quant import signals
 from src.services import analytics
 from src.ui import (
@@ -272,54 +271,6 @@ st.markdown(
         text-align: left !important;
         color: {palette.TEXT_PRIMARY} !important;
     }}
-
-    /* Sol Menü Altı: Özel HTML Kompakt & Canlı Peacock Teal Chatbot Butonu */
-    a.sidebar-chatbot-cta,
-    a.sidebar-chatbot-cta:link,
-    a.sidebar-chatbot-cta:visited {{
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 6px !important;
-        width: 100% !important;
-        padding: 8px 12px !important;
-        border-radius: 8px !important;
-        background: linear-gradient(
-            135deg,
-            #1F5B63 0%,
-            #2D7D85 100%
-        ) !important;
-        border: 1px solid {palette.ACCENT_PEACOCK_LIGHT} !important;
-        color: #F7F3EC !important;
-        font-size: 0.81rem !important;
-        font-weight: 700 !important;
-        letter-spacing: 0.25px !important;
-        text-decoration: none !important;
-        box-shadow: 0 3px 12px rgba(91, 154, 160, 0.30) !important;
-        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-        box-sizing: border-box !important;
-    }}
-
-    a.sidebar-chatbot-cta:hover,
-    a.sidebar-chatbot-cta:active {{
-        background: linear-gradient(
-            135deg,
-            #2B7680 0%,
-            #4298A0 100%
-        ) !important;
-        border-color: #B4E2E6 !important;
-        color: #FFFFFF !important;
-        box-shadow: 0 6px 18px rgba(91, 154, 160, 0.48) !important;
-        transform: translateY(-1px) !important;
-        text-decoration: none !important;
-    }}
-
-    a.sidebar-chatbot-cta .cta-arrow {{
-        color: {palette.ACCENT_OCHRE_LIGHT} !important;
-        font-weight: 800 !important;
-        font-size: 0.88rem !important;
-        line-height: 1 !important;
-    }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -434,20 +385,6 @@ for group_label, group_items in NAV_GROUPS:
             on_click=_select_analysis_view,
             args=(nav_title,),
         )
-
-st.sidebar.markdown(
-    f"<hr style='margin: 14px 0 10px 0; border: none; "
-    f"border-top: 1px solid {palette.BORDER_SUBTLE};'/>",
-    unsafe_allow_html=True,
-)
-chatbot_url = fundamental_rag.build_chatbot_deeplink(selected_ticker)
-st.sidebar.markdown(
-    f'<a href="{chatbot_url}" target="_blank" rel="noopener noreferrer" '
-    f'class="sidebar-chatbot-cta" '
-    f'title="Seçili hissenin KAP raporları ve bilançosu için Financial Analyst ChatBot">'
-    f'Finans Chatbot\'umuza Git <span class="cta-arrow">↗</span></a>',
-    unsafe_allow_html=True,
-)
 
 selected_view = st.session_state["sidebar_analysis_view"]
 # Güven eşiği Teknik Tahmin'de değiştirildiğinde tüm alt sayfalara da taşınır

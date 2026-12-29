@@ -15,14 +15,12 @@ import { TechnicalView } from "./views/TechnicalView";
 
 interface MetaResponse {
   tickers: TickerItem[];
-  chatbot_url: string;
 }
 
 function TerminalApp() {
   const [tickers, setTickers] = useState<TickerItem[]>([
     { code: "THYAO", full_code: "THYAO.IS", sector: "Ulaştırma & Havacılık" }
   ]);
-  const [chatbotUrl, setChatbotUrl] = useState("https://financial-analyst-chatbot-project.streamlit.app");
   const [selectedTicker, setSelectedTicker] = useState("THYAO");
   const [activeView, setActiveView] = useState<WorkspaceId>("technical");
   const [tourIndex, setTourIndex] = useState<number | null>(null);
@@ -47,7 +45,6 @@ function TerminalApp() {
             setSelectedTicker(meta.tickers[0].code);
           }
         }
-        if (meta.chatbot_url) setChatbotUrl(meta.chatbot_url);
       })
       .catch(() => {
         // fallback already set
@@ -102,7 +99,6 @@ function TerminalApp() {
           setActiveView(v);
           setTourIndex(null);
         }}
-        chatbotUrl={chatbotUrl}
         tourStepCount={tourSteps.length}
         onStartTour={() => setTourIndex(0)}
       >
