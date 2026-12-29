@@ -267,7 +267,7 @@ export function SimulationHubView({
               </div>
             </div>
 
-            <div className="control-toolbar">
+            <div className="control-toolbar" data-tour-id="sim-paper-controls">
               <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
                 <input type="checkbox" checked={useHysteresis} onChange={(e) => setUseHysteresis(e.target.checked)} />
                 Histerezis / Tutma Bandı (Testere Koruması · Çıkış ≤ %{Math.round(Math.max(0.4, paperThr - 0.05) * 100)})

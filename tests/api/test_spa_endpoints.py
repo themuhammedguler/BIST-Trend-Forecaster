@@ -39,7 +39,7 @@ def test_ticker_analysis_returns_full_span_sma200_and_ppf_alpha():
     assert body["ticker"] == "THYAO"
     candles = body["chart"]["candles"]
     sma200 = body["chart"]["sma200"]
-    assert len(candles) >= 100
+    assert len(candles) >= 1500
     assert len(sma200) == len(candles)
     assert all(pt["value"] > 0 for pt in sma200)
     assert "ppf_alpha_pct" in body["backtest"]

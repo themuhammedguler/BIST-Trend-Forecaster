@@ -48,7 +48,7 @@ const NAV_GROUPS: Array<{
   {
     label: "TEMEL & KANTİTATİF",
     items: [
-      { id: "fundamental", title: "Kantitatif Karne", icon: <BookOpen size={16} /> },
+      { id: "fundamental", title: "Finansal Karne", icon: <BookOpen size={16} /> },
       { id: "peer", title: "Rakip Kıyaslama", icon: <Scale size={16} /> },
       { id: "kap", title: "KAP & Duygu", icon: <Newspaper size={16} /> }
     ]
@@ -66,7 +66,7 @@ const VIEW_TITLES: Record<WorkspaceId, string> = {
   technical: "Teknik Analiz",
   scanner: "BIST 100 Fırsat Radarı",
   "risk-desk": "Risk Masası",
-  fundamental: "Kantitatif Karne & Bilanço",
+  fundamental: "Finansal Karne & Bilanço",
   peer: "Rakip Kıyaslama Matrisi",
   kap: "KAP Haberleri & Duygu Analizi",
   simulation: "Simülasyon Merkezi",

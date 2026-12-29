@@ -87,7 +87,7 @@ def top_drivers(explanation, n=3):
 
 def _format_drivers(drivers):
     return ", ".join(
-        f"{FEATURE_LABELS.get(f, f)} ({'+' if i > 0 else '-'}%{abs(i) * 100:.1f})"
+        f"{FEATURE_LABELS.get(f, f)} ({'+' if i > 0 else '-'}{abs(i) * 100:.1f} puan)"
         for f, i in zip(drivers["feature"], drivers["impact"])
     )
 

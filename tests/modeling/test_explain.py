@@ -135,8 +135,8 @@ def test_summary_names_upward_and_downward_drivers_with_percent_impact():
 
     assert summary == (
         "THYAO tahminini yukarı taşıyan ana faktörler: "
-        f"{FEATURE_LABELS['macd']} (+%7.2), {FEATURE_LABELS['vol_change']} (+%4.1); "
-        f"aşağı çeken: {FEATURE_LABELS['volatility']} (-%3.0)."
+        f"{FEATURE_LABELS['macd']} (+7.2 puan), {FEATURE_LABELS['vol_change']} (+4.1 puan); "
+        f"aşağı çeken: {FEATURE_LABELS['volatility']} (-3.0 puan)."
     )
 
 
@@ -144,9 +144,9 @@ def test_summary_handles_one_sided_explanations():
     summary = summarize_drivers(_explanation({"rsi": -0.02}), "AKBNK")
 
     assert "yukarı taşıyan belirgin bir faktör yok" in summary
-    assert f"{FEATURE_LABELS['rsi']} (-%2.0)" in summary
+    assert f"{FEATURE_LABELS['rsi']} (-2.0 puan)" in summary
 
 
 def test_unknown_feature_falls_back_to_its_name():
     summary = summarize_drivers(_explanation({"f0": 0.05}), "X")
-    assert "f0 (+%5.0)" in summary
+    assert "f0 (+5.0 puan)" in summary

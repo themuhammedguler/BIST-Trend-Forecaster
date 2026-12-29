@@ -45,7 +45,7 @@ interface CandlestickChartProps {
   height?: number;
 }
 
-type RangeKey = "1M" | "3M" | "6M" | "ALL";
+type RangeKey = "1M" | "3M" | "6M" | "1Y" | "3Y" | "ALL";
 
 export function CandlestickChart({
   title,
@@ -64,7 +64,17 @@ export function CandlestickChart({
 
   const sliced = useMemo(() => {
     const count =
-      range === "1M" ? 22 : range === "3M" ? 65 : range === "6M" ? 130 : candles.length;
+      range === "1M"
+        ? 22
+        : range === "3M"
+          ? 65
+          : range === "6M"
+            ? 130
+            : range === "1Y"
+              ? 252
+              : range === "3Y"
+                ? 756
+                : candles.length;
     const start = Math.max(0, candles.length - count);
     return {
       candles: candles.slice(start),
@@ -288,6 +298,8 @@ export function CandlestickChart({
                 ["1M", "1A"],
                 ["3M", "3A"],
                 ["6M", "6A"],
+                ["1Y", "1Y"],
+                ["3Y", "3Y"],
                 ["ALL", "Tümü"]
               ] as Array<[RangeKey, string]>
             ).map(([k, lbl]) => (

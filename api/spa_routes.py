@@ -356,30 +356,60 @@ def get_ticker_analysis(
                 }
             )
 
-    # Tam boy SMA 200 + SMA 50 (önce 520 bar üzerinde hesapla, sonra görünür son 220 barı kes)
-    chart_df = full_df.copy()
+    # Tam boy SMA 200 + SMA 50 (hissenin tüm 2018-2026 tarihsel serisi üzerinde)
+    frames_map, _ = _get_indexed_dataset(raw_df)
+    hist_base = frames_map.get(norm)
+    chart_df = (
+        hist_base.copy() if (hist_base is not None and not hist_base.empty) else full_df.copy()
+    )
     chart_df["Date"] = pd.to_datetime(chart_df["Date"])
+    if live_q is not None and live_q.last_price > 0 and not full_df.empty:
+        last_live_dt = pd.to_datetime(full_df["Date"].iloc[-1])
+        if last_live_dt > chart_df["Date"].iloc[-1]:
+            chart_df = pd.concat([chart_df, full_df.iloc[[-1]]], ignore_index=True)
+        else:
+            idx_last = chart_df.index[-1]
+            chart_df.at[idx_last, "close"] = float(full_df["close"].iloc[-1])
+            chart_df.at[idx_last, "high"] = float(full_df["high"].iloc[-1])
+            chart_df.at[idx_last, "low"] = float(full_df["low"].iloc[-1])
+            if "volume" in full_df.columns:
+                chart_df.at[idx_last, "volume"] = float(full_df["volume"].iloc[-1])
+
     chart_df["sma50"] = chart_df["close"].rolling(50, min_periods=1).mean()
     chart_df["sma200"] = chart_df["close"].rolling(200, min_periods=1).mean()
-    visible = chart_df.tail(220).reset_index(drop=True)
+    visible = chart_df
+
+    date_strs = visible["Date"].dt.strftime("%Y-%m-%d").tolist()
+    opens = visible["open"].to_numpy(dtype=float)
+    highs = visible["high"].to_numpy(dtype=float)
+    lows = visible["low"].to_numpy(dtype=float)
+    closes = visible["close"].to_numpy(dtype=float)
+    vols = (
+        visible["volume"].to_numpy(dtype=float)
+        if "volume" in visible.columns
+        else np.zeros(len(visible), dtype=float)
+    )
+    s50_arr = visible["sma50"].to_numpy(dtype=float)
+    s200_arr = visible["sma200"].to_numpy(dtype=float)
 
     candles = []
     sma50_pts = []
     sma200_pts = []
-    for _, row in visible.iterrows():
-        d_str = pd.to_datetime(row["Date"]).strftime("%Y-%m-%d")
+    for d_str, o, h, lo, c, v, s50, s200 in zip(
+        date_strs, opens, highs, lows, closes, vols, s50_arr, s200_arr
+    ):
         candles.append(
             {
                 "time": d_str,
-                "open": round(_safe_float(row["open"]), 2),
-                "high": round(_safe_float(row["high"]), 2),
-                "low": round(_safe_float(row["low"]), 2),
-                "close": round(_safe_float(row["close"]), 2),
-                "volume": round(_safe_float(row.get("volume", 0.0)), 0),
+                "open": round(_safe_float(o), 2),
+                "high": round(_safe_float(h), 2),
+                "low": round(_safe_float(lo), 2),
+                "close": round(_safe_float(c), 2),
+                "volume": round(_safe_float(v), 0),
             }
         )
-        sma50_pts.append({"time": d_str, "value": round(_safe_float(row["sma50"]), 2)})
-        sma200_pts.append({"time": d_str, "value": round(_safe_float(row["sma200"]), 2)})
+        sma50_pts.append({"time": d_str, "value": round(_safe_float(s50), 2)})
+        sma200_pts.append({"time": d_str, "value": round(_safe_float(s200), 2)})
 
     sr = patterns.calculate_support_resistance(full_df)
     exits = patterns.calculate_atr_exit_levels(full_df)

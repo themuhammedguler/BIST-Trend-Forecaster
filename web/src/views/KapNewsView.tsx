@@ -56,7 +56,22 @@ export function KapNewsView({ ticker }: { ticker: string }) {
     });
   }, [data, filter]);
 
-  if (!data) return <div className="card kpi-sub">KAP bildirimleri analiz ediliyor...</div>;
+  if (loading && (!data || data.ticker !== ticker)) {
+    return (
+      <div className="card stack" style={{ gap: 12, padding: "22px 24px" }}>
+        <div style={{ fontWeight: 700, fontSize: "0.96rem", color: "var(--text-primary)" }}>
+          {ticker} hakkında KAP bildirimleri analiz ediliyor...
+        </div>
+        <div className="kpi-sub">
+          Son bildirimler taranıyor ve duygu puanlaması hazırlanıyor.
+        </div>
+        <div className="loading-progress-track" role="progressbar" aria-label="KAP analizi yükleniyor">
+          <div className="loading-progress-fill" />
+        </div>
+      </div>
+    );
+  }
+  if (!data) return null;
 
   const providerLabel =
     data.provider === "gemini"

@@ -338,7 +338,7 @@ export function TechnicalView({
             >
               <div>
                 <div style={{ fontWeight: 700, fontSize: "0.90rem" }}>
-                  Vade Konsensüsü: <span style={{ color: "var(--accent-primary)" }}>{data.confluence.label}</span>
+                  Vade Uyumu: <span style={{ color: "var(--accent-primary)" }}>{data.confluence.label}</span>
                 </div>
                 <div className="kpi-sub" style={{ marginTop: 2 }}>
                   <HighlightedText text={data.confluence.summary} />
@@ -388,31 +388,31 @@ export function TechnicalView({
 
             <div className="metric-strip">
               <div className="metric-strip-item">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="kpi-label">RSI (14)</span>
+                <span className="kpi-label">RSI (14)</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <strong style={{ fontSize: "1.14rem", fontVariantNumeric: "tabular-nums" }}>{ind.rsi.toFixed(1)}</strong>
                   <span className={`pill-badge ${rsiTag.cls}`}>{rsiTag.text}</span>
                 </div>
-                <strong style={{ fontSize: "1.12rem", fontVariantNumeric: "tabular-nums" }}>{ind.rsi.toFixed(1)}</strong>
               </div>
               <div className="metric-strip-item">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="kpi-label">MACD</span>
+                <span className="kpi-label">MACD</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <strong style={{ fontSize: "1.14rem", fontVariantNumeric: "tabular-nums" }}>{ind.macd.toFixed(2)}</strong>
                   <span className={`pill-badge ${ind.macd >= 0 ? "pill-bull" : "pill-bear"}`}>
                     {ind.macd >= 0 ? "Pozitif" : "Negatif"}
                   </span>
                 </div>
-                <strong style={{ fontSize: "1.12rem", fontVariantNumeric: "tabular-nums" }}>{ind.macd.toFixed(2)}</strong>
               </div>
               <div className="metric-strip-item">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="kpi-label">SMA 50 / SMA 200</span>
+                <span className="kpi-label">SMA 50 / SMA 200</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <strong style={{ fontSize: "1.06rem", fontVariantNumeric: "tabular-nums" }}>
+                    {ind.sma_50.toFixed(2)} / {ind.sma_200.toFixed(2)} TL
+                  </strong>
                   <span className={`pill-badge ${data.current_price >= ind.sma_200 ? "pill-bull" : "pill-bear"}`}>
                     {data.current_price >= ind.sma_200 ? "200G Üstü" : "200G Altı"}
                   </span>
                 </div>
-                <strong style={{ fontSize: "1.06rem", fontVariantNumeric: "tabular-nums" }}>
-                  {ind.sma_50.toFixed(2)} / {ind.sma_200.toFixed(2)} TL
-                </strong>
               </div>
             </div>
           </section>

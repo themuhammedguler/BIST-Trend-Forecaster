@@ -544,6 +544,38 @@ input[type="checkbox"] {
   pointer-events: none;
 }
 
+.loading-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+  position: relative;
+}
+
+.loading-progress-fill {
+  height: 100%;
+  width: 12%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-secondary) 0%, var(--accent-primary) 100%);
+  animation: fillRightProgress 2.2s ease-in-out infinite;
+}
+
+@keyframes fillRightProgress {
+  0% {
+    width: 8%;
+    opacity: 0.85;
+  }
+  70% {
+    width: 86%;
+    opacity: 1;
+  }
+  100% {
+    width: 96%;
+    opacity: 0.9;
+  }
+}
+
 .progress-track {
   width: 100%;
   height: 6px;

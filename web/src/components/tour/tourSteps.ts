@@ -97,7 +97,7 @@ export const WORKSPACE_TOUR_STEPS: Record<WorkspaceId, TourStep[]> = {
   fundamental: [
     {
       targetId: "fund-quant",
-      title: "Kantitatif Karne (DuPont & Altman Z)",
+      title: "Finansal Karne (DuPont & Altman Z)",
       description: "Özkaynak kârlılığı ayrıştırması, bilanço dayanıklılığı, DCF ve temettü güvenliğini özetler."
     }
   ],
@@ -126,6 +126,13 @@ export const WORKSPACE_TOUR_STEPS: Record<WorkspaceId, TourStep[]> = {
       subTab: "paper",
       title: "Sanal Portföy & PPF Alpha",
       description: "Hazır senaryo açılır listesiyle TL bazlı strateji getirisini Al-Tut ve PPF ile karşılaştırın."
+    },
+    {
+      targetId: "sim-paper-controls",
+      subTab: "paper",
+      title: "Histerezis & 3-Model Topluluk Kontrolleri",
+      description:
+        "Histerezis / Tutma Bandı açıkken model giriş eşiğinden alıp çıkış eşiğine düşmedikçe satmaz; gereksiz al-sat testeresini ve komisyon kaybını azaltır. 3-Model Kalibre Topluluk açıkken XGBoost, LightGBM ve CatBoost ortak oylaması kullanılır; kapalıyken yalnızca ana XGBoost modeli test edilir."
     },
     {
       targetId: "sim-macro",
