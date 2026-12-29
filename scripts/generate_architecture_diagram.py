@@ -270,7 +270,8 @@ def generate_diagram() -> None:
     )
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    img.save(OUT_PATH, format="PNG", optimize=True)
+    quantized = img.quantize(colors=128, method=Image.Quantize.MEDIANCUT)
+    quantized.save(OUT_PATH, format="PNG", optimize=True)
     print(f"Mimari diyagram üretildi: {OUT_PATH} ({os.path.getsize(OUT_PATH):,} bayt)")
 
 

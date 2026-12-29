@@ -33,7 +33,8 @@ def generate_icons() -> None:
         ]
         for out_path, size in targets:
             resized = rgba.resize((size, size), Image.Resampling.LANCZOS)
-            resized.save(out_path, format="PNG", optimize=True)
+            quantized = resized.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
+            quantized.save(out_path, format="PNG", optimize=True)
 
         # Çoklu boyutlu favicon.ico
         ico_path = WEB_PUBLIC / "favicon.ico"
