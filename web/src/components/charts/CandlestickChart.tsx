@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AreaSeries,
   CandlestickSeries,
   ColorType,
   createChart,
@@ -46,6 +47,17 @@ interface CandlestickChartProps {
 }
 
 type RangeKey = "1M" | "3M" | "6M" | "1Y" | "3Y" | "ALL";
+type ChartMode = "candle" | "area";
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length !== 6) return `rgba(148, 163, 184, ${alpha})`;
+  const num = parseInt(clean, 16);
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 export function CandlestickChart({
   title,
@@ -53,14 +65,18 @@ export function CandlestickChart({
   sma50,
   sma200,
   levels,
-  height = 430
+  height = 440
 }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const { theme } = useTheme();
 
   const [range, setRange] = useState<RangeKey>("6M");
-  const [showLevels, setShowLevels] = useState(true);
+  const [mode, setMode] = useState<ChartMode>("candle");
+  const [showSma50, setShowSma50] = useState(true);
+  const [showSma200, setShowSma200] = useState(true);
+  const [showVolume, setShowVolume] = useState(true);
+  const [showLevels, setShowLevels] = useState(false);
 
   const sliced = useMemo(() => {
     const count =
@@ -118,53 +134,91 @@ export function CandlestickChart({
       width: el.clientWidth,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: c.bgSurface },
-        textColor: c.textSecondary
+        background: {
+          type: ColorType.VerticalGradient,
+          topColor: c.bgSurface,
+          bottomColor: c.bgCanvas
+        },
+        textColor: c.textMuted,
+        fontFamily: '"Inter", "Segoe UI", system-ui, sans-serif',
+        fontSize: 11
+      },
+      localization: {
+        locale: "tr-TR",
+        priceFormatter: (price: number) => `${price.toFixed(2)} ₺`
       },
       grid: {
-        vertLines: { color: c.chartGrid },
-        horzLines: { color: c.chartGrid }
+        vertLines: { visible: false },
+        horzLines: { color: hexToRgba(c.borderSubtle, 0.45), style: LineStyle.Dotted }
       },
       crosshair: {
-        vertLine: { color: c.borderProminent, labelBackgroundColor: c.bgElevated },
-        horzLine: { color: c.borderProminent, labelBackgroundColor: c.bgElevated }
+        vertLine: {
+          color: hexToRgba(c.borderProminent, 0.7),
+          style: LineStyle.Dashed,
+          labelBackgroundColor: c.bgElevated
+        },
+        horzLine: {
+          color: hexToRgba(c.borderProminent, 0.7),
+          style: LineStyle.Dashed,
+          labelBackgroundColor: c.bgElevated
+        }
       },
       rightPriceScale: {
-        borderColor: c.borderSubtle,
-        scaleMargins: { top: 0.06, bottom: 0.22 }
+        borderVisible: false,
+        scaleMargins: { top: 0.08, bottom: showVolume ? 0.24 : 0.08 }
       },
       timeScale: {
-        borderColor: c.borderSubtle,
+        borderVisible: false,
+        rightOffset: 8,
+        barSpacing: 8,
         timeVisible: false
       }
     });
     chartRef.current = chart;
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: c.bull,
-      downColor: c.bear,
-      borderVisible: false,
-      wickUpColor: c.bull,
-      wickDownColor: c.bear
-    });
-    candleSeries.setData(sliced.candles);
+    const mainSeries =
+      mode === "candle"
+        ? chart.addSeries(CandlestickSeries, {
+            upColor: c.bull,
+            downColor: c.bear,
+            borderVisible: true,
+            borderUpColor: c.bull,
+            borderDownColor: c.bear,
+            wickUpColor: c.bull,
+            wickDownColor: c.bear
+          })
+        : chart.addSeries(AreaSeries, {
+            lineColor: c.accentPrimary,
+            lineWidth: 2,
+            topColor: hexToRgba(c.accentPrimary, 0.34),
+            bottomColor: hexToRgba(c.accentPrimary, 0.01),
+            crosshairMarkerRadius: 4
+          });
 
-    const volSeries = chart.addSeries(HistogramSeries, {
-      priceFormat: { type: "volume" },
-      priceScaleId: "vol"
-    });
-    chart.priceScale("vol").applyOptions({
-      scaleMargins: { top: 0.82, bottom: 0 }
-    });
-    volSeries.setData(
-      sliced.candles.map((pt) => ({
-        time: pt.time,
-        value: pt.volume ?? 0,
-        color: pt.close >= pt.open ? c.bullBg : c.bearBg
-      }))
-    );
+    if (mode === "candle") {
+      mainSeries.setData(sliced.candles);
+    } else {
+      mainSeries.setData(sliced.candles.map((pt) => ({ time: pt.time, value: pt.close })));
+    }
 
-    if (sliced.sma50.length > 0) {
+    if (showVolume) {
+      const volSeries = chart.addSeries(HistogramSeries, {
+        priceFormat: { type: "volume" },
+        priceScaleId: "vol"
+      });
+      chart.priceScale("vol").applyOptions({
+        scaleMargins: { top: 0.80, bottom: 0.01 }
+      });
+      volSeries.setData(
+        sliced.candles.map((pt) => ({
+          time: pt.time,
+          value: pt.volume ?? 0,
+          color: pt.close >= pt.open ? hexToRgba(c.bull, 0.34) : hexToRgba(c.bear, 0.34)
+        }))
+      );
+    }
+
+    if (showSma50 && sliced.sma50.length > 0) {
       const s50 = chart.addSeries(LineSeries, {
         color: c.accentSecondary,
         lineWidth: 2,
@@ -174,7 +228,7 @@ export function CandlestickChart({
       s50.setData(sliced.sma50);
     }
 
-    if (sliced.sma200.length > 0) {
+    if (showSma200 && sliced.sma200.length > 0) {
       const s200 = chart.addSeries(LineSeries, {
         color: c.accentPrimary,
         lineWidth: 2,
@@ -186,53 +240,33 @@ export function CandlestickChart({
 
     if (showLevels && levels) {
       if (levels.r1) {
-        candleSeries.createPriceLine({
+        mainSeries.createPriceLine({
           price: levels.r1,
-          color: c.bear,
+          color: hexToRgba(c.bear, 0.85),
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           axisLabelVisible: true,
-          title: `R1 ${levels.r1.toFixed(2)}`
+          title: "Direnç R1"
         });
       }
       if (levels.pivot) {
-        candleSeries.createPriceLine({
+        mainSeries.createPriceLine({
           price: levels.pivot,
-          color: c.accentSecondary,
+          color: hexToRgba(c.accentSecondary, 0.85),
           lineWidth: 1,
           lineStyle: LineStyle.Dotted,
           axisLabelVisible: true,
-          title: `Pivot ${levels.pivot.toFixed(2)}`
+          title: "Pivot"
         });
       }
       if (levels.s1) {
-        candleSeries.createPriceLine({
+        mainSeries.createPriceLine({
           price: levels.s1,
-          color: c.bull,
+          color: hexToRgba(c.bull, 0.85),
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           axisLabelVisible: true,
-          title: `S1 ${levels.s1.toFixed(2)}`
-        });
-      }
-      if (levels.stop_loss) {
-        candleSeries.createPriceLine({
-          price: levels.stop_loss,
-          color: c.bear,
-          lineWidth: 1,
-          lineStyle: LineStyle.SparseDotted,
-          axisLabelVisible: true,
-          title: `Stop ${levels.stop_loss.toFixed(2)}`
-        });
-      }
-      if (levels.take_profit_1) {
-        candleSeries.createPriceLine({
-          price: levels.take_profit_1,
-          color: c.bull,
-          lineWidth: 1,
-          lineStyle: LineStyle.SparseDotted,
-          axisLabelVisible: true,
-          title: `Hedef ${levels.take_profit_1.toFixed(2)}`
+          title: "Destek S1"
         });
       }
     }
@@ -278,7 +312,7 @@ export function CandlestickChart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [sliced, levels, showLevels, height, theme, latestInfo]);
+  }, [sliced, mode, showSma50, showSma200, showVolume, levels, showLevels, height, theme, latestInfo]);
 
   const handleReset = () => {
     const chart = chartRef.current;
@@ -290,8 +324,24 @@ export function CandlestickChart({
   return (
     <div className="card">
       <div className="card-header">
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <h3 className="card-title">{title}</h3>
+          <div className="seg-group" role="group" aria-label="Grafik türü">
+            <button
+              type="button"
+              className={`seg-btn ${mode === "candle" ? "active" : ""}`}
+              onClick={() => setMode("candle")}
+            >
+              Mum
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${mode === "area" ? "active" : ""}`}
+              onClick={() => setMode("area")}
+            >
+              Alan
+            </button>
+          </div>
           <div className="seg-group" role="group" aria-label="Zaman aralığı">
             {(
               [
@@ -315,12 +365,19 @@ export function CandlestickChart({
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <button
             type="button"
-            className="btn btn-compact"
+            className={`btn btn-compact ${showVolume ? "btn-primary" : ""}`}
+            onClick={() => setShowVolume((v) => !v)}
+          >
+            Hacim
+          </button>
+          <button
+            type="button"
+            className={`btn btn-compact ${showLevels ? "btn-primary" : ""}`}
             onClick={() => setShowLevels((v) => !v)}
-            title="Destek/Direnç ve ATR seviyelerini aç/kapat"
+            title="Grafik üzerinde Destek / Pivot / Direnç çizgilerini aç veya kapat"
           >
             {showLevels ? <Eye size={13} /> : <EyeOff size={13} />}
             Seviyeler
@@ -340,11 +397,11 @@ export function CandlestickChart({
       {hoverInfo && (
         <div className="chart-legend-strip">
           <span style={{ color: "var(--text-muted)", fontWeight: 700 }}>{hoverInfo.time}</span>
-          <span>A: <strong>{hoverInfo.open.toFixed(2)}</strong></span>
-          <span>Y: <strong>{hoverInfo.high.toFixed(2)}</strong></span>
-          <span>D: <strong>{hoverInfo.low.toFixed(2)}</strong></span>
+          <span>Açılış: <strong>{hoverInfo.open.toFixed(2)}</strong></span>
+          <span>Yüksek: <strong>{hoverInfo.high.toFixed(2)}</strong></span>
+          <span>Düşük: <strong>{hoverInfo.low.toFixed(2)}</strong></span>
           <span>
-            K: <strong>{hoverInfo.close.toFixed(2)} TL</strong>{" "}
+            Kapanış: <strong>{hoverInfo.close.toFixed(2)} ₺</strong>{" "}
             <span style={{ color: hoverInfo.chg >= 0 ? "var(--bull)" : "var(--bear)", fontWeight: 700 }}>
               ({hoverInfo.chg >= 0 ? "+" : ""}{hoverInfo.chg.toFixed(2)}%)
             </span>
@@ -354,20 +411,89 @@ export function CandlestickChart({
               Hacim: <strong style={{ color: "var(--text-secondary)" }}>{formatCompactVolume(hoverInfo.volume)}</strong>
             </span>
           )}
-          {hoverInfo.s50 !== null && (
-            <span style={{ color: "var(--accent-secondary)", fontWeight: 700 }}>
-              ● SMA 50: {hoverInfo.s50.toFixed(2)}
-            </span>
-          )}
-          {hoverInfo.s200 !== null && (
-            <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}>
-              ● SMA 200: {hoverInfo.s200.toFixed(2)}
-            </span>
-          )}
+          <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 10 }}>
+            {hoverInfo.s50 !== null && (
+              <button
+                type="button"
+                onClick={() => setShowSma50((v) => !v)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  cursor: "pointer",
+                  color: showSma50 ? "var(--accent-secondary)" : "var(--text-muted)",
+                  opacity: showSma50 ? 1 : 0.45,
+                  fontWeight: 700,
+                  fontSize: "0.77rem"
+                }}
+              >
+                ● SMA 50: {hoverInfo.s50.toFixed(2)}
+              </button>
+            )}
+            {hoverInfo.s200 !== null && (
+              <button
+                type="button"
+                onClick={() => setShowSma200((v) => !v)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  cursor: "pointer",
+                  color: showSma200 ? "var(--accent-primary)" : "var(--text-muted)",
+                  opacity: showSma200 ? 1 : 0.45,
+                  fontWeight: 700,
+                  fontSize: "0.77rem"
+                }}
+              >
+                ● SMA 200: {hoverInfo.s200.toFixed(2)}
+              </button>
+            )}
+          </span>
         </div>
       )}
 
-      <div ref={containerRef} style={{ width: "100%", height }} />
+      <div
+        style={{
+          border: "1px solid var(--border-subtle)",
+          borderRadius: 10,
+          overflow: "hidden"
+        }}
+      >
+        <div ref={containerRef} style={{ width: "100%", height }} />
+      </div>
+
+      {levels && (levels.s1 || levels.pivot || levels.r1 || levels.stop_loss || levels.take_profit_1) && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 14,
+            marginTop: 10,
+            paddingTop: 10,
+            borderTop: "1px solid var(--border-subtle)",
+            fontSize: "0.79rem",
+            color: "var(--text-secondary)",
+            fontVariantNumeric: "tabular-nums"
+          }}
+        >
+          {levels.s1 && (
+            <span>Destek S1: <strong style={{ color: "var(--bull)" }}>{levels.s1.toFixed(2)} ₺</strong></span>
+          )}
+          {levels.pivot && (
+            <span>Pivot: <strong style={{ color: "var(--accent-secondary)" }}>{levels.pivot.toFixed(2)} ₺</strong></span>
+          )}
+          {levels.r1 && (
+            <span>Direnç R1: <strong style={{ color: "var(--bear)" }}>{levels.r1.toFixed(2)} ₺</strong></span>
+          )}
+          {levels.stop_loss && (
+            <span>Stop-Loss: <strong style={{ color: "var(--bear)" }}>{levels.stop_loss.toFixed(2)} ₺</strong></span>
+          )}
+          {levels.take_profit_1 && (
+            <span>Hedef 1: <strong style={{ color: "var(--bull)" }}>{levels.take_profit_1.toFixed(2)} ₺</strong></span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
