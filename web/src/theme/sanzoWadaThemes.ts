@@ -1,7 +1,7 @@
 export type ThemeMode = "dark" | "light";
 
 export interface SanzoWadaTheme {
-  id: "294" | "172" | "145" | "063" | "318" | "089" | "219";
+  id: "294" | "172" | "145" | "318" | "089" | "219";
   name: string;
   mode: ThemeMode;
   swatches: [string, string, string];
@@ -135,33 +135,6 @@ export const SANZO_WADA_THEMES: SanzoWadaTheme[] = [
       accentBg: "rgba(226, 182, 102, 0.16)",
       chartGrid: "#1F3530",
       chartHover: "rgba(111, 194, 182, 0.16)"
-    }
-  },
-  {
-    id: "063",
-    name: "#063 Gece Eriği",
-    mode: "dark",
-    swatches: ["#13101B", "#E6B566", "#7CC0CC"],
-    colors: {
-      bgCanvas: "#13101B",
-      bgSurface: "#1C1727",
-      bgElevated: "#262035",
-      borderSubtle: "#382F4D",
-      borderProminent: "#5B4D7A",
-      textPrimary: "#F3EEF7",
-      textSecondary: "#D4CBE0",
-      textMuted: "#ABA1BC",
-      accentPrimary: "#E6B566",
-      accentSecondary: "#7CC0CC",
-      bull: "#73C59B",
-      bear: "#F2878D",
-      warn: "#EBB968",
-      bullBg: "rgba(115, 197, 155, 0.16)",
-      bearBg: "rgba(242, 135, 141, 0.16)",
-      warnBg: "rgba(235, 185, 104, 0.16)",
-      accentBg: "rgba(230, 181, 102, 0.16)",
-      chartGrid: "#292238",
-      chartHover: "rgba(124, 192, 204, 0.16)"
     }
   },
   {

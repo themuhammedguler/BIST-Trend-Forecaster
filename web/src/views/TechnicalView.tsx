@@ -107,16 +107,24 @@ interface AnalysisPayload {
   };
 }
 
-const MODEL_VOTE_LABELS: Record<string, string> = {
-  xgboost: "XGBoost",
-  lightgbm: "LightGBM",
-  catboost: "CatBoost",
-  ensemble: "Topluluk"
+const SHORT_MODEL_LABELS: Record<string, string> = {
+  xgboost: "XGB",
+  lightgbm: "LGBM",
+  catboost: "Cat"
 };
 
-export function TechnicalView({ ticker }: { ticker: string }) {
+export function TechnicalView({
+  ticker,
+  activeTab,
+  onChangeTab
+}: {
+  ticker: string;
+  activeTab: string;
+  onChangeTab: (tab: string) => void;
+}) {
   const { theme } = useTheme();
   const [confidence, setConfidence] = useState(0.53);
+  const [debouncedConf, setDebouncedConf] = useState(0.53);
   const [useKelly, setUseKelly] = useState(false);
   const [data, setData] = useState<AnalysisPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,11 +133,16 @@ export function TechnicalView({ ticker }: { ticker: string }) {
   const [btKey, setBtKey] = useState(0);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedConf(confidence), 200);
+    return () => window.clearTimeout(timer);
+  }, [confidence]);
+
+  useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
     apiGet<AnalysisPayload>(
-      `/api/v1/ticker/${ticker}/analysis?confidence=${confidence.toFixed(2)}&live=true&use_kelly=${useKelly}`
+      `/api/v1/ticker/${ticker}/analysis?confidence=${debouncedConf.toFixed(2)}&live=true&use_kelly=${useKelly}`
     )
       .then((res) => {
         if (active) setData(res);
@@ -143,13 +156,17 @@ export function TechnicalView({ ticker }: { ticker: string }) {
     return () => {
       active = false;
     };
-  }, [ticker, confidence, useKelly]);
+  }, [ticker, debouncedConf, useKelly]);
 
   if (loading && !data) {
-    return <div className="card">Teknik analiz ve grafikler hazırlanıyor...</div>;
+    return <div className="card kpi-sub">Teknik analiz ve grafikler hazırlanıyor...</div>;
   }
   if (error) {
-    return <div className="card" style={{ borderColor: "var(--bear)", color: "var(--bear)" }}>{error}</div>;
+    return (
+      <div className="card" style={{ borderColor: "var(--bear)", color: "var(--bear)" }}>
+        {error}
+      </div>
+    );
   }
   if (!data) return null;
 
@@ -173,12 +190,17 @@ export function TechnicalView({ ticker }: { ticker: string }) {
       : ind.rsi <= 30
         ? { text: "Aşırı Satım", cls: "pill-bull" }
         : ind.rsi >= 50
-          ? { text: "Pozitif İvme", cls: "pill-bull" }
-          : { text: "Zayıf İvme", cls: "pill-warn" };
+          ? { text: "Pozitif", cls: "pill-bull" }
+          : { text: "Zayıf", cls: "pill-warn" };
+
+  const modelVotesSummary = Object.entries(data.ensemble_votes)
+    .filter(([k]) => k in SHORT_MODEL_LABELS)
+    .map(([k, v]) => `${SHORT_MODEL_LABELS[k]} %${v.toFixed(0)}`)
+    .join(" · ");
 
   return (
-    <div className="stack">
-      <section className="grid-4" data-tour-id="tech-hero">
+    <div className={`stack ${loading ? "loading-dim" : ""}`}>
+      <section className="grid-3" data-tour-id="tech-hero">
         <div className="card">
           <div className="kpi-label">{data.ticker} SON FİYAT</div>
           <div className="kpi-value">{data.current_price.toFixed(2)} TL</div>
@@ -192,69 +214,40 @@ export function TechnicalView({ ticker }: { ticker: string }) {
           />
         </div>
 
-        <div className="card" style={{ borderTop: `3px solid ${sigColor}` }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-            <span className="kpi-label">MODEL SİNYALİ</span>
-            <span className={`pill-badge ${sigPill}`}>{data.next_session}</span>
-          </div>
-          <div style={{ fontSize: "1.08rem", fontWeight: 800, color: sigColor, margin: "8px 0 6px" }}>
-            {data.signal_label}
-          </div>
-          <div className="progress-track" style={{ marginBottom: 6 }}>
-            <div
-              className="progress-fill"
-              style={{ width: `${Math.min(100, Math.max(4, data.effective_probability_pct))}%`, background: sigColor }}
-            />
-          </div>
-          <div className="kpi-sub">
-            Yükseliş İhtimali: <strong>%{data.effective_probability_pct.toFixed(1)}</strong> · Eşik: %{Math.round(confidence * 100)}
-          </div>
-        </div>
-
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-            <span className="kpi-label">HİBRİT KARAR</span>
-            <span className="pill-badge pill-neutral">{data.hybrid_decision.alignment}</span>
+            <span className="kpi-label">1G MODEL SİNYALİ</span>
+            <span className={`pill-badge ${sigPill}`}>{data.next_session}</span>
           </div>
-          <div style={{ fontSize: "1.02rem", fontWeight: 800, margin: "8px 0 6px" }}>
-            {data.hybrid_decision.badge}
+          <div style={{ fontSize: "1.14rem", fontWeight: 800, color: sigColor, margin: "8px 0 8px" }}>
+            {data.signal_label}
           </div>
-          <div className="progress-track" style={{ marginBottom: 6 }}>
+          <div className="progress-track" style={{ marginBottom: 7 }}>
             <div
               className="progress-fill"
               style={{
-                width: `${Math.min(100, Math.max(4, data.hybrid_decision.composite_score))}%`,
-                background: "var(--accent-primary)"
+                width: `${Math.min(100, Math.max(4, data.effective_probability_pct))}%`,
+                background: sigColor
               }}
             />
           </div>
-          <div className="kpi-sub">Kompozit Skor: <strong>{data.hybrid_decision.composite_score}/100</strong></div>
+          <div className="kpi-sub">
+            Yükseliş İhtimali: <strong>%{data.effective_probability_pct.toFixed(1)}</strong> · Eşik %{Math.round(confidence * 100)}
+          </div>
         </div>
 
         <div className="card">
-          <div className="kpi-label" style={{ marginBottom: 6 }}>3-MODEL TOPLULUK & 1G SİCİL</div>
-          <div className="stack" style={{ gap: 5 }}>
-            {Object.entries(data.ensemble_votes).map(([k, v]) => (
-              <div key={k} style={{ display: "grid", gridTemplateColumns: "68px 1fr 44px", alignItems: "center", gap: 6, fontSize: "0.75rem" }}>
-                <span style={{ color: "var(--text-secondary)", fontWeight: k === "ensemble" ? 800 : 600 }}>
-                  {MODEL_VOTE_LABELS[k] ?? k}
-                </span>
-                <div className="progress-track" style={{ height: 5 }}>
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${Math.min(100, Math.max(4, v))}%`,
-                      background: k === "ensemble" ? "var(--accent-primary)" : "var(--accent-secondary)"
-                    }}
-                  />
-                </div>
-                <strong style={{ textAlign: "right" }}>%{v.toFixed(1)}</strong>
-              </div>
-            ))}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+            <span className="kpi-label">HİBRİT KARAR & TOPLULUK</span>
+            <span className="pill-badge pill-neutral">{data.hybrid_decision.composite_score}/100</span>
           </div>
+          <div style={{ fontSize: "1.06rem", fontWeight: 800, margin: "8px 0 6px" }}>
+            {data.hybrid_decision.badge}
+          </div>
+          <div className="kpi-sub">{modelVotesSummary}</div>
           {data.audit_snapshot.completed_1d > 0 && data.audit_snapshot.hit_rate_1d_pct !== null && (
-            <div className="kpi-sub" style={{ marginTop: 6 }}>
-              1G İsabet: <strong>%{data.audit_snapshot.hit_rate_1d_pct}</strong> ({data.audit_snapshot.completed_1d} seans)
+            <div className="kpi-sub" style={{ marginTop: 4, color: "var(--text-muted)" }}>
+              1G Gerçekleşen İsabet: <strong>%{data.audit_snapshot.hit_rate_1d_pct}</strong> ({data.audit_snapshot.completed_1d} seans)
             </div>
           )}
         </div>
@@ -269,54 +262,6 @@ export function TechnicalView({ ticker }: { ticker: string }) {
         </div>
       )}
 
-      <section className="stack" data-tour-id="tech-horizons">
-        <div className="grid-3">
-          {data.horizons.map((h) => {
-            const c = h.signal === 1 ? "var(--bull)" : h.signal === -1 ? "var(--bear)" : "var(--warn)";
-            const pill = h.signal === 1 ? "pill-bull" : h.signal === -1 ? "pill-bear" : "pill-warn";
-            return (
-              <div className="card" key={h.key} style={{ borderTop: `3px solid ${c}` }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="kpi-label">{h.title}</span>
-                  <span className={`pill-badge ${pill}`}>{h.label}</span>
-                </div>
-                <div className="kpi-value" style={{ fontSize: "1.38rem" }}>%{h.probability_pct.toFixed(1)}</div>
-                <div className="progress-track" style={{ marginBottom: 10 }}>
-                  <div className="progress-fill" style={{ width: `${Math.min(100, Math.max(4, h.probability_pct))}%`, background: c }} />
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.77rem", color: "var(--text-secondary)" }}>
-                  <span>%95 Fiyat Koridoru</span>
-                  <strong>±%{h.corridor_pct}</strong>
-                </div>
-                <div style={{ fontSize: "0.86rem", fontWeight: 700, marginTop: 3 }}>
-                  {h.corridor_min.toFixed(2)} TL — {h.corridor_max.toFixed(2)} TL
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div
-          className="card"
-          style={{
-            borderLeft: `4px solid ${data.confluence.score > 0.2 ? "var(--bull)" : data.confluence.score < -0.2 ? "var(--bear)" : "var(--warn)"}`,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 10
-          }}
-        >
-          <div>
-            <div style={{ fontWeight: 800, fontSize: "0.90rem" }}>
-              Vade Konsensüsü: <span style={{ color: "var(--accent-primary)" }}>{data.confluence.label}</span>
-            </div>
-            <div className="kpi-sub" style={{ marginTop: 2 }}>{data.confluence.summary}</div>
-          </div>
-          <SignedMetric value={data.confluence.score} suffix="" explanation="Uyum Skoru (-1 ile +1)" />
-        </div>
-      </section>
-
       <div data-tour-id="tech-candles">
         <CandlestickChart
           title={`${data.ticker} Fiyat, Hacim & Kırılım Seviyeleri`}
@@ -327,172 +272,245 @@ export function TechnicalView({ ticker }: { ticker: string }) {
         />
       </div>
 
-      <section className="stack" data-tour-id="tech-shap">
+      <div className="tabs-bar">
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === "overview" ? "active" : ""}`}
+          onClick={() => onChangeTab("overview")}
+        >
+          Çoklu Vade & Neden?
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === "backtest" ? "active" : ""}`}
+          onClick={() => onChangeTab("backtest")}
+        >
+          6A Backtest & PPF Alpha
+        </button>
+      </div>
+
+      {activeTab === "overview" && (
+        <div className="stack">
+          <section className="stack" data-tour-id="tech-horizons">
+            <div className="grid-3">
+              {data.horizons.map((h) => {
+                const c = h.signal === 1 ? "var(--bull)" : h.signal === -1 ? "var(--bear)" : "var(--warn)";
+                const pill = h.signal === 1 ? "pill-bull" : h.signal === -1 ? "pill-bear" : "pill-warn";
+                return (
+                  <div className="card" key={h.key}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span className="kpi-label">{h.title}</span>
+                      <span className={`pill-badge ${pill}`}>{h.label}</span>
+                    </div>
+                    <div className="kpi-value" style={{ fontSize: "1.34rem" }}>%{h.probability_pct.toFixed(1)}</div>
+                    <div className="progress-track" style={{ marginBottom: 10 }}>
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${Math.min(100, Math.max(4, h.probability_pct))}%`, background: c }}
+                      />
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "var(--text-muted)" }}>
+                      <span>%95 Fiyat Koridoru</span>
+                      <span>±%{h.corridor_pct}</span>
+                    </div>
+                    <div style={{ fontSize: "0.85rem", fontWeight: 700, marginTop: 3, fontVariantNumeric: "tabular-nums" }}>
+                      {h.corridor_min.toFixed(2)} — {h.corridor_max.toFixed(2)} TL
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div
+              className="card"
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 10
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "0.90rem" }}>
+                  Vade Konsensüsü: <span style={{ color: "var(--accent-primary)" }}>{data.confluence.label}</span>
+                </div>
+                <div className="kpi-sub" style={{ marginTop: 2 }}>{data.confluence.summary}</div>
+              </div>
+              <SignedMetric value={data.confluence.score} suffix="" explanation="Uyum Skoru (-1…+1)" />
+            </div>
+          </section>
+
+          <section className="card stack" data-tour-id="tech-shap">
+            <ChartCard
+              title="Model Neden Bu Kararı Verdi? (Top-8 TreeSHAP)"
+              subtitle={data.shap.summary}
+              onReset={() => setShapKey((k) => k + 1)}
+              extra={
+                <span className="pill-badge pill-neutral">
+                  Baz %{data.shap.base_prob_pct} → Tahmin %{data.shap.final_prob_pct}
+                </span>
+              }
+            >
+              <div style={{ width: "100%", height: 280 }}>
+                <ResponsiveContainer key={shapKey}>
+                  <BarChart data={data.shap.items} layout="vertical" margin={{ left: 16, right: 24, top: 6, bottom: 6 }}>
+                    <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
+                    <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => formatPct(v)} />
+                    <YAxis type="category" dataKey="label" width={155} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
+                    <ReferenceLine x={0} stroke={theme.colors.borderProminent} strokeWidth={1.5} />
+                    <Tooltip
+                      contentStyle={RECHARTS_TOOLTIP_STYLE}
+                      cursor={RECHARTS_CURSOR_STYLE}
+                      formatter={(val: number) => [`${val > 0 ? "+" : ""}${val.toFixed(2)} puan`, "Olasılık Etkisi"]}
+                    />
+                    <Bar dataKey="impact_pct" name="Olasılık Etkisi" radius={[0, 5, 5, 0]}>
+                      {data.shap.items.map((entry, i) => (
+                        <Cell key={i} fill={entry.impact_pct >= 0 ? theme.colors.bull : theme.colors.bear} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartCard>
+
+            <div className="metric-strip">
+              <div className="metric-strip-item">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span className="kpi-label">RSI (14)</span>
+                  <span className={`pill-badge ${rsiTag.cls}`}>{rsiTag.text}</span>
+                </div>
+                <strong style={{ fontSize: "1.12rem", fontVariantNumeric: "tabular-nums" }}>{ind.rsi.toFixed(1)}</strong>
+              </div>
+              <div className="metric-strip-item">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span className="kpi-label">MACD</span>
+                  <span className={`pill-badge ${ind.macd >= 0 ? "pill-bull" : "pill-bear"}`}>
+                    {ind.macd >= 0 ? "Pozitif" : "Negatif"}
+                  </span>
+                </div>
+                <strong style={{ fontSize: "1.12rem", fontVariantNumeric: "tabular-nums" }}>{ind.macd.toFixed(2)}</strong>
+              </div>
+              <div className="metric-strip-item">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span className="kpi-label">SMA 50 / SMA 200</span>
+                  <span className={`pill-badge ${data.current_price >= ind.sma_200 ? "pill-bull" : "pill-bear"}`}>
+                    {data.current_price >= ind.sma_200 ? "200G Üstü" : "200G Altı"}
+                  </span>
+                </div>
+                <strong style={{ fontSize: "1.06rem", fontVariantNumeric: "tabular-nums" }}>
+                  {ind.sma_50.toFixed(2)} / {ind.sma_200.toFixed(2)} TL
+                </strong>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeTab === "backtest" && (
         <ChartCard
-          title="Model Neden Bu Kararı Verdi? (Top-8 TreeSHAP)"
-          subtitle={data.shap.summary}
-          onReset={() => setShapKey((k) => k + 1)}
+          title="6 Aylık Strateji Kıyaslaması & PPF Alpha"
+          subtitle={`Pozisyonda kalma: %${data.backtest.exposure_pct} · Toplam ${data.backtest.trades} işlem`}
+          tourId="tech-backtest"
+          onReset={() => setBtKey((k) => k + 1)}
           extra={
-            <span className="pill-badge pill-neutral">
-              Baz %{data.shap.base_prob_pct} → Tahmin %{data.shap.final_prob_pct}
-            </span>
+            <SignedMetric
+              value={data.backtest.ppf_alpha_pct}
+              explanation={
+                data.backtest.ppf_alpha_pct >= 0
+                  ? "PPF Alpha · Para piyasası fonunun üzerinde"
+                  : "PPF Alpha · Para piyasası fonunun gerisinde"
+              }
+            />
           }
         >
-          <div style={{ width: "100%", height: 290 }}>
-            <ResponsiveContainer key={shapKey}>
-              <BarChart data={data.shap.items} layout="vertical" margin={{ left: 16, right: 24, top: 6, bottom: 6 }}>
-                <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
-                <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => formatPct(v)} />
-                <YAxis type="category" dataKey="label" width={155} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
-                <ReferenceLine x={0} stroke={theme.colors.borderProminent} strokeWidth={1.5} />
+          <div className="control-toolbar" style={{ marginBottom: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <label htmlFor="conf-slider" style={{ fontSize: "0.80rem", fontWeight: 700 }}>
+                Güven Eşiği: %{Math.round(confidence * 100)}
+              </label>
+              <input
+                id="conf-slider"
+                type="range"
+                min={0.51}
+                max={0.68}
+                step={0.01}
+                value={confidence}
+                onChange={(e) => setConfidence(Number(e.target.value))}
+              />
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.80rem", fontWeight: 600, cursor: "pointer" }}>
+              <input type="checkbox" checked={useKelly} onChange={(e) => setUseKelly(e.target.checked)} />
+              Kelly Dinamik Boyutlandırma
+            </label>
+          </div>
+
+          <div style={{ width: "100%", height: 290, marginBottom: 16 }}>
+            <ResponsiveContainer key={btKey}>
+              <LineChart data={data.backtest.curve} margin={{ top: 8, right: 14, left: 4, bottom: 4 }}>
+                <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
+                <XAxis dataKey="date" stroke={theme.colors.textMuted} tick={{ fontSize: 11 }} minTickGap={26} />
+                <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${v}`} />
+                <ReferenceLine y={0} stroke={theme.colors.borderProminent} strokeDasharray="3 3" />
                 <Tooltip
                   contentStyle={RECHARTS_TOOLTIP_STYLE}
                   cursor={RECHARTS_CURSOR_STYLE}
-                  formatter={(val: number) => [`${val > 0 ? "+" : ""}${val.toFixed(2)} puan`, "Olasılık Etkisi"]}
+                  formatter={(val: number, name: string) => [`%${val.toFixed(2)}`, name]}
                 />
-                <Bar dataKey="impact_pct" name="Olasılık Etkisi" radius={[0, 5, 5, 0]}>
-                  {data.shap.items.map((entry, i) => (
-                    <Cell key={i} fill={entry.impact_pct >= 0 ? theme.colors.bull : theme.colors.bear} />
-                  ))}
-                </Bar>
-              </BarChart>
+                <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
+                <Line type="monotone" dataKey="strategy_pct" name="Model Stratejisi" stroke={theme.colors.accentSecondary} dot={false} strokeWidth={2.4} />
+                <Line type="monotone" dataKey="buy_hold_pct" name="Al ve Tut" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
+                <Line type="monotone" dataKey="ppf_pct" name="PPF (%42/yıl)" stroke={theme.colors.accentPrimary} strokeDasharray="5 4" dot={false} strokeWidth={1.9} />
+                {useKelly && (
+                  <Line type="monotone" dataKey="kelly_pct" name="Kelly Dinamik" stroke={theme.colors.bull} strokeDasharray="2 2" dot={false} strokeWidth={2} />
+                )}
+              </LineChart>
             </ResponsiveContainer>
           </div>
-        </ChartCard>
 
-        <div className="grid-3">
-          <div className="card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="kpi-label">RSI (14)</span>
-              <span className={`pill-badge ${rsiTag.cls}`}>{rsiTag.text}</span>
-            </div>
-            <div className="kpi-value" style={{ fontSize: "1.25rem" }}>{ind.rsi.toFixed(1)}</div>
-          </div>
-          <div className="card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="kpi-label">MACD</span>
-              <span className={`pill-badge ${ind.macd >= 0 ? "pill-bull" : "pill-bear"}`}>
-                {ind.macd >= 0 ? "Pozitif" : "Negatif"}
-              </span>
-            </div>
-            <div className="kpi-value" style={{ fontSize: "1.25rem" }}>{ind.macd.toFixed(2)}</div>
-          </div>
-          <div className="card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="kpi-label">SMA 50 / SMA 200</span>
-              <span className={`pill-badge ${data.current_price >= ind.sma_200 ? "pill-bull" : "pill-bear"}`}>
-                {data.current_price >= ind.sma_200 ? "200G Üstü" : "200G Altı"}
-              </span>
-            </div>
-            <div className="kpi-value" style={{ fontSize: "1.15rem" }}>
-              {ind.sma_50.toFixed(2)} / {ind.sma_200.toFixed(2)} TL
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <ChartCard
-        title="6 Aylık Strateji Kıyaslaması & PPF Alpha"
-        subtitle={`Pozisyonda kalma: %${data.backtest.exposure_pct} · Toplam ${data.backtest.trades} işlem`}
-        tourId="tech-backtest"
-        onReset={() => setBtKey((k) => k + 1)}
-        extra={
-          <SignedMetric
-            value={data.backtest.ppf_alpha_pct}
-            explanation={
-              data.backtest.ppf_alpha_pct >= 0
-                ? "PPF Alpha · Para piyasası fonunun üzerinde"
-                : "PPF Alpha · Para piyasası fonunun gerisinde"
-            }
+          <ComparisonTable
+            rows={data.backtest.rows}
+            columns={[
+              { key: "name", label: "Strateji", render: (r) => r.name },
+              {
+                key: "ret",
+                label: "Toplam Getiri",
+                render: (r) => `%${r.total_return_pct.toFixed(2)}`,
+                numericValue: (r) => r.total_return_pct,
+                rule: { threshold: 0, higherIsBetter: true }
+              },
+              {
+                key: "cagr",
+                label: "CAGR",
+                render: (r) => `%${r.cagr_pct.toFixed(1)}`,
+                numericValue: (r) => r.cagr_pct,
+                rule: { threshold: 0, higherIsBetter: true }
+              },
+              {
+                key: "sharpe",
+                label: "Sharpe",
+                render: (r) => r.sharpe.toFixed(2),
+                numericValue: (r) => r.sharpe,
+                rule: { threshold: 0.5, higherIsBetter: true }
+              },
+              {
+                key: "mdd",
+                label: "Maks. Düşüş",
+                render: (r) => `%${r.max_drawdown_pct.toFixed(2)}`,
+                numericValue: (r) => Math.abs(r.max_drawdown_pct),
+                rule: { threshold: 15, higherIsBetter: false }
+              },
+              {
+                key: "wr",
+                label: "Kazanma Oranı",
+                render: (r) => `%${r.win_rate_pct.toFixed(1)}`,
+                numericValue: (r) => r.win_rate_pct,
+                rule: { threshold: 50, higherIsBetter: true }
+              }
+            ]}
           />
-        }
-      >
-        <div className="control-toolbar" style={{ marginBottom: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <label htmlFor="conf-slider" style={{ fontSize: "0.80rem", fontWeight: 700 }}>
-              Güven Eşiği: %{Math.round(confidence * 100)}
-            </label>
-            <input
-              id="conf-slider"
-              type="range"
-              min={0.51}
-              max={0.68}
-              step={0.01}
-              value={confidence}
-              onChange={(e) => setConfidence(Number(e.target.value))}
-            />
-          </div>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.80rem", fontWeight: 600, cursor: "pointer" }}>
-            <input type="checkbox" checked={useKelly} onChange={(e) => setUseKelly(e.target.checked)} />
-            Kelly Dinamik Boyutlandırma
-          </label>
-        </div>
-
-        <div style={{ width: "100%", height: 290, marginBottom: 14 }}>
-          <ResponsiveContainer key={btKey}>
-            <LineChart data={data.backtest.curve} margin={{ top: 8, right: 14, left: 4, bottom: 4 }}>
-              <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
-              <XAxis dataKey="date" stroke={theme.colors.textMuted} tick={{ fontSize: 11 }} minTickGap={26} />
-              <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${v}`} />
-              <ReferenceLine y={0} stroke={theme.colors.borderProminent} strokeDasharray="3 3" />
-              <Tooltip
-                contentStyle={RECHARTS_TOOLTIP_STYLE}
-                cursor={RECHARTS_CURSOR_STYLE}
-                formatter={(val: number, name: string) => [`%${val.toFixed(2)}`, name]}
-              />
-              <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
-              <Line type="monotone" dataKey="strategy_pct" name="Model Stratejisi" stroke={theme.colors.accentSecondary} dot={false} strokeWidth={2.4} />
-              <Line type="monotone" dataKey="buy_hold_pct" name="Al ve Tut" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
-              <Line type="monotone" dataKey="ppf_pct" name="PPF (%42/yıl)" stroke={theme.colors.accentPrimary} strokeDasharray="5 4" dot={false} strokeWidth={1.9} />
-              {useKelly && (
-                <Line type="monotone" dataKey="kelly_pct" name="Kelly Dinamik" stroke={theme.colors.bull} strokeDasharray="2 2" dot={false} strokeWidth={2} />
-              )}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-
-        <ComparisonTable
-          rows={data.backtest.rows}
-          columns={[
-            { key: "name", label: "Strateji", render: (r) => r.name },
-            {
-              key: "ret",
-              label: "Toplam Getiri",
-              render: (r) => `%${r.total_return_pct.toFixed(2)}`,
-              numericValue: (r) => r.total_return_pct,
-              rule: { threshold: 0, higherIsBetter: true }
-            },
-            {
-              key: "cagr",
-              label: "CAGR",
-              render: (r) => `%${r.cagr_pct.toFixed(1)}`,
-              numericValue: (r) => r.cagr_pct,
-              rule: { threshold: 0, higherIsBetter: true }
-            },
-            {
-              key: "sharpe",
-              label: "Sharpe",
-              render: (r) => r.sharpe.toFixed(2),
-              numericValue: (r) => r.sharpe,
-              rule: { threshold: 0.5, higherIsBetter: true }
-            },
-            {
-              key: "mdd",
-              label: "Maks. Düşüş",
-              render: (r) => `%${r.max_drawdown_pct.toFixed(2)}`,
-              numericValue: (r) => Math.abs(r.max_drawdown_pct),
-              rule: { threshold: 15, higherIsBetter: false }
-            },
-            {
-              key: "wr",
-              label: "Kazanma Oranı",
-              render: (r) => `%${r.win_rate_pct.toFixed(1)}`,
-              numericValue: (r) => r.win_rate_pct,
-              rule: { threshold: 50, higherIsBetter: true }
-            }
-          ]}
-        />
-      </ChartCard>
+        </ChartCard>
+      )}
     </div>
   );
 }

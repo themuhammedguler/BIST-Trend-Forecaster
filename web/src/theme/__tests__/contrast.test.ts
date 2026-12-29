@@ -23,10 +23,10 @@ function contrastRatio(fg: string, bg: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-describe("Sanzo Wada 7-Theme Engine WCAG AA Contrast", () => {
-  it("defines exactly 7 themes (5 dark + 2 light)", () => {
-    expect(SANZO_WADA_THEMES).toHaveLength(7);
-    expect(SANZO_WADA_THEMES.filter((t) => t.mode === "dark")).toHaveLength(5);
+describe("Sanzo Wada 6-Theme Engine WCAG AA Contrast", () => {
+  it("defines exactly 6 themes (4 dark + 2 light)", () => {
+    expect(SANZO_WADA_THEMES).toHaveLength(6);
+    expect(SANZO_WADA_THEMES.filter((t) => t.mode === "dark")).toHaveLength(4);
     expect(SANZO_WADA_THEMES.filter((t) => t.mode === "light")).toHaveLength(2);
   });
 

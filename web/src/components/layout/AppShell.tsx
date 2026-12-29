@@ -8,12 +8,12 @@ import {
   HelpCircle,
   Menu,
   Newspaper,
-  Search,
   ShieldAlert,
   X
 } from "lucide-react";
 import { useTheme } from "../../theme/ThemeContext";
 import type { WorkspaceId } from "../tour/tourSteps";
+import { TickerCombobox } from "./TickerCombobox";
 
 export interface TickerItem {
   code: string;
@@ -32,8 +32,6 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const QUICK_TICKERS = ["THYAO", "ASELS", "AKBNK", "TUPRS", "GARAN"];
-
 const NAV_GROUPS: Array<{
   label: string;
   items: Array<{ id: WorkspaceId; title: string; icon: React.ReactNode }>;
@@ -41,34 +39,34 @@ const NAV_GROUPS: Array<{
   {
     label: "PİYASA & SİNYAL",
     items: [
-      { id: "technical", title: "Teknik Tahmin & Grafikler", icon: <BarChart3 size={15} /> },
-      { id: "scanner", title: "BIST 100 Fırsat Radarı", icon: <Compass size={15} /> },
-      { id: "risk-desk", title: "Risk Masası & Teknik Detaylar", icon: <ShieldAlert size={15} /> }
+      { id: "technical", title: "Teknik Analiz", icon: <BarChart3 size={16} /> },
+      { id: "scanner", title: "Fırsat Radarı", icon: <Compass size={16} /> },
+      { id: "risk-desk", title: "Risk Masası", icon: <ShieldAlert size={16} /> }
     ]
   },
   {
     label: "TEMEL & KANTİTATİF",
     items: [
-      { id: "fundamental", title: "Kantitatif Karne & Rakip Analizi", icon: <BookOpen size={15} /> },
-      { id: "kap", title: "KAP Haberleri & Duygu Analizi", icon: <Newspaper size={15} /> }
+      { id: "fundamental", title: "Kantitatif Karne", icon: <BookOpen size={16} /> },
+      { id: "kap", title: "KAP & Duygu", icon: <Newspaper size={16} /> }
     ]
   },
   {
     label: "SİMÜLASYON & MLOPS",
     items: [
-      { id: "simulation", title: "Simülasyon & Strateji Merkezi", icon: <FlaskConical size={15} /> },
-      { id: "mlops", title: "Model Doğrulama & MLOps", icon: <Activity size={15} /> }
+      { id: "simulation", title: "Simülasyon", icon: <FlaskConical size={16} /> },
+      { id: "mlops", title: "Model & MLOps", icon: <Activity size={16} /> }
     ]
   }
 ];
 
 const VIEW_TITLES: Record<WorkspaceId, string> = {
-  technical: "Teknik Tahmin & Grafikler",
+  technical: "Teknik Analiz",
   scanner: "BIST 100 Fırsat Radarı",
-  "risk-desk": "Risk Masası & Teknik Detaylar",
+  "risk-desk": "Risk Masası",
   fundamental: "Kantitatif Karne & Rakip Analizi",
   kap: "KAP Haberleri & Duygu Analizi",
-  simulation: "Simülasyon & Strateji Merkezi",
+  simulation: "Simülasyon Merkezi",
   mlops: "Model Doğrulama & MLOps"
 };
 
@@ -84,23 +82,13 @@ export function AppShell({
 }: AppShellProps) {
   const { theme, themes, setThemeId } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
 
   const activeTickerObj = useMemo(
     () => tickers.find((t) => t.code === selectedTicker),
     [tickers, selectedTicker]
   );
 
-  const filteredTickers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return tickers;
-    const matches = tickers.filter(
-      (t) => t.code.toLowerCase().includes(q) || t.sector.toLowerCase().includes(q)
-    );
-    return matches.length > 0 ? matches : tickers;
-  }, [tickers, searchQuery]);
-
-  const renderSidebarContent = (onAfterSelect?: () => void) => (
+  const renderSidebarContent = (idPrefix: string, onAfterSelect?: () => void) => (
     <>
       <div className="brand-row">
         <img src="/brand/avatar.png" alt="BIST Forecaster" className="brand-avatar" />
@@ -110,81 +98,26 @@ export function AppShell({
         </div>
       </div>
 
-      <div className="sidebar-section-card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <label htmlFor="ticker-select" className="kpi-label">
-            Hisse Seçimi
-          </label>
-          <span style={{ fontSize: "0.70rem", color: "var(--text-muted)" }}>
-            {tickers.length} hisse
-          </span>
-        </div>
-
-        <div className="sidebar-search-box">
-          <Search size={14} className="sidebar-search-icon" />
-          <input
-            type="text"
-            className="sidebar-search-input"
-            placeholder="Kod veya sektör ara..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && filteredTickers.length > 0) {
-                onSelectTicker(filteredTickers[0].code);
-                onAfterSelect?.();
-              }
-            }}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="sidebar-search-clear"
-              onClick={() => setSearchQuery("")}
-              aria-label="Aramayı temizle"
-            >
-              <X size={13} />
-            </button>
-          )}
-        </div>
-
-        <select
-          id="ticker-select"
-          className="select-prominent"
+      <div className="sidebar-block">
+        <label htmlFor={`${idPrefix}-ticker-combobox`} className="kpi-label">
+          Hisse Seçimi
+        </label>
+        <TickerCombobox
+          id={`${idPrefix}-ticker-combobox`}
+          tickers={tickers}
           value={selectedTicker}
-          onChange={(e) => {
-            onSelectTicker(e.target.value);
+          onSelect={(code) => {
+            onSelectTicker(code);
             onAfterSelect?.();
           }}
-        >
-          {filteredTickers.map((t) => (
-            <option key={t.code} value={t.code}>
-              {t.code} · {t.sector}
-            </option>
-          ))}
-        </select>
-
-        <div className="quick-ticker-chips">
-          {QUICK_TICKERS.map((sym) => (
-            <button
-              key={sym}
-              type="button"
-              className={`quick-chip ${selectedTicker === sym ? "active" : ""}`}
-              onClick={() => {
-                onSelectTicker(sym);
-                onAfterSelect?.();
-              }}
-            >
-              {sym}
-            </button>
-          ))}
-        </div>
+        />
       </div>
 
-      <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <nav className="sidebar-nav" aria-label="Ana menü">
         {NAV_GROUPS.map((grp) => (
           <div key={grp.label}>
             <div className="nav-group-label">{grp.label}</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               {grp.items.map((item) => (
                 <button
                   key={item.id}
@@ -195,7 +128,7 @@ export function AppShell({
                     onAfterSelect?.();
                   }}
                 >
-                  <span className="nav-icon-wrap">{item.icon}</span>
+                  <span className="nav-icon">{item.icon}</span>
                   <span>{item.title}</span>
                 </button>
               ))}
@@ -204,9 +137,9 @@ export function AppShell({
         ))}
       </nav>
 
-      <div className="theme-picker-card">
+      <div className="sidebar-footer">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <label htmlFor="theme-select" className="kpi-label">
+          <label htmlFor={`${idPrefix}-theme-select`} className="kpi-label">
             Tema Seçimi
           </label>
           <div className="swatch-row">
@@ -216,7 +149,7 @@ export function AppShell({
           </div>
         </div>
         <select
-          id="theme-select"
+          id={`${idPrefix}-theme-select`}
           className="select-prominent"
           value={theme.id}
           onChange={(e) => setThemeId(e.target.value as typeof theme.id)}
@@ -233,30 +166,32 @@ export function AppShell({
 
   return (
     <div className="app-layout">
-      <aside className="sidebar">{renderSidebarContent()}</aside>
+      <aside className="sidebar">{renderSidebarContent("desktop")}</aside>
 
       <main className="main-area">
-        <header className="topbar">
-          <h1>{VIEW_TITLES[activeView]}</h1>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span className="pill-badge pill-neutral">
-              <strong>{selectedTicker}</strong>
-              {activeTickerObj?.sector && (
-                <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>
-                  · {activeTickerObj.sector}
-                </span>
+        <div className="main-inner">
+          <header className="topbar">
+            <h1>{VIEW_TITLES[activeView]}</h1>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span className="pill-badge pill-neutral">
+                <strong>{selectedTicker}</strong>
+                {activeTickerObj?.sector && (
+                  <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>
+                    · {activeTickerObj.sector}
+                  </span>
+                )}
+              </span>
+              {tourStepCount > 0 && (
+                <button type="button" className="btn btn-compact" onClick={onStartTour}>
+                  <HelpCircle size={14} />
+                  <span>İpucu (1/{tourStepCount})</span>
+                </button>
               )}
-            </span>
-            {tourStepCount > 0 && (
-              <button type="button" className="btn btn-primary" onClick={onStartTour}>
-                <HelpCircle size={15} />
-                <span>İpucu (1/{tourStepCount})</span>
-              </button>
-            )}
-          </div>
-        </header>
+            </div>
+          </header>
 
-        {children}
+          {children}
+        </div>
       </main>
 
       <nav className="mobile-bottom-nav" aria-label="Mobil navigasyon">
@@ -311,7 +246,7 @@ export function AppShell({
                 <X size={16} />
               </button>
             </div>
-            {renderSidebarContent(() => setDrawerOpen(false))}
+            {renderSidebarContent("mobile", () => setDrawerOpen(false))}
           </div>
         </div>
       )}

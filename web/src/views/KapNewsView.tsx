@@ -12,12 +12,36 @@ interface KapPayload {
   disclosures: Array<{ date: string; category: string; badge: string; title: string }>;
 }
 
+function classifyBadge(raw: string): { label: string; cls: string } {
+  const lower = raw.toLowerCase();
+  if (lower.includes("pozitif") || raw.includes("🟢")) {
+    return { label: "Pozitif", cls: "pill-bull" };
+  }
+  if (lower.includes("negatif") || raw.includes("🔴")) {
+    return { label: "Negatif", cls: "pill-bear" };
+  }
+  const clean = raw.replace(/[🟢🔴🟡⚪]/g, "").trim();
+  return { label: clean || "Nötr", cls: "pill-neutral" };
+}
+
 export function KapNewsView({ ticker }: { ticker: string }) {
   const [data, setData] = useState<KapPayload | null>(null);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"ALL" | "POS" | "NEU" | "NEG">("ALL");
 
   useEffect(() => {
-    apiGet<KapPayload>(`/api/v1/ticker/${ticker}/kap`).then(setData);
+    let active = true;
+    setLoading(true);
+    apiGet<KapPayload>(`/api/v1/ticker/${ticker}/kap`)
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [ticker]);
 
   const filteredDisclosures = useMemo(() => {
@@ -31,7 +55,7 @@ export function KapNewsView({ ticker }: { ticker: string }) {
     });
   }, [data, filter]);
 
-  if (!data) return <div className="card">KAP bildirimleri analiz ediliyor...</div>;
+  if (!data) return <div className="card kpi-sub">KAP bildirimleri analiz ediliyor...</div>;
 
   const providerLabel =
     data.provider === "gemini"
@@ -43,7 +67,7 @@ export function KapNewsView({ ticker }: { ticker: string }) {
   const meterPct = Math.min(100, Math.max(0, ((data.impact_score + 1) / 2) * 100));
 
   return (
-    <div className="stack">
+    <div className={`stack ${loading ? "loading-dim" : ""}`}>
       <section className="grid-3" data-tour-id="kap-summary">
         <div className="card">
           <div className="kpi-label">KAP ETKİ ROZETİ</div>
@@ -85,9 +109,9 @@ export function KapNewsView({ ticker }: { ticker: string }) {
       {(data.summary || data.bullets.length > 0) && (
         <section className="card stack" style={{ gap: 8 }}>
           <h3 className="card-title">Temel Değerlendirme & Öne Çıkanlar</h3>
-          {data.summary && <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)", lineHeight: 1.55 }}>{data.summary}</div>}
+          {data.summary && <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>{data.summary}</div>}
           {data.bullets.length > 0 && (
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.84rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.84rem", color: "var(--text-secondary)", lineHeight: 1.65 }}>
               {data.bullets.map((b, i) => (
                 <li key={i}>{b}</li>
               ))}
@@ -122,18 +146,23 @@ export function KapNewsView({ ticker }: { ticker: string }) {
               <thead>
                 <tr>
                   <th>Tarih</th>
-                  <th>Kategori</th>
+                  <th>Etki</th>
                   <th>Başlık</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredDisclosures.map((d, i) => (
-                  <tr key={i}>
-                    <td>{d.date}</td>
-                    <td>{d.badge || d.category}</td>
-                    <td style={{ whiteSpace: "normal" }}>{d.title}</td>
-                  </tr>
-                ))}
+                {filteredDisclosures.map((d, i) => {
+                  const tag = classifyBadge(d.badge || d.category);
+                  return (
+                    <tr key={i}>
+                      <td>{d.date}</td>
+                      <td>
+                        <span className={`pill-badge ${tag.cls}`}>{tag.label}</span>
+                      </td>
+                      <td style={{ whiteSpace: "normal" }}>{d.title}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

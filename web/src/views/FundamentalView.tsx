@@ -64,16 +64,40 @@ export function FundamentalView({
   const [peer, setPeer] = useState(ticker === "AKBNK" ? "GARAN" : "AKBNK");
   const [growthRate, setGrowthRate] = useState(15);
   const [discountRate, setDiscountRate] = useState(24);
+  const [debouncedDcf, setDebouncedDcf] = useState({ g: 15, d: 24 });
   const [peerChartKey, setPeerChartKey] = useState(0);
   const [data, setData] = useState<FundamentalPayload | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiGet<FundamentalPayload>(
-      `/api/v1/ticker/${ticker}/fundamental?peer=${peer}&growth_rate=${growthRate}&discount_rate=${discountRate}`
-    ).then(setData);
-  }, [ticker, peer, growthRate, discountRate]);
+    if (peer === ticker) {
+      setPeer(ticker === "AKBNK" ? "GARAN" : "AKBNK");
+    }
+  }, [ticker, peer]);
 
-  if (!data) return <div className="card">Kantitatif karne yükleniyor...</div>;
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedDcf({ g: growthRate, d: discountRate }), 250);
+    return () => window.clearTimeout(timer);
+  }, [growthRate, discountRate]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    apiGet<FundamentalPayload>(
+      `/api/v1/ticker/${ticker}/fundamental?peer=${peer}&growth_rate=${debouncedDcf.g}&discount_rate=${debouncedDcf.d}`
+    )
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ticker, peer, debouncedDcf]);
+
+  if (!data) return <div className="card kpi-sub">Kantitatif karne yükleniyor...</div>;
 
   const { dupont, altman_z, dcf_valuation, dividend_safety } = data.quant;
   const compA = data.peer_comparison.company_a;
@@ -89,7 +113,7 @@ export function FundamentalView({
     altman_z.z_score >= 2.9 ? "pill-bull" : altman_z.z_score >= 1.8 ? "pill-warn" : "pill-bear";
 
   return (
-    <div className="stack">
+    <div className={`stack ${loading ? "loading-dim" : ""}`}>
       <div className="tabs-bar">
         <button type="button" className={`tab-btn ${activeTab === "quant" ? "active" : ""}`} onClick={() => onChangeTab("quant")}>
           Kantitatif Karne & Bilanço
@@ -117,7 +141,7 @@ export function FundamentalView({
             </div>
             <div className="card">
               <div className="kpi-label">DCF ADİL DEĞER</div>
-              <div className="kpi-value" style={{ fontSize: "1.3rem", color: "var(--accent-primary)" }}>
+              <div className="kpi-value" style={{ fontSize: "1.28rem", color: "var(--accent-primary)" }}>
                 {Math.round(dcf_valuation.estimated_fair_value_million_tl).toLocaleString("tr-TR")} M TL
               </div>
               <div className="kpi-sub">Büyüme %{growthRate} · İskonto %{discountRate}</div>
@@ -132,7 +156,7 @@ export function FundamentalView({
           <section className="grid-2">
             <div className="card stack" style={{ gap: 10 }}>
               <h3 className="card-title">DuPont 3-Aşamalı Kârlılık Ayrıştırması</h3>
-              <div style={{ fontSize: "0.84rem", display: "grid", gap: 8 }}>
+              <div style={{ fontSize: "0.84rem", display: "grid", gap: 10 }}>
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
                     <span>Net Kâr Marjı</span>
@@ -190,17 +214,29 @@ export function FundamentalView({
           </section>
 
           {data.report && (
-            <section className="card stack" style={{ gap: 10 }}>
-              <div className="card-header">
+            <section className="card stack" style={{ gap: 12 }}>
+              <div className="card-header" style={{ marginBottom: 0 }}>
                 <h3 className="card-title">Bilanço & Temel Görünüm Özeti</h3>
                 <span className="pill-badge pill-neutral">{data.report.badge}</span>
               </div>
-              <div className="kpi-sub" style={{ fontSize: "0.85rem", lineHeight: 1.5 }}>{data.report.summary}</div>
-              <div className="grid-4">
-                <div className="card"><div className="kpi-label">F/K</div><div className="kpi-value" style={{ fontSize: "1.15rem" }}>{data.report.pe_ratio?.toFixed(2) ?? "—"}</div></div>
-                <div className="card"><div className="kpi-label">PD/DD</div><div className="kpi-value" style={{ fontSize: "1.15rem" }}>{data.report.pb_ratio?.toFixed(2) ?? "—"}</div></div>
-                <div className="card"><div className="kpi-label">MARJ TRENDİ</div><div className="kpi-value" style={{ fontSize: "1.05rem" }}>{data.report.net_profit_margin_trend}</div></div>
-                <div className="card"><div className="kpi-label">BORÇLULUK</div><div className="kpi-value" style={{ fontSize: "1.05rem" }}>{data.report.debt_to_equity}</div></div>
+              <div className="kpi-sub" style={{ fontSize: "0.85rem", lineHeight: 1.55 }}>{data.report.summary}</div>
+              <div className="metric-strip">
+                <div className="metric-strip-item">
+                  <span className="kpi-label">F/K</span>
+                  <strong style={{ fontSize: "1.12rem", fontVariantNumeric: "tabular-nums" }}>{data.report.pe_ratio?.toFixed(2) ?? "—"}</strong>
+                </div>
+                <div className="metric-strip-item">
+                  <span className="kpi-label">PD/DD</span>
+                  <strong style={{ fontSize: "1.12rem", fontVariantNumeric: "tabular-nums" }}>{data.report.pb_ratio?.toFixed(2) ?? "—"}</strong>
+                </div>
+                <div className="metric-strip-item">
+                  <span className="kpi-label">MARJ TRENDİ</span>
+                  <strong style={{ fontSize: "1.02rem" }}>{data.report.net_profit_margin_trend}</strong>
+                </div>
+                <div className="metric-strip-item">
+                  <span className="kpi-label">BORÇLULUK</span>
+                  <strong style={{ fontSize: "1.02rem" }}>{data.report.debt_to_equity}</strong>
+                </div>
               </div>
             </section>
           )}
@@ -209,7 +245,7 @@ export function FundamentalView({
 
       {activeTab === "peer" && (
         <div className="stack" data-tour-id="fund-peer">
-          <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "end", flexWrap: "wrap", gap: 12 }}>
+          <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "end", flexWrap: "wrap", gap: 14 }}>
             <div style={{ minWidth: 260, flex: "0 1 340px" }}>
               <label className="kpi-label">KIYASLANACAK RAKİP HİSSE</label>
               <select className="select-prominent" value={peer} onChange={(e) => setPeer(e.target.value)}>

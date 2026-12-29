@@ -138,23 +138,41 @@ export function SimulationHubView({
   };
 
   useEffect(() => {
-    apiPost<PaperPayload>("/api/v1/simulation/paper-trading", {
-      ticker,
-      initial_capital: capital,
-      threshold: paperThr,
-      cost_pct: 0.1,
-      months,
-      ppf_annual_rate: ppfRate
-    }).then(setPaperData);
+    let active = true;
+    const timer = window.setTimeout(() => {
+      apiPost<PaperPayload>("/api/v1/simulation/paper-trading", {
+        ticker,
+        initial_capital: capital,
+        threshold: paperThr,
+        cost_pct: 0.1,
+        months,
+        ppf_annual_rate: ppfRate
+      }).then((res) => {
+        if (active) setPaperData(res);
+      });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [ticker, capital, paperThr, months, ppfRate]);
 
   useEffect(() => {
-    apiPost<MacroPayload>("/api/v1/simulation/macro-shock", {
-      ticker,
-      usd_change_pct: usdShock,
-      rate_change_bps: rateShock,
-      oil_change_pct: oilShock
-    }).then(setMacroData);
+    let active = true;
+    const timer = window.setTimeout(() => {
+      apiPost<MacroPayload>("/api/v1/simulation/macro-shock", {
+        ticker,
+        usd_change_pct: usdShock,
+        rate_change_bps: rateShock,
+        oil_change_pct: oilShock
+      }).then((res) => {
+        if (active) setMacroData(res);
+      });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [ticker, usdShock, rateShock, oilShock]);
 
   const runWalkForward = useCallback(() => {
@@ -441,12 +459,22 @@ export function SimulationHubView({
                 >
                   <div style={{ width: "100%", height: 250 }}>
                     <ResponsiveContainer key={calKey}>
-                      <LineChart data={wfData.calibration.curve}>
+                      <LineChart
+                        data={wfData.calibration.curve.map((pt) => ({
+                          ...pt,
+                          ideal_rate: pt.mean_predicted
+                        }))}
+                      >
                         <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
                         <XAxis dataKey="mean_predicted" stroke={theme.colors.textMuted} tickFormatter={(v) => `%${(v * 100).toFixed(0)}`} />
                         <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${(v * 100).toFixed(0)}`} />
-                        <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
+                        <Tooltip
+                          contentStyle={RECHARTS_TOOLTIP_STYLE}
+                          cursor={RECHARTS_CURSOR_STYLE}
+                          formatter={(val: number, name: string) => [`%${(val * 100).toFixed(1)}`, name]}
+                        />
                         <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
+                        <Line type="monotone" dataKey="ideal_rate" name="İdeal Kalibrasyon" stroke={theme.colors.textMuted} strokeDasharray="4 4" dot={false} strokeWidth={1.6} />
                         <Line type="monotone" dataKey="observed_rate" name="Gerçekleşen Oran" stroke={theme.colors.accentPrimary} strokeWidth={2.4} />
                       </LineChart>
                     </ResponsiveContainer>

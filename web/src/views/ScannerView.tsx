@@ -51,14 +51,20 @@ interface ScannerPayload {
   kelly: Array<Record<string, unknown>>;
 }
 
-type RadarTab = "leaderboard" | "sectors" | "portfolio" | "watchlist";
 type SortField = "prob_pct" | "change_pct" | "price" | "ticker";
 
-export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) => void }) {
+export function ScannerView({
+  onOpenTicker,
+  activeTab,
+  onChangeTab
+}: {
+  onOpenTicker: (ticker: string) => void;
+  activeTab: string;
+  onChangeTab: (tab: string) => void;
+}) {
   const { theme } = useTheme();
   const [data, setData] = useState<ScannerPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [subTab, setSubTab] = useState<RadarTab>("leaderboard");
   const [sector, setSector] = useState("ALL");
   const [signal, setSignal] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -122,17 +128,16 @@ export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) =
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `BIST100_Firsat_Radari.csv`;
+    a.download = "BIST100_Firsat_Radari.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  if (loading && !data) return <div className="card">BIST 100 hisseleri taranıyor...</div>;
+  if (loading && !data) return <div className="card kpi-sub">BIST 100 hisseleri taranıyor...</div>;
   if (!data) return null;
 
   const bullCount = filtered.filter((r) => r.signal === "Yükseliş").length;
   const bearCount = filtered.filter((r) => r.signal === "Düşüş").length;
-  const avgProb = filtered.length > 0 ? filtered.reduce((s, r) => s + r.prob_pct, 0) / filtered.length : 50;
   const topRow = filtered[0] ?? data.rows[0];
   const topSector = data.sectors[0];
   const watchRows = data.rows.filter((r) => watchlist.includes(r.ticker));
@@ -151,88 +156,52 @@ export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) =
   }));
 
   return (
-    <div className="stack">
-      <section className="grid-4">
+    <div className={`stack ${loading ? "loading-dim" : ""}`}>
+      <section className="grid-3">
         <div className="card">
           <div className="kpi-label">PİYASA GENİŞLİĞİ</div>
-          <div className="kpi-value" style={{ fontSize: "1.28rem" }}>
-            <span style={{ color: "var(--bull)" }}>{bullCount} Alım</span> /{" "}
+          <div className="kpi-value" style={{ fontSize: "1.26rem" }}>
+            <span style={{ color: "var(--bull)" }}>{bullCount} Alım</span> ·{" "}
             <span style={{ color: "var(--bear)" }}>{bearCount} Risk</span>
           </div>
           <div className="kpi-sub">Toplam {filtered.length} hisse listeleniyor</div>
         </div>
         <div className="card">
-          <div className="kpi-label">ORTALAMA MODEL GÜVENİ</div>
-          <div className="kpi-value" style={{ color: "var(--accent-secondary)" }}>%{avgProb.toFixed(1)}</div>
-          <div className="kpi-sub">Filtrelenen hisseler ortalaması</div>
-        </div>
-        <div className="card">
           <div className="kpi-label">EN GÜÇLÜ SİNYAL</div>
-          <div className="kpi-value" style={{ fontSize: "1.28rem", color: "var(--accent-primary)" }}>
+          <div className="kpi-value" style={{ fontSize: "1.26rem", color: "var(--accent-primary)" }}>
             {topRow ? `${topRow.ticker} (%${topRow.prob_pct.toFixed(1)})` : "—"}
           </div>
           <div className="kpi-sub">{topRow ? `${topRow.sector} · ${topRow.price.toFixed(2)} TL` : ""}</div>
         </div>
         <div className="card">
           <div className="kpi-label">LİDER SEKTÖR</div>
-          <div className="kpi-value" style={{ fontSize: "1.12rem" }}>{topSector?.sector ?? "—"}</div>
+          <div className="kpi-value" style={{ fontSize: "1.14rem" }}>{topSector?.sector ?? "—"}</div>
           <div className="kpi-sub">Sektör ortalaması: %{topSector?.avg_prob_pct.toFixed(1) ?? "—"}</div>
         </div>
       </section>
 
-      {(data.pulse.gainers.length > 0 || data.pulse.losers.length > 0) && (
-        <section className="grid-2" data-tour-id="scan-pulse">
-          <div className="card">
-            <h3 className="card-title" style={{ marginBottom: 8, color: "var(--bull)" }}>Günün Liderleri</h3>
-            <div className="stack" style={{ gap: 6 }}>
-              {data.pulse.gainers.map((g) => (
-                <div
-                  key={g.ticker}
-                  onClick={() => onOpenTicker(g.ticker)}
-                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", padding: "3px 4px", borderRadius: 6 }}
-                >
-                  <strong>{g.ticker}</strong>
-                  <SignedMetric value={g.change_pct} explanation={`${g.price.toFixed(2)} TL`} />
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="card">
-            <h3 className="card-title" style={{ marginBottom: 8, color: "var(--bear)" }}>En Çok Gerileyenler</h3>
-            <div className="stack" style={{ gap: 6 }}>
-              {data.pulse.losers.map((l) => (
-                <div
-                  key={l.ticker}
-                  onClick={() => onOpenTicker(l.ticker)}
-                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", padding: "3px 4px", borderRadius: 6 }}
-                >
-                  <strong>{l.ticker}</strong>
-                  <SignedMetric value={l.change_pct} explanation={`${l.price.toFixed(2)} TL`} />
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
       <div className="tabs-bar">
-        <button type="button" className={`tab-btn ${subTab === "leaderboard" ? "active" : ""}`} onClick={() => setSubTab("leaderboard")}>
-          Liderlik & Fırsatlar
+        <button type="button" className={`tab-btn ${activeTab === "table" ? "active" : ""}`} onClick={() => onChangeTab("table")}>
+          BIST 100 Tablosu
         </button>
-        <button type="button" className={`tab-btn ${subTab === "sectors" ? "active" : ""}`} onClick={() => setSubTab("sectors")}>
+        <button type="button" className={`tab-btn ${activeTab === "highlights" ? "active" : ""}`} onClick={() => onChangeTab("highlights")}>
+          Günün Öne Çıkanları
+        </button>
+        <button type="button" className={`tab-btn ${activeTab === "sectors" ? "active" : ""}`} onClick={() => onChangeTab("sectors")}>
           Sektörel Görünüm
         </button>
-        <button type="button" className={`tab-btn ${subTab === "portfolio" ? "active" : ""}`} onClick={() => setSubTab("portfolio")}>
-          Portföy Dağılımı (Markowitz)
-        </button>
-        <button type="button" className={`tab-btn ${subTab === "watchlist" ? "active" : ""}`} onClick={() => setSubTab("watchlist")}>
-          İzleme Sepetim ({watchlist.length})
+        <button type="button" className={`tab-btn ${activeTab === "portfolio" ? "active" : ""}`} onClick={() => onChangeTab("portfolio")}>
+          Portföy & İzleme ({watchlist.length})
         </button>
       </div>
 
-      {subTab === "leaderboard" && (
+      {activeTab === "table" && (
         <div className="stack">
-          <section className="card" data-tour-id="scan-filters" style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr auto auto", gap: 10, alignItems: "end" }}>
+          <section
+            className="card"
+            data-tour-id="scan-filters"
+            style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr auto auto", gap: 10, alignItems: "end" }}
+          >
             <div>
               <label className="kpi-label">HİSSE ARA</label>
               <input
@@ -273,9 +242,114 @@ export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) =
             </button>
           </section>
 
+          <section className="card" data-tour-id="scan-table">
+            <div className="card-header">
+              <h3 className="card-title">BIST 100 Liderlik Tablosu ({filtered.length} hisse)</h3>
+              <div className="seg-group">
+                {(
+                  [
+                    ["prob_pct", "Olasılık"],
+                    ["change_pct", "Değişim"],
+                    ["price", "Fiyat"],
+                    ["ticker", "A-Z"]
+                  ] as Array<[SortField, string]>
+                ).map(([f, lbl]) => (
+                  <button key={f} type="button" className={`seg-btn ${sortBy === f ? "active" : ""}`} onClick={() => setSortBy(f)}>
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="data-table-wrap table-scroll-tall">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 34 }} />
+                    <th>Hisse</th>
+                    <th>Sektör</th>
+                    <th>Fiyat</th>
+                    <th>Değişim</th>
+                    <th>Olasılık</th>
+                    <th>Sinyal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((r) => {
+                    const watched = watchlist.includes(r.ticker);
+                    const pill =
+                      r.signal === "Yükseliş" ? "pill-bull" : r.signal === "Düşüş" ? "pill-bear" : "pill-warn";
+                    return (
+                      <tr key={r.ticker} style={{ cursor: "pointer" }} onClick={() => onOpenTicker(r.ticker)}>
+                        <td
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleWatch(r.ticker);
+                          }}
+                        >
+                          <Star
+                            size={15}
+                            fill={watched ? theme.colors.accentPrimary : "none"}
+                            color={watched ? theme.colors.accentPrimary : theme.colors.textMuted}
+                          />
+                        </td>
+                        <td><strong>{r.ticker}</strong></td>
+                        <td style={{ color: "var(--text-secondary)" }}>{r.sector}</td>
+                        <td>{r.price.toFixed(2)} TL</td>
+                        <td style={{ color: r.change_pct >= 0 ? "var(--bull)" : "var(--bear)", fontWeight: 700 }}>
+                          {r.change_pct >= 0 ? "+" : ""}{r.change_pct.toFixed(2)}%
+                        </td>
+                        <td style={{ fontWeight: 700 }}>%{r.prob_pct.toFixed(1)}</td>
+                        <td><span className={`pill-badge ${pill}`}>{r.signal}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeTab === "highlights" && (
+        <div className="stack">
+          {(data.pulse.gainers.length > 0 || data.pulse.losers.length > 0) && (
+            <section className="grid-2" data-tour-id="scan-pulse">
+              <div className="card">
+                <h3 className="card-title" style={{ marginBottom: 10, color: "var(--bull)" }}>Günün Liderleri</h3>
+                <div className="stack" style={{ gap: 8 }}>
+                  {data.pulse.gainers.map((g) => (
+                    <div
+                      key={g.ticker}
+                      onClick={() => onOpenTicker(g.ticker)}
+                      style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", padding: "3px 4px", borderRadius: 6 }}
+                    >
+                      <strong>{g.ticker}</strong>
+                      <SignedMetric value={g.change_pct} explanation={`${g.price.toFixed(2)} TL`} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="card">
+                <h3 className="card-title" style={{ marginBottom: 10, color: "var(--bear)" }}>En Çok Gerileyenler</h3>
+                <div className="stack" style={{ gap: 8 }}>
+                  {data.pulse.losers.map((l) => (
+                    <div
+                      key={l.ticker}
+                      onClick={() => onOpenTicker(l.ticker)}
+                      style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", padding: "3px 4px", borderRadius: 6 }}
+                    >
+                      <strong>{l.ticker}</strong>
+                      <SignedMetric value={l.change_pct} explanation={`${l.price.toFixed(2)} TL`} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
           <section className="grid-2" data-tour-id="scan-top">
             <div className="card">
-              <h3 className="card-title" style={{ marginBottom: 8, color: "var(--bull)" }}>En Yüksek Yükseliş Potansiyeli (Top 5)</h3>
+              <h3 className="card-title" style={{ marginBottom: 10, color: "var(--bull)" }}>En Yüksek Yükseliş Potansiyeli (Top 5)</h3>
               <div className="data-table-wrap">
                 <table className="data-table">
                   <thead>
@@ -301,7 +375,7 @@ export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) =
             </div>
 
             <div className="card">
-              <h3 className="card-title" style={{ marginBottom: 8, color: "var(--bear)" }}>Düşüş Riski En Yüksek (Top 5)</h3>
+              <h3 className="card-title" style={{ marginBottom: 10, color: "var(--bear)" }}>Düşüş Riski En Yüksek (Top 5)</h3>
               <div className="data-table-wrap">
                 <table className="data-table">
                   <thead>
@@ -326,88 +400,12 @@ export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) =
               </div>
             </div>
           </section>
-
-          <section className="card" data-tour-id="scan-table">
-            <div className="card-header">
-              <h3 className="card-title">BIST 100 Liderlik Tablosu ({filtered.length} hisse)</h3>
-              <div className="seg-group">
-                {(
-                  [
-                    ["prob_pct", "Olasılık"],
-                    ["change_pct", "Değişim"],
-                    ["price", "Fiyat"],
-                    ["ticker", "A-Z"]
-                  ] as Array<[SortField, string]>
-                ).map(([f, lbl]) => (
-                  <button key={f} type="button" className={`seg-btn ${sortBy === f ? "active" : ""}`} onClick={() => setSortBy(f)}>
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="data-table-wrap table-scroll-tall">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 34 }}></th>
-                    <th>Hisse</th>
-                    <th>Sektör</th>
-                    <th>Son Fiyat</th>
-                    <th>Günlük Değişim</th>
-                    <th>Yükseliş Olasılığı</th>
-                    <th>Sinyal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((r) => {
-                    const isWatched = watchlist.includes(r.ticker);
-                    const sigCls = r.signal === "Yükseliş" ? "pill-bull" : r.signal === "Düşüş" ? "pill-bear" : "pill-warn";
-                    return (
-                      <tr key={r.ticker} style={{ cursor: "pointer" }} onClick={() => onOpenTicker(r.ticker)}>
-                        <td
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleWatch(r.ticker);
-                          }}
-                        >
-                          <Star
-                            size={15}
-                            fill={isWatched ? theme.colors.accentPrimary : "none"}
-                            color={isWatched ? theme.colors.accentPrimary : theme.colors.textMuted}
-                          />
-                        </td>
-                        <td><strong>{r.ticker}</strong></td>
-                        <td>{r.sector}</td>
-                        <td>{r.price.toFixed(2)} TL</td>
-                        <td><SignedMetric value={r.change_pct} /></td>
-                        <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 110 }}>
-                            <strong>%{r.prob_pct.toFixed(1)}</strong>
-                            <div className="progress-track" style={{ height: 5 }}>
-                              <div
-                                className="progress-fill"
-                                style={{
-                                  width: `${Math.min(100, Math.max(5, r.prob_pct))}%`,
-                                  background: r.signal === "Yükseliş" ? "var(--bull)" : r.signal === "Düşüş" ? "var(--bear)" : "var(--warn)"
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </td>
-                        <td><span className={`pill-badge ${sigCls}`}>{r.signal}</span></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
         </div>
       )}
 
-      {subTab === "sectors" && (
+      {activeTab === "sectors" && (
         <ChartCard
-          title="BIST 100 Sektörel Güç Sıralaması"
+          title="Sektörel Performans & Model Güveni"
           onReset={() => setSectorKey((k) => k + 1)}
           extra={
             <div className="seg-group">
@@ -416,31 +414,31 @@ export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) =
                 className={`seg-btn ${sectorMetric === "avg_prob_pct" ? "active" : ""}`}
                 onClick={() => setSectorMetric("avg_prob_pct")}
               >
-                Model Olasılığı (%)
+                Ort. Olasılık
               </button>
               <button
                 type="button"
                 className={`seg-btn ${sectorMetric === "avg_change_pct" ? "active" : ""}`}
                 onClick={() => setSectorMetric("avg_change_pct")}
               >
-                Günlük Değişim (%)
+                Günlük Değişim
               </button>
             </div>
           }
         >
-          <div style={{ width: "100%", height: Math.max(360, data.sectors.length * 26) }}>
+          <div style={{ width: "100%", height: Math.max(320, data.sectors.length * 32) }}>
             <ResponsiveContainer key={sectorKey}>
-              <BarChart data={data.sectors} layout="vertical" margin={{ left: 20, right: 24 }}>
+              <BarChart data={data.sectors} layout="vertical" margin={{ left: 24, right: 24 }}>
                 <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
                 <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => `%${v}`} />
-                <YAxis type="category" dataKey="sector" width={165} stroke={theme.colors.textSecondary} tick={{ fontSize: 11 }} />
-                <ReferenceLine x={sectorMetric === "avg_prob_pct" ? 50 : 0} stroke={theme.colors.borderProminent} />
-                <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
-                <Bar dataKey={sectorMetric} name={sectorMetric === "avg_prob_pct" ? "Ort. Olasılık (%)" : "Ort. Değişim (%)"} radius={[0, 4, 4, 0]}>
-                  {data.sectors.map((s, i) => {
+                <YAxis type="category" dataKey="sector" width={165} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
+                {sectorMetric === "avg_change_pct" && <ReferenceLine x={0} stroke={theme.colors.borderProminent} />}
+                <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} formatter={(v: number) => [`%${v.toFixed(2)}`, sectorMetric === "avg_prob_pct" ? "Ort. Olasılık" : "Ort. Değişim"]} />
+                <Bar dataKey={sectorMetric} radius={[0, 4, 4, 0]}>
+                  {data.sectors.map((s, idx) => {
                     const val = s[sectorMetric];
-                    const threshold = sectorMetric === "avg_prob_pct" ? 50 : 0;
-                    return <Cell key={i} fill={val >= threshold ? theme.colors.bull : theme.colors.bear} />;
+                    const pos = sectorMetric === "avg_prob_pct" ? val >= 50 : val >= 0;
+                    return <Cell key={idx} fill={pos ? theme.colors.bull : theme.colors.bear} />;
                   })}
                 </Bar>
               </BarChart>
@@ -449,34 +447,23 @@ export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) =
         </ChartCard>
       )}
 
-      {subTab === "portfolio" && (
+      {activeTab === "portfolio" && (
         <div className="stack">
-          <div className="grid-3">
-            <div className="card">
-              <div className="kpi-label">BEKLENEN YILLIK GETİRİ</div>
-              <div className="kpi-value" style={{ color: "var(--bull)" }}>%{data.markowitz.expected_annual_return_pct.toFixed(1)}</div>
-            </div>
-            <div className="card">
-              <div className="kpi-label">YILLIK VOLATİLİTE</div>
-              <div className="kpi-value" style={{ color: "var(--warn)" }}>%{data.markowitz.annual_volatility_pct.toFixed(1)}</div>
-            </div>
-            <div className="card">
-              <div className="kpi-label">SHARPE ORANI</div>
-              <div className="kpi-value" style={{ color: "var(--accent-primary)" }}>{data.markowitz.sharpe_ratio.toFixed(2)}</div>
-            </div>
-          </div>
-
-          <ChartCard title="Markowitz Maksimum Sharpe Sermaye Dağılımı" onReset={() => setPortKey((k) => k + 1)}>
-            {mptChartData.length === 0 ? (
-              <div className="kpi-sub">Yeterli yükseliş sinyali veren hisse bulunamadı.</div>
-            ) : (
-              <div className="grid-2" style={{ alignItems: "center" }}>
+          <div className="grid-2">
+            <ChartCard
+              title="Markowitz Maksimum Sharpe Portföyü"
+              subtitle={`Beklenen Yıllık Getiri: %${data.markowitz.expected_annual_return_pct} · Oynaklık: %${data.markowitz.annual_volatility_pct} · Sharpe: ${data.markowitz.sharpe_ratio}`}
+              onReset={() => setPortKey((k) => k + 1)}
+            >
+              {mptChartData.length === 0 ? (
+                <div className="kpi-sub">Optimizasyon için yeterli yükseliş adayı bulunamadı.</div>
+              ) : (
                 <div style={{ width: "100%", height: 260 }}>
                   <ResponsiveContainer key={portKey}>
                     <PieChart>
-                      <Pie data={mptChartData} dataKey="weight" nameKey="name" innerRadius={58} outerRadius={96} paddingAngle={3}>
-                        {mptChartData.map((_, idx) => (
-                          <Cell key={idx} fill={pieColors[idx % pieColors.length]} />
+                      <Pie data={mptChartData} dataKey="weight" nameKey="name" innerRadius={58} outerRadius={92} paddingAngle={2}>
+                        {mptChartData.map((_, i) => (
+                          <Cell key={i} fill={pieColors[i % pieColors.length]} />
                         ))}
                       </Pie>
                       <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} formatter={(v: number) => [`%${v.toFixed(1)}`, "Ağırlık"]} />
@@ -484,79 +471,43 @@ export function ScannerView({ onOpenTicker }: { onOpenTicker: (ticker: string) =
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
+              )}
+            </ChartCard>
+
+            <div className="card">
+              <h3 className="card-title" style={{ marginBottom: 10 }}>İzleme Sepetim ({watchRows.length})</h3>
+              {watchRows.length === 0 ? (
+                <div className="kpi-sub">Tablodaki yıldız ikonuna tıklayarak hisse ekleyebilirsiniz.</div>
+              ) : (
                 <div className="data-table-wrap">
                   <table className="data-table">
                     <thead>
                       <tr>
                         <th>Hisse</th>
-                        <th>Ağırlık (%)</th>
-                        <th>Tahsis (TL)</th>
+                        <th>Fiyat</th>
+                        <th>Değişim</th>
+                        <th>Olasılık</th>
+                        <th>Sinyal</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {data.markowitz.allocations.map((row, idx) => (
-                        <tr key={idx}>
-                          <td><strong>{String(row["Hisse"] ?? row["ticker"] ?? "")}</strong></td>
-                          <td>%{Number(row["Ağırlık (%)"] ?? row["weight_pct"] ?? 0).toFixed(1)}</td>
-                          <td>{Math.round(Number(row["Tahsis (TL)"] ?? row["capital_tl"] ?? 0)).toLocaleString("tr-TR")} TL</td>
+                      {watchRows.map((r) => (
+                        <tr key={r.ticker} style={{ cursor: "pointer" }} onClick={() => onOpenTicker(r.ticker)}>
+                          <td><strong>{r.ticker}</strong></td>
+                          <td>{r.price.toFixed(2)} TL</td>
+                          <td style={{ color: r.change_pct >= 0 ? "var(--bull)" : "var(--bear)", fontWeight: 700 }}>
+                            {r.change_pct >= 0 ? "+" : ""}{r.change_pct.toFixed(2)}%
+                          </td>
+                          <td><strong>%{r.prob_pct.toFixed(1)}</strong></td>
+                          <td>{r.signal}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
-            )}
-          </ChartCard>
-        </div>
-      )}
-
-      {subTab === "watchlist" && (
-        <div className="card stack">
-          <div className="card-header">
-            <h3 className="card-title">Kişisel İzleme Sepetim</h3>
-            <span className="kpi-sub">Liderlik tablosundan ★ ile hisse ekleyip çıkarabilirsiniz</span>
-          </div>
-          {watchRows.length === 0 ? (
-            <div className="kpi-sub">Sepetiniz boş.</div>
-          ) : (
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Hisse</th>
-                    <th>Sektör</th>
-                    <th>Fiyat</th>
-                    <th>Günlük Değişim</th>
-                    <th>Olasılık</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {watchRows.map((r) => (
-                    <tr key={r.ticker} style={{ cursor: "pointer" }} onClick={() => onOpenTicker(r.ticker)}>
-                      <td><strong>{r.ticker}</strong></td>
-                      <td>{r.sector}</td>
-                      <td>{r.price.toFixed(2)} TL</td>
-                      <td><SignedMetric value={r.change_pct} /></td>
-                      <td><strong>%{r.prob_pct.toFixed(1)}</strong></td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn-compact"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleWatch(r.ticker);
-                          }}
-                        >
-                          Kaldır
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              )}
             </div>
-          )}
+          </div>
         </div>
       )}
     </div>

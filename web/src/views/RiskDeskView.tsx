@@ -31,12 +31,24 @@ function pctDiff(target: number | null, curr: number): string {
 
 export function RiskDeskView({ ticker }: { ticker: string }) {
   const [data, setData] = useState<RiskDeskPayload | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiGet<RiskDeskPayload>(`/api/v1/ticker/${ticker}/risk-desk`).then(setData);
+    let active = true;
+    setLoading(true);
+    apiGet<RiskDeskPayload>(`/api/v1/ticker/${ticker}/risk-desk`)
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [ticker]);
 
-  if (!data) return <div className="card">Risk masası hesaplanıyor...</div>;
+  if (!data) return <div className="card kpi-sub">Risk masası hesaplanıyor...</div>;
 
   const isGolden = data.trend.cross_status.toLowerCase().includes("golden");
   const rrPill =
@@ -52,7 +64,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
   const pricePosPct = Math.min(96, Math.max(4, ((data.current_price - minLevel) / span) * 100));
 
   return (
-    <div className="stack">
+    <div className={`stack ${loading ? "loading-dim" : ""}`}>
       <section className="card">
         <div className="card-header">
           <h3 className="card-title">{data.ticker} Fiyat Konum Haritası (Destek — Pivot — Direnç)</h3>
@@ -61,7 +73,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
           </span>
         </div>
         <div style={{ padding: "14px 4px 6px" }}>
-          <div style={{ position: "relative", height: 10, borderRadius: 999, background: "var(--bg-elevated)" }}>
+          <div style={{ position: "relative", height: 8, borderRadius: 999, background: "var(--bg-elevated)" }}>
             <div
               style={{
                 position: "absolute",
@@ -69,24 +81,33 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
                 width: `${pricePosPct}%`,
                 height: "100%",
                 borderRadius: 999,
-                background: "linear-gradient(90deg, var(--bear) 0%, var(--accent-primary) 50%, var(--bull) 100%)"
+                background: "var(--border-prominent)"
               }}
             />
             <div
               style={{
                 position: "absolute",
                 left: `${pricePosPct}%`,
-                top: -5,
+                top: -6,
                 transform: "translateX(-50%)",
                 width: 20,
                 height: 20,
                 borderRadius: "50%",
-                background: "var(--text-primary)",
+                background: "var(--bg-surface)",
                 border: "3px solid var(--accent-primary)"
               }}
             />
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--text-muted)", marginTop: 10 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: "0.76rem",
+              color: "var(--text-muted)",
+              marginTop: 12,
+              fontVariantNumeric: "tabular-nums"
+            }}
+          >
             <span>S2: {data.pivot.s2 ?? "—"} TL</span>
             <span>S1: {data.pivot.s1 ?? "—"} TL</span>
             <span>Pivot: {data.pivot.pivot ?? "—"} TL</span>
@@ -97,7 +118,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
       </section>
 
       <section className="grid-3" data-tour-id="risk-groups">
-        <div className="card stack" style={{ gap: 8 }}>
+        <div className="card stack" style={{ gap: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h3 className="card-title">Trend Gücü & İvme</h3>
             <span className={`pill-badge ${isGolden ? "pill-bull" : "pill-bear"}`}>
@@ -105,7 +126,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
             </span>
           </div>
           <div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", marginBottom: 4 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", marginBottom: 5 }}>
               <span>ADX (14): <strong>{data.trend.adx ?? "—"}</strong></span>
               <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}>{data.trend.trend_strength}</span>
             </div>
@@ -120,7 +141,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
           <div className="kpi-sub">SMA 200: <strong>{data.trend.sma_200} TL</strong> ({pctDiff(data.trend.sma_200, data.current_price)})</div>
         </div>
 
-        <div className="card stack" style={{ gap: 6 }}>
+        <div className="card stack" style={{ gap: 7 }}>
           <h3 className="card-title">Pivot Destek & Direnç</h3>
           {(
             [
@@ -131,7 +152,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
               ["Destek 2 (S2)", data.pivot.s2, "var(--bull)"]
             ] as Array<[string, number | null, string]>
           ).map(([lbl, val, col]) => (
-            <div key={lbl} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.83rem" }}>
+            <div key={lbl} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.83rem", fontVariantNumeric: "tabular-nums" }}>
               <span style={{ color: "var(--text-secondary)" }}>{lbl}</span>
               <strong style={{ color: col }}>
                 {val !== null ? `${val.toFixed(2)} TL` : "—"} ({pctDiff(val, data.current_price)})
@@ -140,19 +161,19 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
           ))}
         </div>
 
-        <div className="card stack" style={{ gap: 8 }}>
+        <div className="card stack" style={{ gap: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h3 className="card-title">Risk / Ödül (R:R) & Fibonacci</h3>
+            <h3 className="card-title">Risk / Ödül & Fibonacci</h3>
             <span className={`pill-badge ${rrPill}`}>{data.risk_reward.label}</span>
           </div>
-          <div style={{ fontSize: "1.22rem", fontWeight: 800 }}>
+          <div className="kpi-value" style={{ fontSize: "1.26rem", margin: 0 }}>
             1 : {data.risk_reward.ratio ?? "—"}
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.80rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.80rem", fontVariantNumeric: "tabular-nums" }}>
             <span style={{ color: "var(--bull)", fontWeight: 700 }}>Ödül (R1): +{data.risk_reward.upside_tl} TL</span>
             <span style={{ color: "var(--bear)", fontWeight: 700 }}>Risk (S1): {data.risk_reward.downside_tl} TL</span>
           </div>
-          <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 8, fontSize: "0.79rem", color: "var(--text-secondary)" }}>
+          <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 9, fontSize: "0.79rem", color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>
             Fib %38.2: <strong>{data.fibonacci.fib_382}</strong> · %50: <strong>{data.fibonacci.fib_500}</strong> · %61.8: <strong>{data.fibonacci.fib_618}</strong>
           </div>
         </div>
@@ -160,18 +181,27 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
 
       {data.atr_exits && (
         <section className="grid-3" data-tour-id="risk-atr">
-          <div className="card" style={{ borderLeft: "4px solid var(--bear)" }}>
-            <div className="kpi-label">ZARAR KES (1.5× ATR · {data.atr_exits.atr_14} TL)</div>
+          <div className="card">
+            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+              <span className="status-dot dot-bear" />
+              <span className="kpi-label">ZARAR KES (1.5× ATR · {data.atr_exits.atr_14} TL)</span>
+            </div>
             <div className="kpi-value">{data.atr_exits.stop_loss.toFixed(2)} TL</div>
             <SignedMetric value={data.atr_exits.stop_loss_pct} explanation="Koruma eşiği" />
           </div>
-          <div className="card" style={{ borderLeft: "4px solid var(--bull)" }}>
-            <div className="kpi-label">KÂR AL 1 (2.0× ATR)</div>
+          <div className="card">
+            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+              <span className="status-dot dot-bull" />
+              <span className="kpi-label">KÂR AL 1 (2.0× ATR)</span>
+            </div>
             <div className="kpi-value">{data.atr_exits.tp1.toFixed(2)} TL</div>
             <SignedMetric value={data.atr_exits.tp1_pct} explanation="İlk kâr realizasyonu" />
           </div>
-          <div className="card" style={{ borderLeft: "4px solid var(--accent-secondary)" }}>
-            <div className="kpi-label">KÂR AL 2 (3.0× ATR)</div>
+          <div className="card">
+            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+              <span className="status-dot dot-bull" />
+              <span className="kpi-label">KÂR AL 2 (3.0× ATR)</span>
+            </div>
             <div className="kpi-value">{data.atr_exits.tp2.toFixed(2)} TL</div>
             <SignedMetric value={data.atr_exits.tp2_pct} explanation="Trend sürme hedefi" />
           </div>
@@ -179,7 +209,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
       )}
 
       <section className="grid-3" data-tour-id="risk-kelly">
-        <div className="card stack" style={{ gap: 8 }}>
+        <div className="card stack" style={{ gap: 9 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h3 className="card-title">Kelly Sermaye Tahsisi</h3>
             <span className="pill-badge pill-neutral">{data.kelly.risk_level}</span>
@@ -188,7 +218,10 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
             %{data.kelly.recommended_pct}
           </div>
           <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${Math.min(100, data.kelly.recommended_pct * 4)}%`, background: "var(--accent-primary)" }} />
+            <div
+              className="progress-fill"
+              style={{ width: `${Math.min(100, data.kelly.recommended_pct * 4)}%`, background: "var(--accent-primary)" }}
+            />
           </div>
           <div className="kpi-sub">{data.kelly.rationale}</div>
         </div>

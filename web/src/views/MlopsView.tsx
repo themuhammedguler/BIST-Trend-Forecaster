@@ -77,7 +77,18 @@ export function MlopsView({
   };
 
   useEffect(() => {
-    load(false);
+    let active = true;
+    setRefreshing(true);
+    apiGet<MlopsPayload>(`/api/v1/mlops/overview?ticker=${ticker}&refresh_health=false`)
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .finally(() => {
+        if (active) setRefreshing(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [ticker]);
 
   if (!data) return <div className="card">MLOps teşhis verileri yükleniyor...</div>;
@@ -120,16 +131,30 @@ export function MlopsView({
 
           <div className="grid-4">
             {Object.entries(data.health.components).map(([key, comp]) => {
-              const color = comp.status === "ok" ? "var(--bull)" : comp.status === "degraded" ? "var(--warn)" : "var(--bear)";
-              const pill = comp.status === "ok" ? "pill-bull" : comp.status === "degraded" ? "pill-warn" : "pill-bear";
+              const dotCls = comp.status === "ok" ? "dot-bull" : comp.status === "degraded" ? "dot-warn" : "dot-bear";
+              const statusText = comp.status === "ok" ? "Sağlıklı" : comp.status === "degraded" ? "Uyarı" : "Hata";
+              const statusColor = comp.status === "ok" ? "var(--text-muted)" : comp.status === "degraded" ? "var(--warn)" : "var(--bear)";
               return (
-                <div className="card" key={key} style={{ borderTop: `3px solid ${color}` }}>
+                <div
+                  className="card"
+                  key={key}
+                  style={
+                    comp.status !== "ok"
+                      ? { borderColor: comp.status === "degraded" ? "var(--warn)" : "var(--bear)" }
+                      : undefined
+                  }
+                >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                    <span style={{ fontWeight: 700, fontSize: "0.82rem" }}>{COMP_TITLES[key] ?? key}</span>
-                    <span className={`pill-badge ${pill}`}>{comp.status === "ok" ? "Sağlıklı" : comp.status === "degraded" ? "Uyarı" : "Hata"}</span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 700, fontSize: "0.82rem" }}>
+                      <span className={`status-dot ${dotCls}`} />
+                      {COMP_TITLES[key] ?? key}
+                    </span>
+                    <span style={{ fontSize: "0.72rem", fontWeight: 700, color: statusColor }}>{statusText}</span>
                   </div>
-                  <div className="kpi-sub" style={{ margin: "6px 0" }}>{comp.message}</div>
-                  <div style={{ fontSize: "0.71rem", color: "var(--text-muted)" }}>{Math.round(comp.latency_ms)} ms</div>
+                  <div className="kpi-sub" style={{ margin: "7px 0 5px" }}>{comp.message}</div>
+                  <div style={{ fontSize: "0.71rem", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                    {Math.round(comp.latency_ms)} ms
+                  </div>
                 </div>
               );
             })}

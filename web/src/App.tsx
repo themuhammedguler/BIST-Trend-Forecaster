@@ -26,6 +26,8 @@ function TerminalApp() {
   const [tourIndex, setTourIndex] = useState<number | null>(null);
   const [isAdminRoute, setIsAdminRoute] = useState(() => window.location.hash === "#analytics");
 
+  const [techTab, setTechTab] = useState("overview");
+  const [scanTab, setScanTab] = useState("table");
   const [fundTab, setFundTab] = useState("quant");
   const [simTab, setSimTab] = useState("paper");
   const [mlopsTab, setMlopsTab] = useState("health");
@@ -65,6 +67,8 @@ function TerminalApp() {
 
   const handleActivateSubTab = useCallback(
     (subTab: string) => {
+      if (activeView === "technical") setTechTab(subTab);
+      if (activeView === "scanner") setScanTab(subTab);
       if (activeView === "fundamental") setFundTab(subTab);
       if (activeView === "simulation") setSimTab(subTab);
       if (activeView === "mlops") setMlopsTab(subTab);
@@ -102,9 +106,13 @@ function TerminalApp() {
         tourStepCount={tourSteps.length}
         onStartTour={() => setTourIndex(0)}
       >
-        {activeView === "technical" && <TechnicalView ticker={selectedTicker} />}
+        {activeView === "technical" && (
+          <TechnicalView ticker={selectedTicker} activeTab={techTab} onChangeTab={setTechTab} />
+        )}
         {activeView === "scanner" && (
           <ScannerView
+            activeTab={scanTab}
+            onChangeTab={setScanTab}
             onOpenTicker={(t) => {
               setSelectedTicker(t);
               setActiveView("technical");
