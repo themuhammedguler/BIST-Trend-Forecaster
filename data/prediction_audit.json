@@ -14058,5 +14058,995 @@
     "prob": 0.4484,
     "entry_price": 33.0,
     "created_at": "2026-12-25T20:39:00.694336+00:00"
+  },
+  {
+    "id": "AEFES_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AEFES",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4521,
+    "entry_price": 13.92,
+    "created_at": "2026-12-29T00:14:44.477180+00:00"
+  },
+  {
+    "id": "AGHOL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AGHOL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4509,
+    "entry_price": 22.66,
+    "created_at": "2026-12-29T00:14:44.548140+00:00"
+  },
+  {
+    "id": "AHGAZ_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AHGAZ",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.464,
+    "entry_price": 50.4,
+    "created_at": "2026-12-29T00:14:43.992887+00:00"
+  },
+  {
+    "id": "AKBNK_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AKBNK",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4596,
+    "entry_price": 58.0,
+    "created_at": "2026-12-29T00:14:44.129042+00:00"
+  },
+  {
+    "id": "AKCNS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AKCNS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4531,
+    "entry_price": 140.1,
+    "created_at": "2026-12-29T00:14:44.418638+00:00"
+  },
+  {
+    "id": "AKFYE_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AKFYE",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4478,
+    "entry_price": 2.49,
+    "created_at": "2026-12-29T00:14:44.783823+00:00"
+  },
+  {
+    "id": "AKSA_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AKSA",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4406,
+    "entry_price": 9.89,
+    "created_at": "2026-12-29T00:14:45.002075+00:00"
+  },
+  {
+    "id": "AKSEN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AKSEN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4443,
+    "entry_price": 61.3,
+    "created_at": "2026-12-29T00:14:44.933905+00:00"
+  },
+  {
+    "id": "ALARK_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ALARK",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4569,
+    "entry_price": 105.0,
+    "created_at": "2026-12-29T00:14:44.210802+00:00"
+  },
+  {
+    "id": "ALBRK_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ALBRK",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4524,
+    "entry_price": 6.6,
+    "created_at": "2026-12-29T00:14:44.454579+00:00"
+  },
+  {
+    "id": "ALTNY_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ALTNY",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4482,
+    "entry_price": 11.8,
+    "created_at": "2026-12-29T00:14:44.749480+00:00"
+  },
+  {
+    "id": "ANHYT_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ANHYT",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4567,
+    "entry_price": 81.25,
+    "created_at": "2026-12-29T00:14:44.254987+00:00"
+  },
+  {
+    "id": "ANSGR_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ANSGR",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4626,
+    "entry_price": 22.74,
+    "created_at": "2026-12-29T00:14:44.037781+00:00"
+  },
+  {
+    "id": "ARCLK_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ARCLK",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4527,
+    "entry_price": 55.4,
+    "created_at": "2026-12-29T00:14:44.431847+00:00"
+  },
+  {
+    "id": "ASELS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ASELS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4665,
+    "entry_price": 365.0,
+    "created_at": "2026-12-29T00:14:43.945893+00:00"
+  },
+  {
+    "id": "ASTOR_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ASTOR",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4451,
+    "entry_price": 140.3,
+    "created_at": "2026-12-29T00:14:44.898876+00:00"
+  },
+  {
+    "id": "AYGAZ_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "AYGAZ",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4557,
+    "entry_price": 254.0,
+    "created_at": "2026-12-29T00:14:44.312206+00:00"
+  },
+  {
+    "id": "BERA_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "BERA",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4391,
+    "entry_price": 9.02,
+    "created_at": "2026-12-29T00:14:45.024842+00:00"
+  },
+  {
+    "id": "BIMAS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "BIMAS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4614,
+    "entry_price": 389.0,
+    "created_at": "2026-12-29T00:14:44.094138+00:00"
+  },
+  {
+    "id": "BINHO_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "BINHO",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.442,
+    "entry_price": 2.69,
+    "created_at": "2026-12-29T00:14:44.979646+00:00"
+  },
+  {
+    "id": "BRSAN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "BRSAN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4594,
+    "entry_price": 687.5,
+    "created_at": "2026-12-29T00:14:44.176347+00:00"
+  },
+  {
+    "id": "BRYAT_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "BRYAT",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4485,
+    "entry_price": 1110.0,
+    "created_at": "2026-12-29T00:14:44.715037+00:00"
+  },
+  {
+    "id": "BTCIM_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "BTCIM",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4097,
+    "entry_price": 1.47,
+    "created_at": "2026-12-29T00:14:45.162727+00:00"
+  },
+  {
+    "id": "CANTE_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "CANTE",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4456,
+    "entry_price": 0.75,
+    "created_at": "2026-12-29T00:14:44.842234+00:00"
+  },
+  {
+    "id": "CCOLA_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "CCOLA",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4508,
+    "entry_price": 76.6,
+    "created_at": "2026-12-29T00:14:44.560145+00:00"
+  },
+  {
+    "id": "CIMSA_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "CIMSA",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4534,
+    "entry_price": 36.64,
+    "created_at": "2026-12-29T00:14:44.391377+00:00"
+  },
+  {
+    "id": "CVKMD_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "CVKMD",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4253,
+    "entry_price": 10.48,
+    "created_at": "2026-12-29T00:14:45.139230+00:00"
+  },
+  {
+    "id": "CWENE_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "CWENE",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4355,
+    "entry_price": 14.45,
+    "created_at": "2026-12-29T00:14:45.038637+00:00"
+  },
+  {
+    "id": "DOAS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "DOAS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4274,
+    "entry_price": 92.8,
+    "created_at": "2026-12-29T00:14:45.098261+00:00"
+  },
+  {
+    "id": "DOHOL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "DOHOL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4634,
+    "entry_price": 18.6,
+    "created_at": "2026-12-29T00:14:44.026530+00:00"
+  },
+  {
+    "id": "ECILC_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ECILC",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4445,
+    "entry_price": 44.0,
+    "created_at": "2026-12-29T00:14:44.922462+00:00"
+  },
+  {
+    "id": "ECZYT_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ECZYT",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4429,
+    "entry_price": 133.6,
+    "created_at": "2026-12-29T00:14:44.956541+00:00"
+  },
+  {
+    "id": "EGEEN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "EGEEN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4485,
+    "entry_price": 3820.0,
+    "created_at": "2026-12-29T00:14:44.726313+00:00"
+  },
+  {
+    "id": "EGGUB_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "EGGUB",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4493,
+    "entry_price": 70.85,
+    "created_at": "2026-12-29T00:14:44.669227+00:00"
+  },
+  {
+    "id": "EKGYO_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "EKGYO",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4503,
+    "entry_price": 14.73,
+    "created_at": "2026-12-29T00:14:44.606495+00:00"
+  },
+  {
+    "id": "ENERY_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ENERY",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4635,
+    "entry_price": 17.12,
+    "created_at": "2026-12-29T00:14:44.015238+00:00"
+  },
+  {
+    "id": "ENJSA_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ENJSA",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4567,
+    "entry_price": 104.6,
+    "created_at": "2026-12-29T00:14:44.265978+00:00"
+  },
+  {
+    "id": "ENKAI_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ENKAI",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4568,
+    "entry_price": 77.95,
+    "created_at": "2026-12-29T00:14:44.221996+00:00"
+  },
+  {
+    "id": "ENTRA_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ENTRA",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4542,
+    "entry_price": 4.55,
+    "created_at": "2026-12-29T00:14:44.346552+00:00"
+  },
+  {
+    "id": "EREGL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "EREGL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4595,
+    "entry_price": 30.9,
+    "created_at": "2026-12-29T00:14:44.142283+00:00"
+  },
+  {
+    "id": "EUREN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "EUREN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4478,
+    "entry_price": 1.99,
+    "created_at": "2026-12-29T00:14:44.795670+00:00"
+  },
+  {
+    "id": "FENER_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "FENER",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4544,
+    "entry_price": 1.89,
+    "created_at": "2026-12-29T00:14:44.324059+00:00"
+  },
+  {
+    "id": "FROTO_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "FROTO",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4514,
+    "entry_price": 59.75,
+    "created_at": "2026-12-29T00:14:44.512366+00:00"
+  },
+  {
+    "id": "GARAN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "GARAN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4573,
+    "entry_price": 138.3,
+    "created_at": "2026-12-29T00:14:44.187427+00:00"
+  },
+  {
+    "id": "GLRMK_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "GLRMK",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4595,
+    "entry_price": 121.7,
+    "created_at": "2026-12-29T00:14:44.154111+00:00"
+  },
+  {
+    "id": "GLYHO_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "GLYHO",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4659,
+    "entry_price": 15.27,
+    "created_at": "2026-12-29T00:14:43.970646+00:00"
+  },
+  {
+    "id": "GRSEL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "GRSEL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4539,
+    "entry_price": 221.7,
+    "created_at": "2026-12-29T00:14:44.358009+00:00"
+  },
+  {
+    "id": "GUBRF_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "GUBRF",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4481,
+    "entry_price": 258.25,
+    "created_at": "2026-12-29T00:14:44.772367+00:00"
+  },
+  {
+    "id": "GWIND_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "GWIND",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.45,
+    "entry_price": 16.18,
+    "created_at": "2026-12-29T00:14:44.657592+00:00"
+  },
+  {
+    "id": "HALKB_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "HALKB",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4635,
+    "entry_price": 39.24,
+    "created_at": "2026-12-29T00:14:44.004226+00:00"
+  },
+  {
+    "id": "HEKTS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "HEKTS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.446,
+    "entry_price": 1.42,
+    "created_at": "2026-12-29T00:14:44.830669+00:00"
+  },
+  {
+    "id": "ISCTR_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ISCTR",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4614,
+    "entry_price": 13.53,
+    "created_at": "2026-12-29T00:14:44.083140+00:00"
+  },
+  {
+    "id": "ISDMR_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ISDMR",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4599,
+    "entry_price": 51.4,
+    "created_at": "2026-12-29T00:14:44.116355+00:00"
+  },
+  {
+    "id": "ISMEN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ISMEN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4616,
+    "entry_price": 25.46,
+    "created_at": "2026-12-29T00:14:44.060088+00:00"
+  },
+  {
+    "id": "KARSN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "KARSN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4501,
+    "entry_price": 5.83,
+    "created_at": "2026-12-29T00:14:44.629256+00:00"
+  },
+  {
+    "id": "KATMR_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "KATMR",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4337,
+    "entry_price": 1.04,
+    "created_at": "2026-12-29T00:14:45.062146+00:00"
+  },
+  {
+    "id": "KCAER_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "KCAER",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4486,
+    "entry_price": 10.08,
+    "created_at": "2026-12-29T00:14:44.703205+00:00"
+  },
+  {
+    "id": "KCHOL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "KCHOL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4507,
+    "entry_price": 177.5,
+    "created_at": "2026-12-29T00:14:44.572059+00:00"
+  },
+  {
+    "id": "KORDS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "KORDS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4313,
+    "entry_price": 2.08,
+    "created_at": "2026-12-29T00:14:45.073891+00:00"
+  },
+  {
+    "id": "KRDMD_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "KRDMD",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4253,
+    "entry_price": 31.48,
+    "created_at": "2026-12-29T00:14:45.109850+00:00"
+  },
+  {
+    "id": "LMKDC_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "LMKDC",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4525,
+    "entry_price": 18.3,
+    "created_at": "2026-12-29T00:14:44.443072+00:00"
+  },
+  {
+    "id": "MAVI_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "MAVI",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4515,
+    "entry_price": 24.74,
+    "created_at": "2026-12-29T00:14:44.500875+00:00"
+  },
+  {
+    "id": "MPARK_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "MPARK",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4616,
+    "entry_price": 451.0,
+    "created_at": "2026-12-29T00:14:44.071644+00:00"
+  },
+  {
+    "id": "OBAMS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "OBAMS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4481,
+    "entry_price": 3.06,
+    "created_at": "2026-12-29T00:14:44.761262+00:00"
+  },
+  {
+    "id": "ODAS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ODAS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4491,
+    "entry_price": 3.21,
+    "created_at": "2026-12-29T00:14:44.680582+00:00"
+  },
+  {
+    "id": "OTKAR_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "OTKAR",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4507,
+    "entry_price": 282.25,
+    "created_at": "2026-12-29T00:14:44.583404+00:00"
+  },
+  {
+    "id": "OYAKC_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "OYAKC",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4543,
+    "entry_price": 15.88,
+    "created_at": "2026-12-29T00:14:44.335405+00:00"
+  },
+  {
+    "id": "PAHOL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "PAHOL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4451,
+    "entry_price": 0.62,
+    "created_at": "2026-12-29T00:14:44.910521+00:00"
+  },
+  {
+    "id": "PETKM_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "PETKM",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4454,
+    "entry_price": 14.72,
+    "created_at": "2026-12-29T00:14:44.865082+00:00"
+  },
+  {
+    "id": "PGSUS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "PGSUS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.457,
+    "entry_price": 162.5,
+    "created_at": "2026-12-29T00:14:44.198578+00:00"
+  },
+  {
+    "id": "RGYAS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "RGYAS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.452,
+    "entry_price": 151.8,
+    "created_at": "2026-12-29T00:14:44.488733+00:00"
+  },
+  {
+    "id": "RYSAS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "RYSAS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4485,
+    "entry_price": 22.22,
+    "created_at": "2026-12-29T00:14:44.737690+00:00"
+  },
+  {
+    "id": "SAHOL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "SAHOL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4509,
+    "entry_price": 72.65,
+    "created_at": "2026-12-29T00:14:44.536758+00:00"
+  },
+  {
+    "id": "SASA_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "SASA",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4425,
+    "entry_price": 1.23,
+    "created_at": "2026-12-29T00:14:44.967946+00:00"
+  },
+  {
+    "id": "SISE_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "SISE",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4568,
+    "entry_price": 30.8,
+    "created_at": "2026-12-29T00:14:44.233050+00:00"
+  },
+  {
+    "id": "SNGYO_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "SNGYO",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4465,
+    "entry_price": 2.03,
+    "created_at": "2026-12-29T00:14:44.819305+00:00"
+  },
+  {
+    "id": "SOKM_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "SOKM",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4522,
+    "entry_price": 35.2,
+    "created_at": "2026-12-29T00:14:44.465893+00:00"
+  },
+  {
+    "id": "TABGD_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TABGD",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4558,
+    "entry_price": 169.8,
+    "created_at": "2026-12-29T00:14:44.300040+00:00"
+  },
+  {
+    "id": "TAVHL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TAVHL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4503,
+    "entry_price": 273.75,
+    "created_at": "2026-12-29T00:14:44.617914+00:00"
+  },
+  {
+    "id": "TCELL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TCELL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4538,
+    "entry_price": 80.85,
+    "created_at": "2026-12-29T00:14:44.369270+00:00"
+  },
+  {
+    "id": "TCKRC_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TCKRC",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.443,
+    "entry_price": 105.5,
+    "created_at": "2026-12-29T00:14:44.945105+00:00"
+  },
+  {
+    "id": "THYAO_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "THYAO",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4604,
+    "entry_price": 333.5,
+    "created_at": "2026-12-29T00:14:44.105297+00:00"
+  },
+  {
+    "id": "TKFEN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TKFEN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4205,
+    "entry_price": 171.0,
+    "created_at": "2026-12-29T00:14:45.150866+00:00"
+  },
+  {
+    "id": "TOASO_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TOASO",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4643,
+    "entry_price": 287.0,
+    "created_at": "2026-12-29T00:14:43.981862+00:00"
+  },
+  {
+    "id": "TRALT_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TRALT",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4486,
+    "entry_price": 32.44,
+    "created_at": "2026-12-29T00:14:44.691917+00:00"
+  },
+  {
+    "id": "TRENJ_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TRENJ",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4504,
+    "entry_price": 67.85,
+    "created_at": "2026-12-29T00:14:44.595014+00:00"
+  },
+  {
+    "id": "TRGYO_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TRGYO",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4413,
+    "entry_price": 80.8,
+    "created_at": "2026-12-29T00:14:44.990882+00:00"
+  },
+  {
+    "id": "TRMET_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TRMET",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4534,
+    "entry_price": 100.3,
+    "created_at": "2026-12-29T00:14:44.380351+00:00"
+  },
+  {
+    "id": "TSKB_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TSKB",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4561,
+    "entry_price": 8.65,
+    "created_at": "2026-12-29T00:14:44.277229+00:00"
+  },
+  {
+    "id": "TTKOM_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TTKOM",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4511,
+    "entry_price": 40.58,
+    "created_at": "2026-12-29T00:14:44.525214+00:00"
+  },
+  {
+    "id": "TTRAK_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TTRAK",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.456,
+    "entry_price": 338.0,
+    "created_at": "2026-12-29T00:14:44.288325+00:00"
+  },
+  {
+    "id": "TUKAS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TUKAS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4472,
+    "entry_price": 1.71,
+    "created_at": "2026-12-29T00:14:44.807633+00:00"
+  },
+  {
+    "id": "TUPRS_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TUPRS",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4664,
+    "entry_price": 351.0,
+    "created_at": "2026-12-29T00:14:43.958499+00:00"
+  },
+  {
+    "id": "TURSG_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "TURSG",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4455,
+    "entry_price": 2.53,
+    "created_at": "2026-12-29T00:14:44.853672+00:00"
+  },
+  {
+    "id": "ULKER_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ULKER",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4398,
+    "entry_price": 57.25,
+    "created_at": "2026-12-29T00:14:45.013449+00:00"
+  },
+  {
+    "id": "VAKBN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "VAKBN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4567,
+    "entry_price": 26.58,
+    "created_at": "2026-12-29T00:14:44.244021+00:00"
+  },
+  {
+    "id": "VESTL_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "VESTL",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.43,
+    "entry_price": 10.88,
+    "created_at": "2026-12-29T00:14:45.086631+00:00"
+  },
+  {
+    "id": "YKBNK_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "YKBNK",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4623,
+    "entry_price": 33.22,
+    "created_at": "2026-12-29T00:14:44.048804+00:00"
+  },
+  {
+    "id": "ZOREN_2026-12-29",
+    "date": "2026-12-29",
+    "ticker": "ZOREN",
+    "signal": 0,
+    "direction": "DÜŞÜŞ",
+    "prob": 0.4342,
+    "entry_price": 1.16,
+    "created_at": "2026-12-29T00:14:45.050693+00:00"
   }
 ]
