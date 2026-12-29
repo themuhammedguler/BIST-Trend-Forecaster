@@ -97,11 +97,16 @@ def verify_api_key(
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     """Servis açılışında veri setini ve modelleri belleğe önceden ısıtır."""
+    import threading
+
+    from api import spa_routes
+
     try:
         _load_dataset()
         _load_primary_model()
         _load_ensemble()
         _load_horizon_models()
+        threading.Thread(target=spa_routes._prewarm_heavy_caches, daemon=True).start()
     except Exception as exc:
         logger.warning("Başlangıç model ön-ısıtması tamamlanamadı: %s", exc)
     yield

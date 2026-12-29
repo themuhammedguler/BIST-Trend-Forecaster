@@ -454,9 +454,54 @@ input[type="checkbox"] {
 }
 
 .kpi-sub {
-  font-size: 0.79rem;
+  font-size: 0.82rem;
   color: var(--text-secondary);
+  line-height: 1.48;
   font-variant-numeric: tabular-nums;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.leader-banner {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 12px;
+  padding: 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.verdict-banner {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-prominent);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grouped-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.macro-controls-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 2.2fr) repeat(3, minmax(120px, 0.85fr));
+  gap: 14px;
+  align-items: end;
 }
 
 .metric-strip {
@@ -722,8 +767,9 @@ input[type="checkbox"] {
 }
 
 .signed-note {
-  font-size: 0.76rem;
-  color: var(--text-muted);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
 }
 
 /* Interactive 1/N Spotlight Tour */
@@ -760,7 +806,8 @@ input[type="checkbox"] {
 }
 
 @media (max-width: 960px) {
-  .grid-3 {
+  .grid-3,
+  .macro-controls-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

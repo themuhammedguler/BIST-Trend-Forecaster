@@ -3,6 +3,7 @@ export type WorkspaceId =
   | "scanner"
   | "risk-desk"
   | "fundamental"
+  | "peer"
   | "kap"
   | "simulation"
   | "mlops";
@@ -96,13 +97,13 @@ export const WORKSPACE_TOUR_STEPS: Record<WorkspaceId, TourStep[]> = {
   fundamental: [
     {
       targetId: "fund-quant",
-      subTab: "quant",
       title: "Kantitatif Karne (DuPont & Altman Z)",
       description: "Özkaynak kârlılığı ayrıştırması, bilanço dayanıklılığı, DCF ve temettü güvenliğini özetler."
-    },
+    }
+  ],
+  peer: [
     {
       targetId: "fund-peer",
-      subTab: "peer",
       title: "Akıllı 3-Durumlu Rakip Kıyaslama",
       description: "Seçili hisseyi rakibiyle kıyaslar: eşik altı kırmızı, lider yeşil, eşik üstü diğer değerler nötr görünür."
     }

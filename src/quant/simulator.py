@@ -45,6 +45,7 @@ def simulate_investment(
     initial_capital: float = 100_000.0,
     cost: float = 0.001,
     ppf_annual_rate: float = 0.42,
+    exit_threshold: float | None = None,
 ) -> Optional[SimulationResult]:
     """Model sinyallerine göre TL bazlı portföy yatırım simülasyonunu çalıştırır.
 
@@ -72,7 +73,17 @@ def simulate_investment(
         return None
 
     probs_arr = np.asarray(probs, dtype=float)
-    signals = (probs_arr >= threshold).astype(int)
+    if exit_threshold is not None and exit_threshold < threshold:
+        signals = np.zeros(n, dtype=int)
+        pos = 0
+        for i in range(n):
+            if probs_arr[i] >= threshold:
+                pos = 1
+            elif probs_arr[i] <= exit_threshold:
+                pos = 0
+            signals[i] = pos
+    else:
+        signals = (probs_arr >= threshold).astype(int)
 
     # --- Model Stratejisi Simülasyonu ---
     cash = float(initial_capital)

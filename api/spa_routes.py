@@ -53,6 +53,10 @@ _TICKER_INDEX_CACHE: dict[str, Any] = {
 _ANALYSIS_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
 _ANALYSIS_CACHE_TTL_SEC = 60.0
 _OOS_CACHE: dict[str, Any] = {"key": None, "oos_df": None, "xu_ret": None}
+_WF_RESULT_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
+_WF_RESULT_CACHE_TTL_SEC = 120.0
+_KAP_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_KAP_CACHE_TTL_SEC = 600.0
 _MLOPS_GLOBAL_CACHE: dict[str, Any] = {"ts": 0.0, "payload": None}
 _MLOPS_GLOBAL_TTL_SEC = 60.0
 _LLM_LIMITER = rate_limiter.SlidingWindowRateLimiter(max_per_minute=4, max_per_hour=25)
@@ -113,6 +117,8 @@ class PaperTradingRequest(BaseModel):
     cost_pct: float = Field(default=0.10, ge=0.0, le=1.0)
     months: int = Field(default=6, ge=1, le=24)
     ppf_annual_rate: float = Field(default=0.42, ge=0.0, le=1.5)
+    use_hysteresis: bool = Field(default=True)
+    use_ensemble: bool = Field(default=True)
 
 
 class MacroShockRequest(BaseModel):
@@ -601,10 +607,33 @@ def _score_from_historical_csv(
 
     stock_df = pd.concat(chunks, ignore_index=True)
     macro_recent = (
-        macro_df.sort_values("Date").groupby("ticker").tail(160)
+        macro_df.sort_values("Date").groupby("ticker").tail(160).copy()
         if not macro_df.empty
         else None
     )
+    if (
+        macro_recent is not None
+        and not macro_recent.empty
+        and live_quotes
+        and today_tr.weekday() < 5
+    ):
+        xu_mask = macro_recent["ticker"].isin(["XU100", "XU100.IS"])
+        if xu_mask.any():
+            xu_sub = macro_recent[xu_mask].sort_values("Date")
+            last_xu_dt = pd.to_datetime(xu_sub["Date"].iloc[-1]).normalize()
+            if today_tr > last_xu_dt:
+                xu_q = live_quotes.get("XU100")
+                if xu_q is not None and xu_q.last_price > 0:
+                    live_xu_close = float(xu_q.last_price)
+                else:
+                    chgs = [q.change_pct for q in live_quotes.values() if np.isfinite(q.change_pct)]
+                    med_ret = (float(np.median(chgs)) / 100.0) if chgs else 0.0
+                    live_xu_close = float(xu_sub["close"].iloc[-1]) * (1.0 + med_ret)
+                new_xu = xu_sub.iloc[[-1]].copy()
+                new_xu["Date"] = today_tr
+                new_xu["close"] = live_xu_close
+                macro_recent = pd.concat([macro_recent, new_xu], ignore_index=True)
+
     feat_df = features.add_features(
         stock_df, macro_df=macro_recent, drop_incomplete_target=False
     )
@@ -966,9 +995,14 @@ def get_fundamental(
 
 @router.get("/ticker/{ticker}/kap")
 def get_kap_news(ticker: str) -> dict[str, Any]:
-    """KAP bildirimleri ve hız sınırlayıcı korumalı duygu analizi."""
+    """KAP bildirimleri ve hız sınırlayıcı korumalı duygu analizi (10 dk TTL önbellekli)."""
     global _LLM_TIMESTAMPS
     norm = _normalize_ticker(ticker)
+    now_k = time.monotonic()
+    cached_k = _KAP_CACHE.get(norm)
+    if cached_k is not None and (now_k - cached_k[0]) < _KAP_CACHE_TTL_SEC:
+        return cached_k[1]
+
     report = fundamental_rag.fetch_fundamental_report(norm, api_url="", enrich_live_metrics=False)
     disclosures = kap_news.fetch_latest_disclosures(norm, limit=6)
     has_signal = any(d.category != kap_news.EventCategory.NEUTRAL for d in disclosures)
@@ -982,7 +1016,7 @@ def get_kap_news(ticker: str) -> dict[str, Any]:
     else:
         analysis = kap_llm.analyze_disclosures_with_llm(norm, disclosures, api_key="")
 
-    return {
+    payload = {
         "ticker": norm,
         "badge": analysis.badge,
         "impact_score": round(float(analysis.impact_score), 2),
@@ -999,19 +1033,27 @@ def get_kap_news(ticker: str) -> dict[str, Any]:
             for d in disclosures
         ],
     }
+    if len(_KAP_CACHE) >= 100:
+        _KAP_CACHE.clear()
+    _KAP_CACHE[norm] = (now_k, payload)
+    return payload
 
 
 @router.post("/simulation/paper-trading")
 def run_paper_trading(req: PaperTradingRequest) -> dict[str, Any]:
-    """TL Bazlı Sanal Portföy Simülasyonu (Model vs. Al-Tut vs. PPF Alpha)."""
+    """TL Bazlı Sanal Portföy Simülasyonu (Model vs. Al-Tut vs. PPF Alpha + Histerezis)."""
     norm = _normalize_ticker(req.ticker)
-    raw_df, primary, _, _ = _get_dataset_and_models()
+    raw_df, primary, ens, _ = _get_dataset_and_models()
+    active_model = (
+        ens if (req.use_ensemble and ens is not None and len(ens.models) >= 2) else primary
+    )
     df_processed, _, _, _ = _extract_ticker_frames(raw_df, norm, live=False, tail_rows=520)
 
     window = backtest.recent_window(
         df_processed[["Date", "close"] + config.FEATURES], months=req.months
     )
-    probs = primary.predict_proba(features.align_model_features(primary, window))[:, 1]
+    probs = active_model.predict_proba(features.align_model_features(active_model, window))[:, 1]
+    exit_thr = round(max(0.40, req.threshold - 0.05), 2) if req.use_hysteresis else None
     res = simulator.simulate_investment(
         window,
         probs,
@@ -1019,6 +1061,7 @@ def run_paper_trading(req: PaperTradingRequest) -> dict[str, Any]:
         initial_capital=req.initial_capital,
         cost=req.cost_pct / 100.0,
         ppf_annual_rate=req.ppf_annual_rate,
+        exit_threshold=exit_thr,
     )
     if res is None:
         raise HTTPException(status_code=422, detail="Simülasyon için yeterli veri bulunamadı.")
@@ -1036,6 +1079,8 @@ def run_paper_trading(req: PaperTradingRequest) -> dict[str, Any]:
 
     return {
         "ticker": norm,
+        "use_hysteresis": req.use_hysteresis,
+        "exit_threshold": exit_thr,
         "initial_capital": res.initial_capital,
         "final_value": res.final_value,
         "net_profit_tl": res.net_profit_tl,
@@ -1099,6 +1144,12 @@ def run_macro_shock(req: MacroShockRequest) -> dict[str, Any]:
 def run_walk_forward(req: WalkForwardRequest) -> dict[str, Any]:
     """BIST 100 Örneklem Dışı Walk-Forward Portföy Backtesti + Eşik/Kalibrasyon."""
     norm = _normalize_ticker(req.ticker)
+    wf_key = (norm, round(float(req.threshold), 3), int(req.top_k), int(req.cost_bps))
+    now_wf = time.monotonic()
+    cached_wf = _WF_RESULT_CACHE.get(wf_key)
+    if cached_wf is not None and (now_wf - cached_wf[0]) < _WF_RESULT_CACHE_TTL_SEC:
+        return cached_wf[1]
+
     raw_df, primary, _, _ = _get_dataset_and_models()
     meta_info = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
     cutoff_str = meta_info.get("data_cutoff_date")
@@ -1159,27 +1210,28 @@ def run_walk_forward(req: WalkForwardRequest) -> dict[str, Any]:
     t_probs = primary.predict_proba(features.align_model_features(primary, win))[:, 1]
     sweep_df = backtest.sweep_confidence_thresholds(win, t_probs, cost=req.cost_bps / 10_000.0)
 
+    # BIST 100 Örneklem Dışı (OOS) geniş örneklem üzerinde istatistiksel kalibrasyon
     cal_payload = None
-    if "next_close" in df_t.columns:
-        win_full = backtest.recent_window(df_t, months=6)
-        valid = win_full["next_close"].notna().to_numpy()
-        if valid.sum() >= 10:
-            y_real = (
-                win_full.loc[valid, "next_close"].to_numpy(dtype=float)
-                > win_full.loc[valid, "close"].to_numpy(dtype=float)
-            ).astype(int)
-            p_real = primary.predict_proba(
-                features.align_model_features(primary, win_full.loc[valid])
-            )[:, 1]
-            c_stats = calibration.evaluate_calibration(y_real, p_real)
-            rel_df, _ = calibration.compute_reliability_curve(y_real, p_real, n_bins=6)
-            cal_payload = {
-                "brier": round(float(c_stats["raw_brier"]), 4),
-                "ece": round(float(c_stats["raw_ece"]), 4),
-                "curve": rel_df.to_dict(orient="records") if not rel_df.empty else [],
-            }
+    oos_cal = oos_df.sort_values(["ticker", "Date"]).copy()
+    oos_cal["_next_close"] = oos_cal.groupby("ticker")["close"].shift(-1)
+    valid = oos_cal["_next_close"].notna().to_numpy()
+    if valid.sum() >= 50:
+        y_real = (
+            oos_cal.loc[valid, "_next_close"].to_numpy(dtype=float)
+            > oos_cal.loc[valid, "close"].to_numpy(dtype=float)
+        ).astype(int)
+        p_real = oos_cal.loc[valid, "prob"].to_numpy(dtype=float)
+        c_stats = calibration.evaluate_calibration(y_real, p_real)
+        rel_df, _ = calibration.compute_reliability_curve(y_real, p_real, n_bins=8)
+        cal_payload = {
+            "brier": round(float(c_stats["raw_brier"]), 4),
+            "ece": round(float(c_stats["raw_ece"]), 4),
+            "sample_count": int(valid.sum()),
+            "scope": "BIST 100 OOS",
+            "curve": rel_df.to_dict(orient="records") if not rel_df.empty else [],
+        }
 
-    return {
+    wf_payload = {
         "portfolio": {
             "strategy_return_pct": round(_safe_float(port_res.strategy["total_return"]) * 100.0, 2),
             "equal_weight_return_pct": round(
@@ -1199,6 +1251,22 @@ def run_walk_forward(req: WalkForwardRequest) -> dict[str, Any]:
         "threshold_sweep": sweep_df.to_dict(orient="records"),
         "calibration": cal_payload,
     }
+    if len(_WF_RESULT_CACHE) >= 32:
+        _WF_RESULT_CACHE.clear()
+    _WF_RESULT_CACHE[wf_key] = (now_wf, wf_payload)
+    return wf_payload
+
+
+def _prewarm_heavy_caches() -> None:
+    """Sunucu açılışında Fırsat Radarı ve Walk-Forward önbelleklerini arka planda ısıtır."""
+    try:
+        raw_df, _, _, _ = _get_dataset_and_models()
+        _get_indexed_dataset(raw_df)
+        get_market_scanner(refresh=False, capital=100_000.0, max_weight=0.35, live=False)
+        run_walk_forward(WalkForwardRequest(ticker="THYAO"))
+        logger.info("Arka plan önbellek ön-ısıtması tamamlandı (Scanner + Walk-Forward).")
+    except Exception as exc:
+        logger.debug("Arka plan ön-ısıtma atlandı: %s", exc)
 
 
 @router.get("/mlops/overview")

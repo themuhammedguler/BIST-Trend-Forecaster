@@ -8,6 +8,7 @@ import { AdminAnalyticsView } from "./views/AdminAnalyticsView";
 import { FundamentalView } from "./views/FundamentalView";
 import { KapNewsView } from "./views/KapNewsView";
 import { MlopsView } from "./views/MlopsView";
+import { PeerComparisonView } from "./views/PeerComparisonView";
 import { RiskDeskView } from "./views/RiskDeskView";
 import { ScannerView } from "./views/ScannerView";
 import { SimulationHubView } from "./views/SimulationHubView";
@@ -28,7 +29,6 @@ function TerminalApp() {
 
   const [techTab, setTechTab] = useState("overview");
   const [scanTab, setScanTab] = useState("table");
-  const [fundTab, setFundTab] = useState("quant");
   const [simTab, setSimTab] = useState("paper");
   const [mlopsTab, setMlopsTab] = useState("health");
 
@@ -69,7 +69,6 @@ function TerminalApp() {
     (subTab: string) => {
       if (activeView === "technical") setTechTab(subTab);
       if (activeView === "scanner") setScanTab(subTab);
-      if (activeView === "fundamental") setFundTab(subTab);
       if (activeView === "simulation") setSimTab(subTab);
       if (activeView === "mlops") setMlopsTab(subTab);
     },
@@ -127,13 +126,9 @@ function TerminalApp() {
           />
         )}
         {activeView === "risk-desk" && <RiskDeskView ticker={selectedTicker} />}
-        {activeView === "fundamental" && (
-          <FundamentalView
-            ticker={selectedTicker}
-            tickers={tickers}
-            activeTab={fundTab}
-            onChangeTab={setFundTab}
-          />
+        {activeView === "fundamental" && <FundamentalView ticker={selectedTicker} />}
+        {activeView === "peer" && (
+          <PeerComparisonView ticker={selectedTicker} tickers={tickers} />
         )}
         {activeView === "kap" && <KapNewsView ticker={selectedTicker} />}
         {activeView === "simulation" && (

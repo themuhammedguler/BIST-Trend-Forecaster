@@ -31,7 +31,7 @@ export interface SanzoWadaTheme {
 export const SANZO_WADA_THEMES: SanzoWadaTheme[] = [
   {
     id: "294",
-    name: "#294 Çivit & Okr (Streamlit)",
+    name: "#294 Çivit & Okr",
     mode: "dark",
     swatches: ["#0E141B", "#D49B54", "#5FA881"],
     colors: {

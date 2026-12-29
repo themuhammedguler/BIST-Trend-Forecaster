@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Menu,
   Newspaper,
+  Scale,
   ShieldAlert,
   X
 } from "lucide-react";
@@ -48,6 +49,7 @@ const NAV_GROUPS: Array<{
     label: "TEMEL & KANTİTATİF",
     items: [
       { id: "fundamental", title: "Kantitatif Karne", icon: <BookOpen size={16} /> },
+      { id: "peer", title: "Rakip Kıyaslama", icon: <Scale size={16} /> },
       { id: "kap", title: "KAP & Duygu", icon: <Newspaper size={16} /> }
     ]
   },
@@ -64,7 +66,8 @@ const VIEW_TITLES: Record<WorkspaceId, string> = {
   technical: "Teknik Analiz",
   scanner: "BIST 100 Fırsat Radarı",
   "risk-desk": "Risk Masası",
-  fundamental: "Kantitatif Karne & Rakip Analizi",
+  fundamental: "Kantitatif Karne & Bilanço",
+  peer: "Rakip Kıyaslama Matrisi",
   kap: "KAP Haberleri & Duygu Analizi",
   simulation: "Simülasyon Merkezi",
   mlops: "Model Doğrulama & MLOps"
@@ -184,7 +187,7 @@ export function AppShell({
               {tourStepCount > 0 && (
                 <button type="button" className="btn btn-compact" onClick={onStartTour}>
                   <HelpCircle size={14} />
-                  <span>İpucu (1/{tourStepCount})</span>
+                  <span>İpucu</span>
                 </button>
               )}
             </div>

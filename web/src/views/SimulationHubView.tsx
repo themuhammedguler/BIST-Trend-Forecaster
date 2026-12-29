@@ -44,16 +44,23 @@ const MACRO_PRESETS: Record<string, { label: string; usd: number; rate: number; 
 };
 
 interface PaperPayload {
+  initial_capital: number;
   final_value: number;
+  net_profit_tl: number;
   total_return_pct: number;
+  buy_hold_final_value: number;
   buy_hold_return_pct: number;
+  alpha_tl: number;
   alpha_pct: number;
   ppf_final_value: number;
   ppf_return_pct: number;
+  ppf_alpha_tl: number;
   ppf_alpha_pct: number;
   win_rate_pct: number;
   max_drawdown_pct: number;
   trades_count: number;
+  use_hysteresis?: boolean;
+  exit_threshold?: number | null;
   timeline: Array<{ date: string; portfolio_value: number; buy_hold_value: number; ppf_value: number }>;
 }
 
@@ -80,8 +87,15 @@ interface WalkForwardPayload {
   calibration: {
     brier: number;
     ece: number;
+    sample_count?: number;
+    scope?: string;
     curve: Array<{ mean_predicted: number; observed_rate: number; count: number }>;
   } | null;
+}
+
+function fmtSignedTL(val: number): string {
+  const abs = Math.round(Math.abs(val)).toLocaleString("tr-TR");
+  return `${val >= 0 ? "+" : "-"}${abs} TL`;
 }
 
 export function SimulationHubView({
@@ -101,6 +115,8 @@ export function SimulationHubView({
   const [paperThr, setPaperThr] = useState(0.53);
   const [ppfRate, setPpfRate] = useState(0.42);
   const [months, setMonths] = useState(6);
+  const [useHysteresis, setUseHysteresis] = useState(true);
+  const [useEnsemble, setUseEnsemble] = useState(true);
   const [paperData, setPaperData] = useState<PaperPayload | null>(null);
   const [paperKey, setPaperKey] = useState(0);
 
@@ -150,16 +166,18 @@ export function SimulationHubView({
         threshold: paperThr,
         cost_pct: 0.1,
         months,
-        ppf_annual_rate: ppfRate
+        ppf_annual_rate: ppfRate,
+        use_hysteresis: useHysteresis,
+        use_ensemble: useEnsemble
       }).then((res) => {
         if (active) setPaperData(res);
       });
-    }, 250);
+    }, 220);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [ticker, capital, paperThr, months, ppfRate]);
+  }, [ticker, capital, paperThr, months, ppfRate, useHysteresis, useEnsemble]);
 
   useEffect(() => {
     let active = true;
@@ -172,7 +190,7 @@ export function SimulationHubView({
       }).then((res) => {
         if (active) setMacroData(res);
       });
-    }, 250);
+    }, 220);
     return () => {
       active = false;
       window.clearTimeout(timer);
@@ -197,6 +215,8 @@ export function SimulationHubView({
     }
   }, [activeTab, wfData, wfLoading, runWalkForward]);
 
+  const cleanResilienceBadge = macroData?.resilience_badge.replace(/[⚠️🛡️🔥🟢🔴🟡]/g, "").trim() ?? "";
+
   return (
     <div className="stack">
       <div className="tabs-bar">
@@ -216,69 +236,114 @@ export function SimulationHubView({
 
       {activeTab === "paper" && (
         <section className="stack" data-tour-id="sim-paper">
-          <div className="card grid-4" style={{ alignItems: "end" }}>
-            <div>
-              <label className="kpi-label">HAZIR ŞABLON</label>
-              <select className="select-prominent" value={paperPreset} onChange={(e) => applyPaperPreset(e.target.value)}>
-                {Object.entries(PAPER_PRESETS).map(([k, v]) => (
-                  <option key={k} value={k}>{v.label}</option>
-                ))}
-              </select>
+          <div className="card stack" style={{ gap: 12 }}>
+            <div className="grid-4" style={{ alignItems: "end" }}>
+              <div>
+                <label className="kpi-label field-label">HAZIR ŞABLON</label>
+                <select className="select-prominent" value={paperPreset} onChange={(e) => applyPaperPreset(e.target.value)}>
+                  {Object.entries(PAPER_PRESETS).map(([k, v]) => (
+                    <option key={k} value={k}>{v.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="kpi-label field-label">SERMAYE (TL)</label>
+                <input
+                  type="number"
+                  className="select-prominent"
+                  min={10000}
+                  step={10000}
+                  value={capital}
+                  onChange={(e) => setCapital(Math.max(1000, Number(e.target.value)))}
+                />
+              </div>
+              <div>
+                <label className="kpi-label field-label">GÜVEN EŞİĞİ: %{Math.round(paperThr * 100)}</label>
+                <input type="range" min={0.5} max={0.65} step={0.01} value={paperThr} onChange={(e) => setPaperThr(Number(e.target.value))} style={{ width: "100%" }} />
+              </div>
+              <div>
+                <label className="kpi-label field-label">PPF YILLIK FAİZ: %{Math.round(ppfRate * 100)}</label>
+                <input type="range" min={0.1} max={0.65} step={0.01} value={ppfRate} onChange={(e) => setPpfRate(Number(e.target.value))} style={{ width: "100%" }} />
+              </div>
             </div>
-            <div>
-              <label className="kpi-label">SERMAYE (TL)</label>
-              <input
-                type="number"
-                className="select-prominent"
-                min={10000}
-                step={10000}
-                value={capital}
-                onChange={(e) => setCapital(Math.max(1000, Number(e.target.value)))}
-              />
-            </div>
-            <div>
-              <label className="kpi-label">GÜVEN EŞİĞİ: %{Math.round(paperThr * 100)}</label>
-              <input type="range" min={0.5} max={0.65} step={0.01} value={paperThr} onChange={(e) => setPaperThr(Number(e.target.value))} style={{ width: "100%" }} />
-            </div>
-            <div>
-              <label className="kpi-label">PPF YILLIK FAİZ: %{Math.round(ppfRate * 100)}</label>
-              <input type="range" min={0.1} max={0.65} step={0.01} value={ppfRate} onChange={(e) => setPpfRate(Number(e.target.value))} style={{ width: "100%" }} />
+
+            <div className="control-toolbar">
+              <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
+                <input type="checkbox" checked={useHysteresis} onChange={(e) => setUseHysteresis(e.target.checked)} />
+                Histerezis / Tutma Bandı (Testere Koruması · Çıkış ≤ %{Math.round(Math.max(0.4, paperThr - 0.05) * 100)})
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
+                <input type="checkbox" checked={useEnsemble} onChange={(e) => setUseEnsemble(e.target.checked)} />
+                3-Model Kalibre Topluluk (XGB + LGBM + CatBoost)
+              </label>
             </div>
           </div>
 
           {paperData && (
             <>
-              <div className="grid-4">
-                <div className="card">
-                  <div className="kpi-label">PORTFÖY SON DEĞERİ</div>
-                  <div className="kpi-value" style={{ fontSize: "1.3rem" }}>
+              <div className="grid-2">
+                <div className="card stack" style={{ gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span className="kpi-label">PORTFÖY SON DEĞERİ</span>
+                    <SignedMetric value={paperData.total_return_pct} />
+                  </div>
+                  <div className="kpi-value" style={{ margin: 0 }}>
                     {Math.round(paperData.final_value).toLocaleString("tr-TR")} TL
                   </div>
-                  <SignedMetric value={paperData.total_return_pct} explanation="Model net getirisi" />
-                </div>
-                <div className="card">
-                  <div className="kpi-label">PPF ALPHA</div>
-                  <div style={{ margin: "10px 0" }}>
-                    <SignedMetric
-                      value={paperData.ppf_alpha_pct}
-                      explanation={
-                        paperData.ppf_alpha_pct >= 0
-                          ? `PPF (+%${paperData.ppf_return_pct}) üzerinde`
-                          : `PPF (+%${paperData.ppf_return_pct}) gerisinde`
-                      }
-                    />
+                  <div className="kpi-sub">
+                    {Math.round(paperData.initial_capital).toLocaleString("tr-TR")} TL başlangıç sermayesiyle{" "}
+                    <strong style={{ color: paperData.net_profit_tl >= 0 ? "var(--bull)" : "var(--bear)" }}>
+                      {fmtSignedTL(paperData.net_profit_tl)}
+                    </strong>{" "}
+                    net sonuç.
                   </div>
                 </div>
-                <div className="card">
-                  <div className="kpi-label">AL-TUT FARKI</div>
-                  <div style={{ margin: "10px 0" }}>
-                    <SignedMetric value={paperData.alpha_pct} explanation={`Al-Tut: %${paperData.buy_hold_return_pct.toFixed(1)}`} />
+
+                <div className="card stack" style={{ gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span className="kpi-label">PPF KIYASLAMASI (PPF ALPHA)</span>
+                    <SignedMetric value={paperData.ppf_alpha_pct} />
+                  </div>
+                  <div className="kpi-value" style={{ margin: 0, fontSize: "1.32rem", color: paperData.ppf_alpha_tl >= 0 ? "var(--bull)" : "var(--bear)" }}>
+                    {fmtSignedTL(paperData.ppf_alpha_tl)}
+                  </div>
+                  <div className="kpi-sub">
+                    PPF alınsaydı <strong>{Math.round(paperData.ppf_final_value).toLocaleString("tr-TR")} TL</strong> (+%{paperData.ppf_return_pct.toFixed(1)}) olurdu; modele göre{" "}
+                    <strong style={{ color: paperData.ppf_alpha_pct >= 0 ? "var(--bull)" : "var(--bear)" }}>
+                      {paperData.ppf_alpha_pct >= 0 ? `+${paperData.ppf_alpha_pct.toFixed(1)}% önde` : `${paperData.ppf_alpha_pct.toFixed(1)}% geride`}
+                    </strong>.
                   </div>
                 </div>
-                <div className="card">
-                  <div className="kpi-label">İŞLEM & RİSK</div>
-                  <div className="kpi-value" style={{ fontSize: "1.2rem" }}>%{paperData.win_rate_pct} İsabet</div>
-                  <div className="kpi-sub">{paperData.trades_count} işlem · Maks. Düşüş %{paperData.max_drawdown_pct}</div>
+
+                <div className="card stack" style={{ gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span className="kpi-label">AL-TUT KIYASLAMASI</span>
+                    <SignedMetric value={paperData.alpha_pct} />
+                  </div>
+                  <div className="kpi-value" style={{ margin: 0, fontSize: "1.32rem", color: paperData.alpha_tl >= 0 ? "var(--bull)" : "var(--bear)" }}>
+                    {fmtSignedTL(paperData.alpha_tl)}
+                  </div>
+                  <div className="kpi-sub">
+                    Al-Tut yapılsaydı <strong>{Math.round(paperData.buy_hold_final_value).toLocaleString("tr-TR")} TL</strong> ({paperData.buy_hold_return_pct >= 0 ? "+" : ""}%{paperData.buy_hold_return_pct.toFixed(1)}) olurdu; modele göre{" "}
+                    <strong style={{ color: paperData.alpha_pct >= 0 ? "var(--bull)" : "var(--bear)" }}>
+                      {paperData.alpha_pct >= 0 ? `+${paperData.alpha_pct.toFixed(1)}% önde` : `${paperData.alpha_pct.toFixed(1)}% geride`}
+                    </strong>.
+                  </div>
+                </div>
+
+                <div className="card stack" style={{ gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span className="kpi-label">İŞLEM & RİSK</span>
+                    <span className="pill-badge pill-neutral">{paperData.trades_count} işlem</span>
+                  </div>
+                  <div className="kpi-value" style={{ margin: 0, fontSize: "1.32rem" }}>
+                    %{paperData.win_rate_pct} İsabet
+                  </div>
+                  <div className="kpi-sub">
+                    Maksimum Düşüş:{" "}
+                    <strong style={{ color: "var(--bear)" }}>%{paperData.max_drawdown_pct.toFixed(1)}</strong>
+                    {paperData.exit_threshold ? ` · Tutma bandı aktif (çıkış ≤ %${Math.round(paperData.exit_threshold * 100)})` : " · Tek eşikli mod"}
+                  </div>
                 </div>
               </div>
 
@@ -311,9 +376,9 @@ export function SimulationHubView({
 
       {activeTab === "macro" && (
         <section className="stack" data-tour-id="sim-macro">
-          <div className="card grid-4" style={{ alignItems: "end" }}>
+          <div className="card macro-controls-grid">
             <div>
-              <label className="kpi-label">HAZIR ŞOK SENARYOSU</label>
+              <label className="kpi-label field-label">HAZIR ŞOK SENARYOSU</label>
               <select className="select-prominent" value={macroPreset} onChange={(e) => applyMacroPreset(e.target.value)}>
                 {Object.entries(MACRO_PRESETS).map(([k, v]) => (
                   <option key={k} value={k}>{v.label}</option>
@@ -321,15 +386,15 @@ export function SimulationHubView({
               </select>
             </div>
             <div>
-              <label className="kpi-label">USD/TRY: {usdShock >= 0 ? "+" : ""}{usdShock}%</label>
+              <label className="kpi-label field-label">USD/TRY: {usdShock >= 0 ? "+" : ""}{usdShock}%</label>
               <input type="range" min={-20} max={40} step={5} value={usdShock} onChange={(e) => setUsdShock(Number(e.target.value))} style={{ width: "100%" }} />
             </div>
             <div>
-              <label className="kpi-label">FAİZ: {rateShock >= 0 ? "+" : ""}{rateShock} bps</label>
+              <label className="kpi-label field-label">FAİZ: {rateShock >= 0 ? "+" : ""}{rateShock} bps</label>
               <input type="range" min={-500} max={750} step={50} value={rateShock} onChange={(e) => setRateShock(Number(e.target.value))} style={{ width: "100%" }} />
             </div>
             <div>
-              <label className="kpi-label">BRENT PETROL: {oilShock >= 0 ? "+" : ""}{oilShock}%</label>
+              <label className="kpi-label field-label">BRENT: {oilShock >= 0 ? "+" : ""}{oilShock}%</label>
               <input type="range" min={-30} max={50} step={5} value={oilShock} onChange={(e) => setOilShock(Number(e.target.value))} style={{ width: "100%" }} />
             </div>
           </div>
@@ -338,9 +403,7 @@ export function SimulationHubView({
             <>
               <ChartCard
                 title={`${ticker} Makro Şok Duyarlılığı (${macroData.sector})`}
-                subtitle={macroData.verdict}
                 onReset={() => setMacroKey((k) => k + 1)}
-                extra={<SignedMetric value={macroData.total_impact_pct} explanation={macroData.resilience_badge} />}
               >
                 <div style={{ width: "100%", height: 245 }}>
                   <ResponsiveContainer key={macroKey}>
@@ -366,16 +429,50 @@ export function SimulationHubView({
                 </div>
               </ChartCard>
 
-              <div className="grid-3">
-                {macroData.tornado.map((item) => (
-                  <div className="card" key={item.factor}>
-                    <div className="kpi-label">{item.factor}</div>
-                    <div style={{ margin: "8px 0" }}>
-                      <SignedMetric value={item.impact_pct} />
+              <div className="verdict-banner">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                  <span
+                    className={`pill-badge ${macroData.total_impact_pct >= 0 ? "pill-bull" : "pill-bear"}`}
+                    style={{ fontSize: "0.82rem", padding: "4px 10px" }}
+                  >
+                    {cleanResilienceBadge}
+                  </span>
+                  <SignedMetric value={macroData.total_impact_pct} explanation="Toplam tahmini net kâr etkisi" />
+                </div>
+                <div style={{ fontSize: "0.93rem", color: "var(--text-primary)", lineHeight: 1.6 }}>
+                  <HighlightedText text={macroData.verdict} />
+                </div>
+              </div>
+
+              <div className="grouped-panel">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <h3 className="card-title">Faktör Bazlı Kârlılık Etki Kırılımı</h3>
+                  <span className="kpi-label">{macroData.sector}</span>
+                </div>
+                <div className="grid-3">
+                  {macroData.tornado.map((item) => (
+                    <div
+                      key={item.factor}
+                      style={{
+                        background: "var(--bg-canvas)",
+                        border: "1px solid var(--border-subtle)",
+                        borderRadius: 10,
+                        padding: "14px 16px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                        <span className="kpi-label">{item.factor}</span>
+                        <SignedMetric value={item.impact_pct} />
+                      </div>
+                      <div className="kpi-sub">
+                        <HighlightedText text={item.driver} />
+                      </div>
                     </div>
-                    <div className="kpi-sub"><HighlightedText text={item.driver} /></div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </>
           )}
@@ -386,11 +483,11 @@ export function SimulationHubView({
         <section className="stack" data-tour-id="sim-wf">
           <div className="card grid-3" style={{ alignItems: "end" }}>
             <div>
-              <label className="kpi-label">GİRİŞ EŞİĞİ: %{Math.round(wfThr * 100)}</label>
+              <label className="kpi-label field-label">GİRİŞ EŞİĞİ: %{Math.round(wfThr * 100)}</label>
               <input type="range" min={0.5} max={0.62} step={0.01} value={wfThr} onChange={(e) => setWfThr(Number(e.target.value))} style={{ width: "100%" }} />
             </div>
             <div>
-              <label className="kpi-label">GÜNLÜK TOP-K HİSSE: {topK}</label>
+              <label className="kpi-label field-label">GÜNLÜK TOP-K HİSSE: {topK}</label>
               <input type="range" min={2} max={10} step={1} value={topK} onChange={(e) => setTopK(Number(e.target.value))} style={{ width: "100%" }} />
             </div>
             <button type="button" className="btn btn-primary" onClick={runWalkForward} disabled={wfLoading}>
@@ -461,13 +558,13 @@ export function SimulationHubView({
 
       {activeTab === "calibration" && (
         <section className="stack" data-tour-id="sim-cal">
-          {wfLoading && !wfData && <div className="card">Eşik taraması ve kalibrasyon hesaplanıyor...</div>}
+          {wfLoading && !wfData && <div className="card kpi-sub">Eşik taraması ve kalibrasyon hesaplanıyor...</div>}
           {wfData && (
             <>
               {wfData.calibration && (
                 <ChartCard
                   title="Olasılık Kalibrasyonu (Reliability Curve)"
-                  subtitle="Modelin ürettiği olasılıkların gerçekleşen yükseliş oranıyla uyumu"
+                  subtitle={`${wfData.calibration.scope ?? "BIST 100 OOS"} · ${(wfData.calibration.sample_count ?? 0).toLocaleString("tr-TR")} örneklem dışı tahmin`}
                   onReset={() => setCalKey((k) => k + 1)}
                   extra={
                     <span className="pill-badge pill-neutral">
@@ -475,7 +572,7 @@ export function SimulationHubView({
                     </span>
                   }
                 >
-                  <div style={{ width: "100%", height: 250 }}>
+                  <div style={{ width: "100%", height: 260 }}>
                     <ResponsiveContainer key={calKey}>
                       <LineChart
                         data={wfData.calibration.curve.map((pt) => ({
@@ -492,7 +589,7 @@ export function SimulationHubView({
                         />
                         <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
                         <Line type="monotone" dataKey="ideal_rate" name="İdeal Kalibrasyon" stroke={theme.colors.textMuted} strokeDasharray="4 4" dot={false} strokeWidth={1.6} />
-                        <Line type="monotone" dataKey="observed_rate" name="Gerçekleşen Oran" stroke={theme.colors.accentPrimary} strokeWidth={2.4} />
+                        <Line type="monotone" dataKey="observed_rate" name="Gerçekleşen Oran" stroke={theme.colors.accentPrimary} strokeWidth={2.5} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -501,16 +598,18 @@ export function SimulationHubView({
 
               {wfData.threshold_sweep.length > 0 && (
                 <div className="card">
-                  <h3 className="card-title" style={{ marginBottom: 10 }}>Güven Eşiği Hassasiyet Taraması</h3>
+                  <h3 className="card-title" style={{ marginBottom: 10 }}>
+                    {ticker} Güven Eşiği Hassasiyet Taraması
+                  </h3>
                   <ComparisonTable
                     rows={wfData.threshold_sweep}
                     columns={[
                       { key: "e", label: "Eşik", render: (r) => String(r["Eşik"] ?? "") },
                       {
                         key: "g",
-                        label: "Toplam Getiri (%)",
-                        render: (r) => `%${Number(r["Toplam Getiri (%)"] ?? 0).toFixed(2)}`,
-                        numericValue: (r) => Number(r["Toplam Getiri (%)"] ?? 0),
+                        label: "Net Getiri (%)",
+                        render: (r) => `%${Number(r["Net Getiri (%)"] ?? 0).toFixed(2)}`,
+                        numericValue: (r) => Number(r["Net Getiri (%)"] ?? 0),
                         rule: { threshold: 0, higherIsBetter: true }
                       },
                       {
@@ -520,7 +619,22 @@ export function SimulationHubView({
                         numericValue: (r) => Number(r["Sharpe"] ?? 0),
                         rule: { threshold: 0.5, higherIsBetter: true }
                       },
-                      { key: "p", label: "Pozisyon Oranı (%)", render: (r) => `%${Number(r["Pozisyon Oranı (%)"] ?? 0).toFixed(1)}` }
+                      {
+                        key: "wr",
+                        label: "İsabet (%)",
+                        render: (r) => `%${Number(r["İsabet (%)"] ?? 0).toFixed(1)}`,
+                        numericValue: (r) => Number(r["İsabet (%)"] ?? 0),
+                        rule: { threshold: 50, higherIsBetter: true }
+                      },
+                      {
+                        key: "mdd",
+                        label: "Maks. Düşüş",
+                        render: (r) => `%${Number(r["Maks. Düşüş (%)"] ?? 0).toFixed(1)}`,
+                        numericValue: (r) => Math.abs(Number(r["Maks. Düşüş (%)"] ?? 0)),
+                        rule: { threshold: 15, higherIsBetter: false }
+                      },
+                      { key: "t", label: "İşlem", render: (r) => String(r["İşlem Sayısı"] ?? "—") },
+                      { key: "p", label: "Pozisyon (%)", render: (r) => `%${Number(r["Pozisyon Oranı (%)"] ?? 0).toFixed(1)}` }
                     ]}
                   />
                 </div>

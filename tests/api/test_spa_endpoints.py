@@ -112,3 +112,11 @@ def test_scanner_endpoint_returns_breadth_and_rows():
     assert {"bull", "neutral", "bear", "avg_prob_pct", "regime_label"} <= set(
         body["breadth"].keys()
     )
+
+
+def test_walk_forward_returns_net_return_sweep_and_bist100_calibration():
+    wf = spa_routes.run_walk_forward(spa_routes.WalkForwardRequest(ticker="THYAO"))
+    assert len(wf["threshold_sweep"]) >= 4
+    assert "Net Getiri (%)" in wf["threshold_sweep"][0]
+    assert wf["calibration"] is not None
+    assert wf["calibration"]["sample_count"] > 500
