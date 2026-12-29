@@ -664,9 +664,7 @@ def _score_from_historical_csv(
                 new_xu["close"] = live_xu_close
                 macro_recent = pd.concat([macro_recent, new_xu], ignore_index=True)
 
-    feat_df = features.add_features(
-        stock_df, macro_df=macro_recent, drop_incomplete_target=False
-    )
+    feat_df = features.add_features(stock_df, macro_df=macro_recent, drop_incomplete_target=False)
     latest = feat_df.sort_values("Date").groupby("ticker").tail(1).copy()
     X_all = features.align_model_features(model, latest)
     probs = model.predict_proba(X_all)[:, 1]
