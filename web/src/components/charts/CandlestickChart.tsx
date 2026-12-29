@@ -205,7 +205,9 @@ export function CandlestickChart({
     if (showVolume) {
       const volSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: "volume" },
-        priceScaleId: "vol"
+        priceScaleId: "vol",
+        lastValueVisible: false,
+        priceLineVisible: false
       });
       chart.priceScale("vol").applyOptions({
         scaleMargins: { top: 0.80, bottom: 0.01 }
