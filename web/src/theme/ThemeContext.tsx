@@ -13,7 +13,7 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
-const STORAGE_KEY = "bist_theme_v2";
+const STORAGE_KEY = "bist_theme_v3";
 
 function applyThemeCssVars(theme: SanzoWadaTheme): void {
   const root = document.documentElement;

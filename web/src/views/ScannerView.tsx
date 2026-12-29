@@ -4,6 +4,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Legend,
   Pie,
   PieChart,
@@ -17,9 +18,9 @@ import { Download, RefreshCw, Star } from "lucide-react";
 import { apiGet } from "../api/client";
 import {
   ChartCard,
+  CustomChartTooltip,
   RECHARTS_CURSOR_STYLE,
-  RECHARTS_LEGEND_STYLE,
-  RECHARTS_TOOLTIP_STYLE
+  RECHARTS_LEGEND_STYLE
 } from "../components/charts/ThemedRecharts";
 import { SignedMetric } from "../components/data/SignedMetric";
 import { useTheme } from "../theme/ThemeContext";
@@ -37,6 +38,13 @@ interface ScannerPayload {
   pulse: {
     gainers: Array<{ ticker: string; price: number; change_pct: number }>;
     losers: Array<{ ticker: string; price: number; change_pct: number }>;
+  };
+  breadth?: {
+    bull: number;
+    neutral: number;
+    bear: number;
+    avg_prob_pct: number;
+    regime_label: string;
   };
   rows: ScanRow[];
   top_bull: ScanRow[];
@@ -138,6 +146,11 @@ export function ScannerView({
 
   const bullCount = filtered.filter((r) => r.signal === "Yükseliş").length;
   const bearCount = filtered.filter((r) => r.signal === "Düşüş").length;
+  const neutralCount = filtered.length - bullCount - bearCount;
+  const avgProb =
+    filtered.length > 0
+      ? filtered.reduce((s, r) => s + r.prob_pct, 0) / filtered.length
+      : (data.breadth?.avg_prob_pct ?? 50);
   const topRow = filtered[0] ?? data.rows[0];
   const topSector = data.sectors[0];
   const watchRows = data.rows.filter((r) => watchlist.includes(r.ticker));
@@ -160,11 +173,14 @@ export function ScannerView({
       <section className="grid-3">
         <div className="card">
           <div className="kpi-label">PİYASA GENİŞLİĞİ</div>
-          <div className="kpi-value" style={{ fontSize: "1.26rem" }}>
+          <div className="kpi-value" style={{ fontSize: "1.16rem" }}>
             <span style={{ color: "var(--bull)" }}>{bullCount} Alım</span> ·{" "}
+            <span style={{ color: "var(--warn)" }}>{neutralCount} Nötr</span> ·{" "}
             <span style={{ color: "var(--bear)" }}>{bearCount} Risk</span>
           </div>
-          <div className="kpi-sub">Toplam {filtered.length} hisse listeleniyor</div>
+          <div className="kpi-sub">
+            Ort. %{avgProb.toFixed(1)} · {data.breadth?.regime_label ?? `${filtered.length} hisse`}
+          </div>
         </div>
         <div className="card">
           <div className="kpi-label">EN GÜÇLÜ SİNYAL</div>
@@ -428,18 +444,24 @@ export function ScannerView({
         >
           <div style={{ width: "100%", height: Math.max(320, data.sectors.length * 32) }}>
             <ResponsiveContainer key={sectorKey}>
-              <BarChart data={data.sectors} layout="vertical" margin={{ left: 24, right: 24 }}>
+              <BarChart data={data.sectors} layout="vertical" margin={{ left: 24, right: 52 }}>
                 <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
                 <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => `%${v}`} />
                 <YAxis type="category" dataKey="sector" width={165} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
                 {sectorMetric === "avg_change_pct" && <ReferenceLine x={0} stroke={theme.colors.borderProminent} />}
-                <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} formatter={(v: number) => [`%${v.toFixed(2)}`, sectorMetric === "avg_prob_pct" ? "Ort. Olasılık" : "Ort. Değişim"]} />
-                <Bar dataKey={sectorMetric} radius={[0, 4, 4, 0]}>
+                <Tooltip content={<CustomChartTooltip valueFormat={sectorMetric === "avg_prob_pct" ? "pct" : "signedPct"} />} cursor={RECHARTS_CURSOR_STYLE} />
+                <Bar dataKey={sectorMetric} name={sectorMetric === "avg_prob_pct" ? "Ort. Olasılık" : "Ort. Değişim"} radius={[0, 4, 4, 0]}>
                   {data.sectors.map((s, idx) => {
                     const val = s[sectorMetric];
                     const pos = sectorMetric === "avg_prob_pct" ? val >= 50 : val >= 0;
                     return <Cell key={idx} fill={pos ? theme.colors.bull : theme.colors.bear} />;
                   })}
+                  <LabelList
+                    dataKey={sectorMetric}
+                    position="right"
+                    formatter={(v: number) => `${sectorMetric === "avg_change_pct" && v > 0 ? "+" : ""}%${v.toFixed(1)}`}
+                    style={{ fill: theme.colors.textSecondary, fontSize: 11, fontWeight: 700 }}
+                  />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -458,15 +480,15 @@ export function ScannerView({
               {mptChartData.length === 0 ? (
                 <div className="kpi-sub">Optimizasyon için yeterli yükseliş adayı bulunamadı.</div>
               ) : (
-                <div style={{ width: "100%", height: 260 }}>
+                <div style={{ width: "100%", height: 265, position: "relative" }}>
                   <ResponsiveContainer key={portKey}>
                     <PieChart>
-                      <Pie data={mptChartData} dataKey="weight" nameKey="name" innerRadius={58} outerRadius={92} paddingAngle={2}>
+                      <Pie data={mptChartData} dataKey="weight" nameKey="name" innerRadius={62} outerRadius={96} paddingAngle={2}>
                         {mptChartData.map((_, i) => (
                           <Cell key={i} fill={pieColors[i % pieColors.length]} />
                         ))}
                       </Pie>
-                      <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} formatter={(v: number) => [`%${v.toFixed(1)}`, "Ağırlık"]} />
+                      <Tooltip content={<CustomChartTooltip valueFormat="pct" />} />
                       <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
                     </PieChart>
                   </ResponsiveContainer>

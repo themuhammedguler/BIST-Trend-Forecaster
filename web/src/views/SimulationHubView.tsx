@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  Area,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  LabelList,
   Legend,
   Line,
   LineChart,
@@ -16,12 +19,13 @@ import {
 import { apiPost } from "../api/client";
 import {
   ChartCard,
+  CustomChartTooltip,
   formatTL,
   RECHARTS_CURSOR_STYLE,
-  RECHARTS_LEGEND_STYLE,
-  RECHARTS_TOOLTIP_STYLE
+  RECHARTS_LEGEND_STYLE
 } from "../components/charts/ThemedRecharts";
 import { ComparisonTable } from "../components/data/ComparisonTable";
+import { HighlightedText } from "../components/data/HighlightedText";
 import { SignedMetric } from "../components/data/SignedMetric";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -279,22 +283,24 @@ export function SimulationHubView({
               </div>
 
               <ChartCard title="Sanal Portföy Büyüme Eğrisi (TL)" onReset={() => setPaperKey((k) => k + 1)}>
-                <div style={{ width: "100%", height: 300 }}>
+                <div style={{ width: "100%", height: 310 }}>
                   <ResponsiveContainer key={paperKey}>
-                    <LineChart data={paperData.timeline} margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>
+                    <ComposedChart data={paperData.timeline} margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>
+                      <defs>
+                        <linearGradient id="paperGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={theme.colors.bull} stopOpacity={0.32} />
+                          <stop offset="95%" stopColor={theme.colors.bull} stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
                       <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
                       <XAxis dataKey="date" stroke={theme.colors.textMuted} tick={{ fontSize: 11 }} minTickGap={24} />
                       <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => formatTL(v)} />
-                      <Tooltip
-                        contentStyle={RECHARTS_TOOLTIP_STYLE}
-                        cursor={RECHARTS_CURSOR_STYLE}
-                        formatter={(val: number, name: string) => [`${Math.round(val).toLocaleString("tr-TR")} TL`, name]}
-                      />
+                      <Tooltip content={<CustomChartTooltip valueFormat="tl" />} cursor={RECHARTS_CURSOR_STYLE} />
                       <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
-                      <Line type="monotone" dataKey="portfolio_value" name="Model Portföyü" stroke={theme.colors.bull} dot={false} strokeWidth={2.4} />
+                      <Area type="monotone" dataKey="portfolio_value" name="Model Portföyü" stroke={theme.colors.bull} fill="url(#paperGrad)" dot={false} strokeWidth={2.5} />
                       <Line type="monotone" dataKey="buy_hold_value" name="Al ve Tut" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
                       <Line type="monotone" dataKey="ppf_value" name={`PPF (%${Math.round(ppfRate * 100)}/yıl)`} stroke={theme.colors.accentPrimary} strokeDasharray="5 4" dot={false} strokeWidth={1.9} />
-                    </LineChart>
+                    </ComposedChart>
                   </ResponsiveContainer>
                 </div>
               </ChartCard>
@@ -336,18 +342,24 @@ export function SimulationHubView({
                 onReset={() => setMacroKey((k) => k + 1)}
                 extra={<SignedMetric value={macroData.total_impact_pct} explanation={macroData.resilience_badge} />}
               >
-                <div style={{ width: "100%", height: 240 }}>
+                <div style={{ width: "100%", height: 245 }}>
                   <ResponsiveContainer key={macroKey}>
-                    <BarChart data={macroData.tornado} layout="vertical" margin={{ left: 24, right: 24 }}>
+                    <BarChart data={macroData.tornado} layout="vertical" margin={{ left: 24, right: 56 }}>
                       <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
                       <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => `${v > 0 ? "+" : ""}${v}%`} />
                       <YAxis type="category" dataKey="factor" width={180} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
                       <ReferenceLine x={0} stroke={theme.colors.borderProminent} strokeWidth={1.5} />
-                      <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} formatter={(v: number) => [`${v > 0 ? "+" : ""}${v.toFixed(2)}%`, "Net Kâr Etkisi"]} />
-                      <Bar dataKey="impact_pct" name="Net Kâr Etkisi (%)" radius={[0, 5, 5, 0]}>
+                      <Tooltip content={<CustomChartTooltip valueFormat="signedPct" />} cursor={RECHARTS_CURSOR_STYLE} />
+                      <Bar dataKey="impact_pct" name="Net Kâr Etkisi" radius={[0, 5, 5, 0]}>
                         {macroData.tornado.map((entry, idx) => (
                           <Cell key={idx} fill={entry.impact_pct >= 0 ? theme.colors.bull : theme.colors.bear} />
                         ))}
+                        <LabelList
+                          dataKey="impact_pct"
+                          position="right"
+                          formatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`}
+                          style={{ fill: theme.colors.textSecondary, fontSize: 11, fontWeight: 700 }}
+                        />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
@@ -361,7 +373,7 @@ export function SimulationHubView({
                     <div style={{ margin: "8px 0" }}>
                       <SignedMetric value={item.impact_pct} />
                     </div>
-                    <div className="kpi-sub">{item.driver}</div>
+                    <div className="kpi-sub"><HighlightedText text={item.driver} /></div>
                   </div>
                 ))}
               </div>
@@ -420,19 +432,25 @@ export function SimulationHubView({
               </div>
 
               <ChartCard title="Walk-Forward Kümülatif Net Getiri (%)" onReset={() => setWfKey((k) => k + 1)}>
-                <div style={{ width: "100%", height: 300 }}>
+                <div style={{ width: "100%", height: 310 }}>
                   <ResponsiveContainer key={wfKey}>
-                    <LineChart data={wfData.portfolio.curve}>
+                    <ComposedChart data={wfData.portfolio.curve}>
+                      <defs>
+                        <linearGradient id="wfGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={theme.colors.bull} stopOpacity={0.30} />
+                          <stop offset="95%" stopColor={theme.colors.bull} stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
                       <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
                       <XAxis dataKey="date" stroke={theme.colors.textMuted} tick={{ fontSize: 11 }} minTickGap={24} />
                       <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${v}`} />
                       <ReferenceLine y={0} stroke={theme.colors.borderProminent} strokeDasharray="3 3" />
-                      <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} formatter={(v: number, n: string) => [`%${v.toFixed(2)}`, n]} />
+                      <Tooltip content={<CustomChartTooltip valueFormat="signedPct" />} cursor={RECHARTS_CURSOR_STYLE} />
                       <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
-                      <Line type="monotone" dataKey="strategy_pct" name={`AI Top-${topK} (Net)`} stroke={theme.colors.bull} dot={false} strokeWidth={2.4} />
+                      <Area type="monotone" dataKey="strategy_pct" name={`AI Top-${topK} (Net)`} stroke={theme.colors.bull} fill="url(#wfGrad)" dot={false} strokeWidth={2.5} />
                       <Line type="monotone" dataKey="equal_weight_pct" name="BIST 100 Eşit Ağırlık" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
                       <Line type="monotone" dataKey="xu100_pct" name="XU100 Al-Tut" stroke={theme.colors.accentPrimary} strokeDasharray="5 4" dot={false} strokeWidth={1.8} />
-                    </LineChart>
+                    </ComposedChart>
                   </ResponsiveContainer>
                 </div>
               </ChartCard>
@@ -469,9 +487,8 @@ export function SimulationHubView({
                         <XAxis dataKey="mean_predicted" stroke={theme.colors.textMuted} tickFormatter={(v) => `%${(v * 100).toFixed(0)}`} />
                         <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${(v * 100).toFixed(0)}`} />
                         <Tooltip
-                          contentStyle={RECHARTS_TOOLTIP_STYLE}
+                          content={<CustomChartTooltip valueFormat="ratioPct" />}
                           cursor={RECHARTS_CURSOR_STYLE}
-                          formatter={(val: number, name: string) => [`%${(val * 100).toFixed(1)}`, name]}
                         />
                         <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
                         <Line type="monotone" dataKey="ideal_rate" name="İdeal Kalibrasyon" stroke={theme.colors.textMuted} strokeDasharray="4 4" dot={false} strokeWidth={1.6} />

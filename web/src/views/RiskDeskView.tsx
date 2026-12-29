@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiGet } from "../api/client";
+import { HighlightedText } from "../components/data/HighlightedText";
 import { SignedMetric } from "../components/data/SignedMetric";
 
 interface RiskDeskPayload {
@@ -223,7 +224,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
               style={{ width: `${Math.min(100, data.kelly.recommended_pct * 4)}%`, background: "var(--accent-primary)" }}
             />
           </div>
-          <div className="kpi-sub">{data.kelly.rationale}</div>
+          <div className="kpi-sub"><HighlightedText text={data.kelly.rationale} /></div>
         </div>
 
         <div className="card stack" style={{ gap: 8 }}>
@@ -237,7 +238,7 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
                   <strong>{p.name}</strong>
                   <span className="pill-badge pill-neutral">{p.signal}</span>
                 </div>
-                <div className="kpi-sub" style={{ marginTop: 2 }}>{p.description}</div>
+                <div className="kpi-sub" style={{ marginTop: 2 }}><HighlightedText text={p.description} /></div>
               </div>
             ))
           )}

@@ -4,6 +4,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Legend,
   Line,
   LineChart,
@@ -17,9 +18,9 @@ import { RefreshCw } from "lucide-react";
 import { apiGet } from "../api/client";
 import {
   ChartCard,
+  CustomChartTooltip,
   RECHARTS_CURSOR_STYLE,
-  RECHARTS_LEGEND_STYLE,
-  RECHARTS_TOOLTIP_STYLE
+  RECHARTS_LEGEND_STYLE
 } from "../components/charts/ThemedRecharts";
 import { ComparisonTable } from "../components/data/ComparisonTable";
 import { SignedMetric } from "../components/data/SignedMetric";
@@ -165,19 +166,25 @@ export function MlopsView({
             subtitle={`Ortalama PSI: ${data.drift.summary.mean_psi.toFixed(4)} · Maksimum PSI: ${data.drift.summary.max_psi.toFixed(4)} (<0.10 Sağlıklı, >0.25 Kritik)`}
             onReset={() => setPsiKey((k) => k + 1)}
           >
-            <div style={{ width: "100%", height: 320 }}>
+            <div style={{ width: "100%", height: 330 }}>
               <ResponsiveContainer key={psiKey}>
-                <BarChart data={topPsi} layout="vertical" margin={{ left: 20, right: 24 }}>
+                <BarChart data={topPsi} layout="vertical" margin={{ left: 20, right: 54 }}>
                   <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
                   <XAxis type="number" stroke={theme.colors.textMuted} />
                   <YAxis type="category" dataKey="Öznitelik" width={135} stroke={theme.colors.textSecondary} tick={{ fontSize: 11 }} />
                   <ReferenceLine x={0.1} stroke={theme.colors.warn} strokeDasharray="4 4" />
                   <ReferenceLine x={0.25} stroke={theme.colors.bear} strokeDasharray="4 4" />
-                  <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
-                  <Bar dataKey="PSI" radius={[0, 4, 4, 0]}>
+                  <Tooltip content={<CustomChartTooltip valueFormat="raw" />} cursor={RECHARTS_CURSOR_STYLE} />
+                  <Bar dataKey="PSI" name="PSI Değeri" radius={[0, 4, 4, 0]}>
                     {topPsi.map((entry, idx) => (
                       <Cell key={idx} fill={entry.PSI > 0.25 ? theme.colors.bear : entry.PSI > 0.1 ? theme.colors.warn : theme.colors.bull} />
                     ))}
+                    <LabelList
+                      dataKey="PSI"
+                      position="right"
+                      formatter={(v: number) => v.toFixed(3)}
+                      style={{ fill: theme.colors.textSecondary, fontSize: 11, fontWeight: 700 }}
+                    />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -279,7 +286,7 @@ export function MlopsView({
                     <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
                     <XAxis dataKey="run" stroke={theme.colors.textMuted} />
                     <YAxis stroke={theme.colors.textMuted} domain={["auto", "auto"]} tickFormatter={(v) => `%${v}`} />
-                    <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
+                    <Tooltip content={<CustomChartTooltip valueFormat="pct" />} cursor={RECHARTS_CURSOR_STYLE} />
                     <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
                     <Line type="monotone" dataKey="accuracy_pct" name="Test Doğruluğu (%)" stroke={theme.colors.bull} strokeWidth={2.2} />
                     <Line type="monotone" dataKey="roc_auc_pct" name="ROC-AUC (%)" stroke={theme.colors.accentPrimary} strokeWidth={2.2} />

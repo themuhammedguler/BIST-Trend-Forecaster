@@ -97,6 +97,13 @@ function TerminalApp() {
         onSelectTicker={(t) => {
           setSelectedTicker(t);
           setTourIndex(null);
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set("ticker", t);
+            window.history.replaceState({}, "", url.toString());
+          } catch {
+            // ignore
+          }
         }}
         activeView={activeView}
         onSelectView={(v) => {

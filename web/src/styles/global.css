@@ -1,23 +1,23 @@
 :root {
-  --bg-canvas: #0e1521;
-  --bg-surface: #162030;
-  --bg-elevated: #1f2d42;
-  --border-subtle: #2e415c;
-  --border-prominent: #4e6c94;
-  --text-primary: #f0f2f5;
-  --text-secondary: #cbd4e1;
-  --text-muted: #a0afc4;
-  --accent-primary: #ec986e;
-  --accent-secondary: #6cc09a;
-  --bull: #6cc09a;
-  --bear: #f28579;
-  --warn: #ebb864;
-  --bull-bg: rgba(108, 192, 154, 0.14);
-  --bear-bg: rgba(242, 133, 121, 0.14);
-  --warn-bg: rgba(235, 184, 100, 0.14);
-  --accent-bg: rgba(236, 152, 110, 0.14);
-  --chart-grid: #223147;
-  --chart-hover: rgba(236, 152, 110, 0.14);
+  --bg-canvas: #0e141b;
+  --bg-surface: #161f28;
+  --bg-elevated: #1f2b37;
+  --border-subtle: #2c3b49;
+  --border-prominent: #4a657c;
+  --text-primary: #f2ede4;
+  --text-secondary: #d6cfc2;
+  --text-muted: #9ca39b;
+  --accent-primary: #d49b54;
+  --accent-secondary: #5b9aa0;
+  --bull: #5fa881;
+  --bear: #e38b80;
+  --warn: #e9be73;
+  --bull-bg: rgba(95, 168, 129, 0.16);
+  --bear-bg: rgba(209, 96, 82, 0.16);
+  --warn-bg: rgba(217, 160, 67, 0.16);
+  --accent-bg: rgba(212, 155, 84, 0.18);
+  --chart-grid: #22303d;
+  --chart-hover: rgba(91, 154, 160, 0.16);
 }
 
 * {
@@ -38,7 +38,7 @@ body,
 
 input[type="range"],
 input[type="checkbox"] {
-  accent-color: var(--accent-primary);
+  accent-color: var(--bull);
 }
 
 .app-layout {
@@ -69,10 +69,11 @@ input[type="checkbox"] {
 }
 
 .brand-avatar {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   border: 1.5px solid var(--accent-primary);
+  box-shadow: 0 0 12px var(--accent-bg);
   object-fit: cover;
   flex-shrink: 0;
 }

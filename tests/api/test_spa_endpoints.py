@@ -91,3 +91,24 @@ def test_analytics_event_and_admin_key_protection(tmp_path, monkeypatch):
     # Doğru anahtarla özet dönmeli
     ok = spa_routes.get_analytics_admin_summary(x_admin_key="test-admin-secret")
     assert ok["total_views"] >= 1
+
+
+def test_risk_desk_endpoint_returns_valid_kelly_and_levels():
+    body = spa_routes.get_risk_desk("THYAO")
+    assert body["ticker"] == "THYAO"
+    assert body["current_price"] > 0
+    assert "recommended_pct" in body["kelly"]
+    assert "rationale" in body["kelly"]
+    assert body["pivot"]["pivot"] is not None
+    assert body["atr_exits"] is not None
+
+
+def test_scanner_endpoint_returns_breadth_and_rows():
+    body = spa_routes.get_market_scanner(
+        refresh=False, capital=100_000.0, max_weight=0.35, live=False
+    )
+    assert len(body["rows"]) == 100
+    assert "breadth" in body
+    assert {"bull", "neutral", "bear", "avg_prob_pct", "regime_label"} <= set(
+        body["breadth"].keys()
+    )

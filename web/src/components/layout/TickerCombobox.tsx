@@ -38,12 +38,10 @@ export function TickerCombobox({ id, tickers, value, onSelect }: TickerComboboxP
   const [query, setQuery] = useState("");
   const [highlighted, setHighlighted] = useState(0);
 
-  const selectedItem = useMemo(
-    () => tickers.find((t) => t.code === value),
-    [tickers, value]
-  );
+  const formatClosedTicker = (code: string) =>
+    code === "KOZAL" ? "KOZAL (TRALT)" : code === "KOZAA" ? "KOZAA (TRMET)" : code;
 
-  const displayLabel = selectedItem ? `${selectedItem.code} · ${selectedItem.sector}` : value;
+  const displayLabel = formatClosedTicker(value);
   const filtered = useMemo(() => filterTickers(tickers, query), [tickers, query]);
 
   useEffect(() => {

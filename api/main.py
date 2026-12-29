@@ -96,8 +96,9 @@ def verify_api_key(
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
-    """Servis açılışında birincil ve topluluk modellerini belleğe önceden ısıtır."""
+    """Servis açılışında veri setini ve modelleri belleğe önceden ısıtır."""
     try:
+        _load_dataset()
         _load_primary_model()
         _load_ensemble()
         _load_horizon_models()

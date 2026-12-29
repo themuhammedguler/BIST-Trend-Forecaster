@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import {
+  Area,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  LabelList,
   Legend,
   Line,
-  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -22,12 +24,13 @@ import {
 } from "../components/charts/CandlestickChart";
 import {
   ChartCard,
+  CustomChartTooltip,
   formatPct,
   RECHARTS_CURSOR_STYLE,
-  RECHARTS_LEGEND_STYLE,
-  RECHARTS_TOOLTIP_STYLE
+  RECHARTS_LEGEND_STYLE
 } from "../components/charts/ThemedRecharts";
 import { ComparisonTable } from "../components/data/ComparisonTable";
+import { HighlightedText } from "../components/data/HighlightedText";
 import { SignedMetric } from "../components/data/SignedMetric";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -258,7 +261,9 @@ export function TechnicalView({
           <strong style={{ color: "var(--bear)" }}>
             Piyasa Şoku Koruma Kalkanı ({data.shock_assessment.severity})
           </strong>
-          <div style={{ fontSize: "0.84rem", marginTop: 4 }}>{data.shock_assessment.guard_note}</div>
+          <div style={{ fontSize: "0.84rem", marginTop: 4 }}>
+            <HighlightedText text={data.shock_assessment.guard_note} />
+          </div>
         </div>
       )}
 
@@ -335,7 +340,9 @@ export function TechnicalView({
                 <div style={{ fontWeight: 700, fontSize: "0.90rem" }}>
                   Vade Konsensüsü: <span style={{ color: "var(--accent-primary)" }}>{data.confluence.label}</span>
                 </div>
-                <div className="kpi-sub" style={{ marginTop: 2 }}>{data.confluence.summary}</div>
+                <div className="kpi-sub" style={{ marginTop: 2 }}>
+                  <HighlightedText text={data.confluence.summary} />
+                </div>
               </div>
               <SignedMetric value={data.confluence.score} suffix="" explanation="Uyum Skoru (-1…+1)" />
             </div>
@@ -354,20 +361,25 @@ export function TechnicalView({
             >
               <div style={{ width: "100%", height: 280 }}>
                 <ResponsiveContainer key={shapKey}>
-                  <BarChart data={data.shap.items} layout="vertical" margin={{ left: 16, right: 24, top: 6, bottom: 6 }}>
+                  <BarChart data={data.shap.items} layout="vertical" margin={{ left: 16, right: 54, top: 6, bottom: 6 }}>
                     <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
                     <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => formatPct(v)} />
                     <YAxis type="category" dataKey="label" width={155} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
                     <ReferenceLine x={0} stroke={theme.colors.borderProminent} strokeWidth={1.5} />
                     <Tooltip
-                      contentStyle={RECHARTS_TOOLTIP_STYLE}
+                      content={<CustomChartTooltip valueFormat="points" />}
                       cursor={RECHARTS_CURSOR_STYLE}
-                      formatter={(val: number) => [`${val > 0 ? "+" : ""}${val.toFixed(2)} puan`, "Olasılık Etkisi"]}
                     />
                     <Bar dataKey="impact_pct" name="Olasılık Etkisi" radius={[0, 5, 5, 0]}>
                       {data.shap.items.map((entry, i) => (
                         <Cell key={i} fill={entry.impact_pct >= 0 ? theme.colors.bull : theme.colors.bear} />
                       ))}
+                      <LabelList
+                        dataKey="impact_pct"
+                        position="right"
+                        formatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}p`}
+                        style={{ fill: theme.colors.textSecondary, fontSize: 11, fontWeight: 700 }}
+                      />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -445,26 +457,28 @@ export function TechnicalView({
             </label>
           </div>
 
-          <div style={{ width: "100%", height: 290, marginBottom: 16 }}>
+          <div style={{ width: "100%", height: 300, marginBottom: 16 }}>
             <ResponsiveContainer key={btKey}>
-              <LineChart data={data.backtest.curve} margin={{ top: 8, right: 14, left: 4, bottom: 4 }}>
+              <ComposedChart data={data.backtest.curve} margin={{ top: 8, right: 14, left: 4, bottom: 4 }}>
+                <defs>
+                  <linearGradient id="btStrategyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={theme.colors.accentSecondary} stopOpacity={0.32} />
+                    <stop offset="95%" stopColor={theme.colors.accentSecondary} stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
                 <XAxis dataKey="date" stroke={theme.colors.textMuted} tick={{ fontSize: 11 }} minTickGap={26} />
                 <YAxis stroke={theme.colors.textMuted} tickFormatter={(v) => `%${v}`} />
                 <ReferenceLine y={0} stroke={theme.colors.borderProminent} strokeDasharray="3 3" />
-                <Tooltip
-                  contentStyle={RECHARTS_TOOLTIP_STYLE}
-                  cursor={RECHARTS_CURSOR_STYLE}
-                  formatter={(val: number, name: string) => [`%${val.toFixed(2)}`, name]}
-                />
+                <Tooltip content={<CustomChartTooltip valueFormat="signedPct" />} cursor={RECHARTS_CURSOR_STYLE} />
                 <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
-                <Line type="monotone" dataKey="strategy_pct" name="Model Stratejisi" stroke={theme.colors.accentSecondary} dot={false} strokeWidth={2.4} />
+                <Area type="monotone" dataKey="strategy_pct" name="Model Stratejisi" stroke={theme.colors.accentSecondary} fill="url(#btStrategyGrad)" strokeWidth={2.5} dot={false} />
                 <Line type="monotone" dataKey="buy_hold_pct" name="Al ve Tut" stroke={theme.colors.textMuted} dot={false} strokeWidth={1.8} />
                 <Line type="monotone" dataKey="ppf_pct" name="PPF (%42/yıl)" stroke={theme.colors.accentPrimary} strokeDasharray="5 4" dot={false} strokeWidth={1.9} />
                 {useKelly && (
                   <Line type="monotone" dataKey="kelly_pct" name="Kelly Dinamik" stroke={theme.colors.bull} strokeDasharray="2 2" dot={false} strokeWidth={2} />
                 )}
-              </LineChart>
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
 

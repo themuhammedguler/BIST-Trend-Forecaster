@@ -250,21 +250,28 @@ def build_sector_treemap_figure(
     return fig
 
 
-def get_historical_covariance_matrix(tickers: list[str]) -> pd.DataFrame:
+def get_historical_covariance_matrix(
+    tickers: list[str],
+    raw_df: pd.DataFrame | None = None,
+) -> pd.DataFrame:
     """BIST 100 hisselerinin yıllıklandırılmış kovaryans matrisini hesaplar."""
     try:
-        if os.path.exists(config.DATA_PATH):
+        df = raw_df
+        if df is None and os.path.exists(config.DATA_PATH):
             from src.data import ingestion
 
             df = ingestion.load_dataset(config.DATA_PATH)
-            piv = df.pivot(index="Date", columns="ticker", values="close").pct_change(
-                fill_method=None
-            )
+        if df is not None and not df.empty:
             clean_tickers = [t.replace(".IS", "") for t in tickers]
-            available = [t for t in clean_tickers if t in piv.columns]
-            if available:
-                sub_cov = piv[available].cov() * 252.0
-                return sub_cov
+            sub = df[df["ticker"].isin(clean_tickers)]
+            if not sub.empty:
+                recent = sub.sort_values("Date").groupby("ticker").tail(300)
+                piv = recent.pivot(index="Date", columns="ticker", values="close").pct_change(
+                    fill_method=None
+                )
+                available = [t for t in clean_tickers if t in piv.columns]
+                if available:
+                    return piv[available].cov() * 252.0
     except Exception as exc:
         logger.debug("Kovaryans matrisi hesaplanırken hata oluştu: %s", exc)
 
@@ -279,6 +286,7 @@ def compute_markowitz_allocation(
     total_capital: float = 100_000.0,
     max_weight: float = 0.35,
     risk_free_rate: float = 0.40,
+    raw_df: pd.DataFrame | None = None,
 ) -> MarkowitzResult:
     """Piyasa taramasındaki en iyi hisseler için Markowitz MPT portföyünü optimize eder."""
     if scan_df is None or scan_df.empty:
@@ -299,7 +307,7 @@ def compute_markowitz_allocation(
     # Beklenen getiri: Risksiz faiz oranı + yapay zeka model avantajı
     expected_returns = risk_free_rate + (probs - 0.50) * 1.5
 
-    cov_df = get_historical_covariance_matrix(tickers)
+    cov_df = get_historical_covariance_matrix(tickers, raw_df=raw_df)
     valid_tickers = [t for t in tickers if t in cov_df.columns]
     if len(valid_tickers) < len(tickers):
         cov_matrix = np.eye(len(tickers)) * 0.09

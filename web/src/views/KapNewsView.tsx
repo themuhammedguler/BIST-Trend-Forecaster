@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiGet } from "../api/client";
+import { HighlightedText } from "../components/data/HighlightedText";
 import { SignedMetric } from "../components/data/SignedMetric";
 
 interface KapPayload {
@@ -109,11 +110,15 @@ export function KapNewsView({ ticker }: { ticker: string }) {
       {(data.summary || data.bullets.length > 0) && (
         <section className="card stack" style={{ gap: 8 }}>
           <h3 className="card-title">Temel Değerlendirme & Öne Çıkanlar</h3>
-          {data.summary && <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>{data.summary}</div>}
+          {data.summary && (
+            <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)", lineHeight: 1.65 }}>
+              <HighlightedText text={data.summary} />
+            </div>
+          )}
           {data.bullets.length > 0 && (
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.84rem", color: "var(--text-secondary)", lineHeight: 1.65 }}>
               {data.bullets.map((b, i) => (
-                <li key={i}>{b}</li>
+                <li key={i}><HighlightedText text={b} /></li>
               ))}
             </ul>
           )}

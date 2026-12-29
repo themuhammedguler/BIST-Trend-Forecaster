@@ -40,10 +40,70 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["SPA"])
 
-_SCANNER_CACHE: dict[str, Any] = {"ts": 0.0, "payload": None}
+_SCANNER_CACHE: dict[str, Any] = {"ts": 0.0, "payload": None, "response": None}
 _SCANNER_CACHE_TTL_SEC = 120.0
+_LIVE_QUOTES_CACHE: dict[str, Any] = {"ts": 0.0, "quotes": {}}
+_LIVE_QUOTES_TTL_SEC = 45.0
+_TICKER_INDEX_CACHE: dict[str, Any] = {
+    "df_id": 0,
+    "df_len": 0,
+    "frames": {},
+    "macro_df": pd.DataFrame(),
+}
+_ANALYSIS_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
+_ANALYSIS_CACHE_TTL_SEC = 60.0
+_OOS_CACHE: dict[str, Any] = {"key": None, "oos_df": None, "xu_ret": None}
+_MLOPS_GLOBAL_CACHE: dict[str, Any] = {"ts": 0.0, "payload": None}
+_MLOPS_GLOBAL_TTL_SEC = 60.0
 _LLM_LIMITER = rate_limiter.SlidingWindowRateLimiter(max_per_minute=4, max_per_hour=25)
 _LLM_TIMESTAMPS: list[float] = []
+
+
+def _get_cached_live_quotes(force_refresh: bool = False) -> dict[str, live_market.LiveQuote]:
+    """Tüm BIST 100 canlı kotasyonlarını tek toplu çağrıda çekip 45 sn önbellekte tutar."""
+    now = time.monotonic()
+    if (
+        not force_refresh
+        and _LIVE_QUOTES_CACHE["quotes"]
+        and (now - float(_LIVE_QUOTES_CACHE["ts"])) < _LIVE_QUOTES_TTL_SEC
+    ):
+        return _LIVE_QUOTES_CACHE["quotes"]
+    try:
+        quotes = live_market.fetch_live_quotes(config.TICKERS)
+    except Exception:
+        quotes = {}
+    if quotes:
+        _LIVE_QUOTES_CACHE["ts"] = now
+        _LIVE_QUOTES_CACHE["quotes"] = quotes
+    return _LIVE_QUOTES_CACHE["quotes"]
+
+
+def _get_indexed_dataset(raw_df: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    """Veri setini bir kez hisse koduna göre O(1) sözlüğe indeksler."""
+    df_id = id(raw_df)
+    df_len = len(raw_df)
+    if _TICKER_INDEX_CACHE["df_id"] == df_id and _TICKER_INDEX_CACHE["df_len"] == df_len:
+        return _TICKER_INDEX_CACHE["frames"], _TICKER_INDEX_CACHE["macro_df"]
+
+    macro_tickers = {"XU100", "USDTRY", "XU100.IS", "USDTRY=X"}
+    norm_col = raw_df["ticker"].astype(str).str.upper().str.replace(".IS", "", regex=False)
+    is_macro = raw_df["ticker"].isin(macro_tickers)
+    macro_df = raw_df[is_macro].copy()
+    if not macro_df.empty:
+        macro_df["Date"] = pd.to_datetime(macro_df["Date"])
+
+    stock_df = raw_df[~is_macro].copy()
+    stock_df["Date"] = pd.to_datetime(stock_df["Date"])
+    stock_df["_norm_ticker"] = norm_col[~is_macro].values
+    frames: dict[str, pd.DataFrame] = {}
+    for sym, grp in stock_df.groupby("_norm_ticker", sort=False):
+        frames[str(sym)] = grp.drop(columns=["_norm_ticker"]).sort_values("Date")
+
+    _TICKER_INDEX_CACHE["df_id"] = df_id
+    _TICKER_INDEX_CACHE["df_len"] = df_len
+    _TICKER_INDEX_CACHE["frames"] = frames
+    _TICKER_INDEX_CACHE["macro_df"] = macro_df
+    return frames, macro_df
 
 
 class PaperTradingRequest(BaseModel):
@@ -108,18 +168,15 @@ def _extract_ticker_frames(
     tail_rows: int = 500,
 ) -> tuple[pd.DataFrame, pd.DataFrame, live_market.LiveQuote | None, pd.DataFrame]:
     """Hisse için tam boy SMA 200 hesaplanabilecek genişlikte OHLCV ve öznitelik seti üretir."""
-    macro_tickers = {"XU100", "USDTRY", "XU100.IS", "USDTRY=X"}
-    ticker_series = raw_df["ticker"].astype(str).str.upper().str.replace(".IS", "", regex=False)
-    ticker_df = raw_df[ticker_series == norm_ticker].copy()
-    if ticker_df.empty:
+    frames, macro_df = _get_indexed_dataset(raw_df)
+    base_frame = frames.get(norm_ticker)
+    if base_frame is None or base_frame.empty:
         raise HTTPException(
             status_code=404,
             detail=f"'{norm_ticker}' hissesi BIST 100 veri setinde bulunamadı.",
         )
 
-    ticker_df["Date"] = pd.to_datetime(ticker_df["Date"])
-    ticker_df = ticker_df.sort_values("Date").tail(tail_rows).reset_index(drop=True)
-    macro_df = raw_df[raw_df["ticker"].isin(macro_tickers)].copy()
+    ticker_df = base_frame.tail(tail_rows).reset_index(drop=True).copy()
 
     df_processed = features.add_features(
         ticker_df,
@@ -134,7 +191,7 @@ def _extract_ticker_frames(
     live_q: live_market.LiveQuote | None = None
     if live:
         try:
-            quotes = live_market.fetch_live_quotes([f"{norm_ticker}.IS"])
+            quotes = _get_cached_live_quotes()
             q = quotes.get(norm_ticker)
             if q is not None and live_market.is_live_frame_recent(ticker_df):
                 live_q = q
@@ -185,7 +242,21 @@ def get_ticker_analysis(
 ) -> dict[str, Any]:
     """Teknik Tahmin & Grafikler çalışma alanı için tekil toplu analiz paketi."""
     norm = _normalize_ticker(ticker)
-    raw_df, primary, ens, _ = _get_dataset_and_models()
+    raw_df, primary, ens, horizons_cached = _get_dataset_and_models()
+    cache_key = (
+        norm,
+        round(float(confidence), 3),
+        bool(live),
+        round(float(cost), 4),
+        bool(use_kelly),
+        round(float(ppf_rate), 3),
+        len(raw_df),
+    )
+    now_ts = time.monotonic()
+    cached_entry = _ANALYSIS_CACHE.get(cache_key)
+    if cached_entry is not None and (now_ts - cached_entry[0]) < _ANALYSIS_CACHE_TTL_SEC:
+        return cached_entry[1]
+
     df_processed, full_df, live_q, _ = _extract_ticker_frames(
         raw_df, norm, live=live, tail_rows=520
     )
@@ -244,8 +315,8 @@ def get_ticker_analysis(
 
     audit_snap = tracker.get_ticker_audit_snapshot(norm, price_frame=full_df)
 
-    # Çoklu Vade (1G / 5G / 20G) + %95 Koridor
-    mh_models = multi_horizon.load_multi_horizon_models()
+    # Çoklu Vade (1G / 5G / 20G) + %95 Koridor (bellekteki önbellekli modelleri kullan)
+    mh_models = {"1d": primary, **(horizons_cached or {})}
     mh_res = multi_horizon.predict_horizons(
         mh_models, input_data, prob_low=prob_low, prob_high=prob_high
     )
@@ -403,7 +474,7 @@ def get_ticker_analysis(
 
     meta_bt = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
 
-    return {
+    result_payload = {
         "ticker": norm,
         "sector": config.get_ticker_sector(f"{norm}.IS"),
         "as_of_date": pd.to_datetime(input_data["Date"].iloc[0]).strftime("%Y-%m-%d"),
@@ -482,15 +553,60 @@ def get_ticker_analysis(
             "trades": int(bt_res.trades),
         },
     }
+    if len(_ANALYSIS_CACHE) >= 64:
+        _ANALYSIS_CACHE.clear()
+    _ANALYSIS_CACHE[cache_key] = (now_ts, result_payload)
+    return result_payload
 
 
-def _score_from_historical_csv(raw_df: pd.DataFrame, model: Any) -> pd.DataFrame:
-    """Canlı tarama çevrimdışı kalırsa yerel BIST 100 CSV'sinden hızlı tarama üretir."""
-    macro_tickers = {"XU100", "USDTRY", "XU100.IS", "USDTRY=X"}
-    macro_df = raw_df[raw_df["ticker"].isin(macro_tickers)].copy()
-    stock_df = raw_df[~raw_df["ticker"].isin(macro_tickers)].copy()
+def _score_from_historical_csv(
+    raw_df: pd.DataFrame,
+    model: Any,
+    live_quotes: dict[str, live_market.LiveQuote] | None = None,
+) -> pd.DataFrame:
+    """Son 120 bar + güncel canlı kotasyonlarla BIST 100 taramasını hızlıca üretir."""
+    frames, macro_df = _get_indexed_dataset(raw_df)
+    today_tr = pd.Timestamp.now(tz="Europe/Istanbul").tz_localize(None).normalize()
+
+    chunks: list[pd.DataFrame] = []
+    for sym, grp in frames.items():
+        sub = grp.tail(120).copy()
+        if live_quotes:
+            q = live_quotes.get(sym)
+            if q is not None and q.last_price > 0 and live_market.is_live_frame_recent(sub):
+                last_dt = pd.to_datetime(sub["Date"].iloc[-1]).normalize()
+                proj_vol = live_market.project_intraday_volume(q.volume)
+                if today_tr > last_dt and today_tr.weekday() < 5:
+                    new_row = sub.iloc[[-1]].copy()
+                    new_row["Date"] = today_tr
+                    new_row["open"] = q.open_price if q.open_price > 0 else q.last_price
+                    new_row["high"] = q.high if q.high > 0 else q.last_price
+                    new_row["low"] = q.low if q.low > 0 else q.last_price
+                    new_row["close"] = q.last_price
+                    new_row["volume"] = proj_vol if proj_vol > 0 else new_row["volume"].iloc[0]
+                    sub = pd.concat([sub, new_row], ignore_index=True)
+                else:
+                    idx = sub.index[-1]
+                    sub.at[idx, "close"] = q.last_price
+                    if q.high > 0:
+                        sub.at[idx, "high"] = max(float(sub.at[idx, "high"]), q.high)
+                    if q.low > 0:
+                        sub.at[idx, "low"] = min(float(sub.at[idx, "low"]), q.low)
+                    if proj_vol > 0:
+                        sub.at[idx, "volume"] = proj_vol
+        chunks.append(sub)
+
+    if not chunks:
+        return pd.DataFrame()
+
+    stock_df = pd.concat(chunks, ignore_index=True)
+    macro_recent = (
+        macro_df.sort_values("Date").groupby("ticker").tail(160)
+        if not macro_df.empty
+        else None
+    )
     feat_df = features.add_features(
-        stock_df, macro_df=macro_df if not macro_df.empty else None, drop_incomplete_target=False
+        stock_df, macro_df=macro_recent, drop_incomplete_target=False
     )
     latest = feat_df.sort_values("Date").groupby("ticker").tail(1).copy()
     X_all = features.align_model_features(model, latest)
@@ -503,7 +619,12 @@ def _score_from_historical_csv(raw_df: pd.DataFrame, model: Any) -> pd.DataFrame
         full_t = f"{sym}.IS"
         prob = float(row["_prob"])
         price = _safe_float(row["close"])
-        chg = _safe_float(row.get("lag_1_ret", 0.0)) * 100.0
+        q = live_quotes.get(sym) if live_quotes else None
+        if q is not None and q.last_price > 0:
+            price = float(q.last_price)
+            chg = float(q.change_pct)
+        else:
+            chg = _safe_float(row.get("lag_1_ret", 0.0)) * 100.0
         vol = _safe_float(row.get("volatility", 0.25), 0.25)
         records.append(
             {
@@ -533,39 +654,40 @@ def get_market_scanner(
     max_weight: float = Query(default=0.35, ge=0.15, le=0.60),
     live: bool = Query(default=False),
 ) -> dict[str, Any]:
-    """BIST 100 Piyasa Fırsat Radarı, canlı nabız, treemap ve Markowitz/Kelly dağılımı."""
+    """BIST 100 Piyasa Fırsat Radarı, canlı nabız, sektör özeti ve Markowitz/Kelly dağılımı."""
     now = time.monotonic()
+    is_default_params = (
+        abs(capital - 100_000.0) < 1e-3 and abs(max_weight - 0.35) < 1e-4 and not live
+    )
+    if (
+        not refresh
+        and is_default_params
+        and _SCANNER_CACHE["response"] is not None
+        and (now - float(_SCANNER_CACHE["ts"])) < _SCANNER_CACHE_TTL_SEC
+    ):
+        return _SCANNER_CACHE["response"]
+
     raw_df, primary, ens, _ = _get_dataset_and_models()
     active_model = ens if (ens is not None and len(ens.models) >= 2) else primary
 
     if (
         not refresh
+        and not live
         and _SCANNER_CACHE["payload"] is not None
         and (now - float(_SCANNER_CACHE["ts"])) < _SCANNER_CACHE_TTL_SEC
     ):
         scan_df, failed, pulse = _SCANNER_CACHE["payload"]
     else:
-        pulse_quotes: dict[str, live_market.LiveQuote] = {}
-        try:
-            pulse_quotes = live_market.fetch_live_quotes(config.TICKERS)
-        except Exception:
-            pulse_quotes = {}
+        pulse_quotes = _get_cached_live_quotes(force_refresh=refresh)
 
         if live:
             scan_df, failed = scanner.scan_market(config.TICKERS, active_model, include_macro=True)
             if scan_df.empty:
-                scan_df = _score_from_historical_csv(raw_df, active_model)
+                scan_df = _score_from_historical_csv(raw_df, active_model, live_quotes=pulse_quotes)
                 failed = []
         else:
-            scan_df = _score_from_historical_csv(raw_df, active_model)
+            scan_df = _score_from_historical_csv(raw_df, active_model, live_quotes=pulse_quotes)
             failed = []
-            # Canlı fiyat varsa tablo fiyat/değişimini zenginleştir
-            if pulse_quotes and not scan_df.empty:
-                for idx, row in scan_df.iterrows():
-                    q = pulse_quotes.get(str(row["Hisse"]))
-                    if q is not None and q.last_price > 0:
-                        scan_df.at[idx, "Son Fiyat (TL)"] = round(q.last_price, 2)
-                        scan_df.at[idx, "Günlük Değişim (%)"] = round(q.change_pct, 2)
 
         sorted_q = sorted(pulse_quotes.values(), key=lambda x: x.change_pct, reverse=True)
         pulse = {
@@ -591,13 +713,20 @@ def get_market_scanner(
 
     top_bull, top_bear = scanner.top_and_bottom(scan_df, n=5)
     mpt = portfolio_optimizer.compute_markowitz_allocation(
-        scan_df, max_tickers=5, total_capital=capital, max_weight=max_weight
+        scan_df, max_tickers=5, total_capital=capital, max_weight=max_weight, raw_df=raw_df
     )
     kelly_df = risk_sizing.calculate_portfolio_allocation(scan_df, max_tickers=5)
 
     def _serialize_rows(df: pd.DataFrame) -> list[dict[str, Any]]:
         out = []
         for _, r in df.iterrows():
+            raw_prob = _safe_float(r.get("_prob"), _safe_float(r["Yükseliş Olasılığı (%)"]) / 100.0)
+            sig = signals.classify_signal(
+                raw_prob, config.PROB_THRESHOLD_LOW, config.PROB_THRESHOLD_HIGH
+            )
+            sig_label = (
+                "Yükseliş" if sig == signals.UP else ("Düşüş" if sig == signals.DOWN else "Nötr")
+            )
             out.append(
                 {
                     "ticker": str(r["Hisse"]),
@@ -605,17 +734,25 @@ def get_market_scanner(
                     "price": round(_safe_float(r["Son Fiyat (TL)"]), 2),
                     "change_pct": round(_safe_float(r["Günlük Değişim (%)"]), 2),
                     "prob_pct": round(_safe_float(r["Yükseliş Olasılığı (%)"]), 1),
-                    "signal": "Yükseliş"
-                    if _safe_float(r["Yükseliş Olasılığı (%)"]) >= config.PROB_THRESHOLD_HIGH * 100
-                    else (
-                        "Düşüş"
-                        if _safe_float(r["Yükseliş Olasılığı (%)"])
-                        <= config.PROB_THRESHOLD_LOW * 100
-                        else "Nötr"
-                    ),
+                    "signal": sig_label,
                 }
             )
         return out
+
+    rows_serialized = _serialize_rows(scan_df)
+    bull_cnt = sum(1 for r in rows_serialized if r["signal"] == "Yükseliş")
+    bear_cnt = sum(1 for r in rows_serialized if r["signal"] == "Düşüş")
+    neu_cnt = len(rows_serialized) - bull_cnt - bear_cnt
+    avg_prob_pct = (
+        round(sum(r["prob_pct"] for r in rows_serialized) / len(rows_serialized), 1)
+        if rows_serialized
+        else 50.0
+    )
+    regime_label = (
+        "Alıcı Ağırlıklı Rejim"
+        if bull_cnt > bear_cnt and avg_prob_pct >= 51.0
+        else ("Savunmacı / Temkinli Rejim" if bear_cnt > bull_cnt else "Dengeli / Yatay Rejim")
+    )
 
     sector_summary = []
     if not scan_df.empty:
@@ -630,9 +767,16 @@ def get_market_scanner(
             )
         sector_summary.sort(key=lambda x: x["avg_prob_pct"], reverse=True)
 
-    return {
+    response_payload = {
         "pulse": pulse,
-        "rows": _serialize_rows(scan_df),
+        "breadth": {
+            "bull": bull_cnt,
+            "neutral": neu_cnt,
+            "bear": bear_cnt,
+            "avg_prob_pct": avg_prob_pct,
+            "regime_label": regime_label,
+        },
+        "rows": rows_serialized,
         "top_bull": _serialize_rows(top_bull),
         "top_bear": _serialize_rows(top_bear),
         "sectors": sector_summary,
@@ -647,6 +791,9 @@ def get_market_scanner(
         },
         "kelly": kelly_df.to_dict(orient="records") if not kelly_df.empty else [],
     }
+    if is_default_params:
+        _SCANNER_CACHE["response"] = response_payload
+    return response_payload
 
 
 @router.get("/ticker/{ticker}/risk-desk")
@@ -694,9 +841,10 @@ def get_risk_desk(ticker: str) -> dict[str, Any]:
         "fib_618": round(recent_high - 0.618 * fib_span, 2),
     }
 
-    kelly_size = risk_sizing.calculate_kelly_position(
-        win_prob=prob,
-        volatility=_safe_float(input_data["volatility"].iloc[0], 0.02),
+    kelly_rec = risk_sizing.recommend_position_size(
+        ticker=norm,
+        prob=prob,
+        volatility=_safe_float(input_data["volatility"].iloc[0], 0.25),
     )
 
     macro_summary = {}
@@ -745,7 +893,7 @@ def get_risk_desk(ticker: str) -> dict[str, Any]:
         "fibonacci": fib,
         "atr_exits": (
             {
-                "atr_14": round(exits.atr_value, 2),
+                "atr_14": round(exits.atr, 2),
                 "stop_loss": round(exits.stop_loss, 2),
                 "stop_loss_pct": round(exits.stop_loss_pct, 1),
                 "tp1": round(exits.take_profit_1, 2),
@@ -759,7 +907,7 @@ def get_risk_desk(ticker: str) -> dict[str, Any]:
         "patterns": [
             {
                 "name": p.name,
-                "signal": p.signal,
+                "signal": p.label or p.direction,
                 "description": p.description,
                 "strength": getattr(p, "strength", "Orta"),
             }
@@ -767,10 +915,10 @@ def get_risk_desk(ticker: str) -> dict[str, Any]:
         ],
         "macro": macro_summary,
         "kelly": {
-            "recommended_pct": round(float(kelly_size.recommended_pct), 1),
-            "full_kelly_pct": round(float(kelly_size.full_kelly_pct), 1),
-            "risk_level": kelly_size.risk_level,
-            "rationale": kelly_size.rationale,
+            "recommended_pct": round(float(kelly_rec.position_size) * 100.0, 1),
+            "full_kelly_pct": round(float(kelly_rec.kelly_raw) * 100.0, 1),
+            "risk_level": kelly_rec.risk_level,
+            "rationale": kelly_rec.summary_note,
         },
     }
 
@@ -952,22 +1100,37 @@ def run_walk_forward(req: WalkForwardRequest) -> dict[str, Any]:
     """BIST 100 Örneklem Dışı Walk-Forward Portföy Backtesti + Eşik/Kalibrasyon."""
     norm = _normalize_ticker(req.ticker)
     raw_df, primary, _, _ = _get_dataset_and_models()
-    macro_tbl = features.extract_macro_table(raw_df)
-    proc_all = features.add_features(raw_df, drop_incomplete_target=False)
     meta_info = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
     cutoff_str = meta_info.get("data_cutoff_date")
-    oos_df = (
-        proc_all[proc_all["Date"] >= pd.to_datetime(cutoff_str)].copy()
-        if cutoff_str
-        else backtest.recent_window(proc_all, months=6)
-    )
-    X_oos = features.align_model_features(primary, oos_df)
-    oos_df["prob"] = primary.predict_proba(X_oos)[:, 1]
-    xu_ret = (
-        macro_tbl["xu100_ret"]
-        if macro_tbl is not None and "xu100_ret" in macro_tbl.columns
-        else None
-    )
+    oos_key = (len(raw_df), str(cutoff_str))
+    if _OOS_CACHE["key"] == oos_key and _OOS_CACHE["oos_df"] is not None:
+        oos_df = _OOS_CACHE["oos_df"]
+        xu_ret = _OOS_CACHE["xu_ret"]
+    else:
+        dt_series = pd.to_datetime(raw_df["Date"])
+        if cutoff_str:
+            lookback_start = pd.to_datetime(cutoff_str) - pd.Timedelta(days=110)
+            sliced_raw = raw_df[dt_series >= lookback_start].copy()
+        else:
+            lookback_start = dt_series.max() - pd.Timedelta(days=270)
+            sliced_raw = raw_df[dt_series >= lookback_start].copy()
+        macro_tbl = features.extract_macro_table(sliced_raw)
+        proc_all = features.add_features(sliced_raw, drop_incomplete_target=False)
+        oos_df = (
+            proc_all[proc_all["Date"] >= pd.to_datetime(cutoff_str)].copy()
+            if cutoff_str
+            else backtest.recent_window(proc_all, months=6)
+        )
+        X_oos = features.align_model_features(primary, oos_df)
+        oos_df["prob"] = primary.predict_proba(X_oos)[:, 1]
+        xu_ret = (
+            macro_tbl["xu100_ret"]
+            if macro_tbl is not None and "xu100_ret" in macro_tbl.columns
+            else None
+        )
+        _OOS_CACHE["key"] = oos_key
+        _OOS_CACHE["oos_df"] = oos_df
+        _OOS_CACHE["xu_ret"] = xu_ret
 
     port_res = backtest.run_portfolio_backtest(
         oos_df,
@@ -1062,32 +1225,40 @@ def get_mlops_overview(
     drift_df, drift_summary = drift.compute_series_drift_by_split(
         df_t[config.FEATURES], recent_rows=60
     )
-    preds = tracker.load_predictions()
-    cd_report = drift.evaluate_concept_drift(preds, raw_df, window_days=14, min_samples=10)
     audit_snap = tracker.get_ticker_audit_snapshot(norm, price_frame=full_t)
 
-    # XAI post-mortem özeti
-    post_mortem = None
-    try:
-        pm = diagnosis.analyze_prediction_errors(preds, raw_df)
-        if isinstance(pm, dict):
-            post_mortem = pm
-    except Exception:
+    now_m = time.monotonic()
+    if (
+        not refresh_health
+        and _MLOPS_GLOBAL_CACHE["payload"] is not None
+        and (now_m - float(_MLOPS_GLOBAL_CACHE["ts"])) < _MLOPS_GLOBAL_TTL_SEC
+    ):
+        cd_report, post_mortem, meta, ens_comparison, history = _MLOPS_GLOBAL_CACHE["payload"]
+    else:
+        preds = tracker.load_predictions()
+        cd_report = drift.evaluate_concept_drift(preds, raw_df, window_days=14, min_samples=10)
         post_mortem = None
-
-    meta = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
-    ens_meta_path = os.path.join(os.path.dirname(config.MODEL_PATH), "ensemble_meta.json")
-    ens_comparison = []
-    if os.path.exists(ens_meta_path):
         try:
-            with open(ens_meta_path, encoding="utf-8") as fh:
-                ens_raw = json.load(fh)
-            if isinstance(ens_raw, dict) and isinstance(ens_raw.get("comparison"), list):
-                ens_comparison = ens_raw["comparison"]
+            pm = diagnosis.analyze_prediction_errors(preds, raw_df)
+            if isinstance(pm, dict):
+                post_mortem = pm
         except Exception:
-            pass
+            post_mortem = None
 
-    history = mlflow_tracking.load_experiment_history()
+        meta = model_metadata.load_metadata(config.MODEL_META_PATH) or {}
+        ens_meta_path = os.path.join(os.path.dirname(config.MODEL_PATH), "ensemble_meta.json")
+        ens_comparison = []
+        if os.path.exists(ens_meta_path):
+            try:
+                with open(ens_meta_path, encoding="utf-8") as fh:
+                    ens_raw = json.load(fh)
+                if isinstance(ens_raw, dict) and isinstance(ens_raw.get("comparison"), list):
+                    ens_comparison = ens_raw["comparison"]
+            except Exception:
+                pass
+        history = mlflow_tracking.load_experiment_history()
+        _MLOPS_GLOBAL_CACHE["ts"] = now_m
+        _MLOPS_GLOBAL_CACHE["payload"] = (cd_report, post_mortem, meta, ens_comparison, history)
 
     return {
         "ticker": norm,

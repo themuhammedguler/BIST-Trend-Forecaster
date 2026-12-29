@@ -10,6 +10,7 @@ import {
 } from "lightweight-charts";
 import { Eye, EyeOff, RotateCcw } from "lucide-react";
 import { useTheme } from "../../theme/ThemeContext";
+import { formatCompactVolume } from "./ThemedRecharts";
 
 export interface CandlePoint {
   time: string;
@@ -44,7 +45,7 @@ interface CandlestickChartProps {
   height?: number;
 }
 
-type RangeKey = "3M" | "6M" | "ALL";
+type RangeKey = "1M" | "3M" | "6M" | "ALL";
 
 export function CandlestickChart({
   title,
@@ -52,7 +53,7 @@ export function CandlestickChart({
   sma50,
   sma200,
   levels,
-  height = 410
+  height = 430
 }: CandlestickChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -62,7 +63,8 @@ export function CandlestickChart({
   const [showLevels, setShowLevels] = useState(true);
 
   const sliced = useMemo(() => {
-    const count = range === "3M" ? 65 : range === "6M" ? 130 : candles.length;
+    const count =
+      range === "1M" ? 22 : range === "3M" ? 65 : range === "6M" ? 130 : candles.length;
     const start = Math.max(0, candles.length - count);
     return {
       candles: candles.slice(start),
@@ -283,6 +285,7 @@ export function CandlestickChart({
           <div className="seg-group" role="group" aria-label="Zaman aralığı">
             {(
               [
+                ["1M", "1A"],
                 ["3M", "3A"],
                 ["6M", "6A"],
                 ["ALL", "Tümü"]
@@ -334,6 +337,11 @@ export function CandlestickChart({
               ({hoverInfo.chg >= 0 ? "+" : ""}{hoverInfo.chg.toFixed(2)}%)
             </span>
           </span>
+          {hoverInfo.volume !== undefined && hoverInfo.volume > 0 && (
+            <span style={{ color: "var(--text-muted)" }}>
+              Hacim: <strong style={{ color: "var(--text-secondary)" }}>{formatCompactVolume(hoverInfo.volume)}</strong>
+            </span>
+          )}
           {hoverInfo.s50 !== null && (
             <span style={{ color: "var(--accent-secondary)", fontWeight: 700 }}>
               ● SMA 50: {hoverInfo.s50.toFixed(2)}

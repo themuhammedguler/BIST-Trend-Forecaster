@@ -30,6 +30,33 @@ export interface SanzoWadaTheme {
 
 export const SANZO_WADA_THEMES: SanzoWadaTheme[] = [
   {
+    id: "294",
+    name: "#294 Çivit & Okr (Streamlit)",
+    mode: "dark",
+    swatches: ["#0E141B", "#D49B54", "#5FA881"],
+    colors: {
+      bgCanvas: "#0E141B",
+      bgSurface: "#161F28",
+      bgElevated: "#1F2B37",
+      borderSubtle: "#2C3B49",
+      borderProminent: "#4A657C",
+      textPrimary: "#F2EDE4",
+      textSecondary: "#D6CFC2",
+      textMuted: "#9CA39B",
+      accentPrimary: "#D49B54",
+      accentSecondary: "#5B9AA0",
+      bull: "#5FA881",
+      bear: "#E38B80",
+      warn: "#E9BE73",
+      bullBg: "rgba(95, 168, 129, 0.16)",
+      bearBg: "rgba(209, 96, 82, 0.16)",
+      warnBg: "rgba(217, 160, 67, 0.16)",
+      accentBg: "rgba(212, 155, 84, 0.18)",
+      chartGrid: "#22303D",
+      chartHover: "rgba(91, 154, 160, 0.16)"
+    }
+  },
+  {
     id: "318",
     name: "#318 Lacivert Mercan",
     mode: "dark",
@@ -54,33 +81,6 @@ export const SANZO_WADA_THEMES: SanzoWadaTheme[] = [
       accentBg: "rgba(236, 152, 110, 0.16)",
       chartGrid: "#223147",
       chartHover: "rgba(236, 152, 110, 0.16)"
-    }
-  },
-  {
-    id: "294",
-    name: "#294 Çivit & Okr",
-    mode: "dark",
-    swatches: ["#0E141B", "#E0A960", "#75BCC2"],
-    colors: {
-      bgCanvas: "#0E141B",
-      bgSurface: "#161F28",
-      bgElevated: "#1F2B37",
-      borderSubtle: "#2D3E4E",
-      borderProminent: "#4C6A82",
-      textPrimary: "#F2EDE4",
-      textSecondary: "#D6CFC2",
-      textMuted: "#A5B2AD",
-      accentPrimary: "#E0A960",
-      accentSecondary: "#75BCC2",
-      bull: "#6AC092",
-      bear: "#F08375",
-      warn: "#E8B45A",
-      bullBg: "rgba(106, 192, 146, 0.16)",
-      bearBg: "rgba(240, 131, 117, 0.16)",
-      warnBg: "rgba(232, 180, 90, 0.16)",
-      accentBg: "rgba(224, 169, 96, 0.16)",
-      chartGrid: "#22303D",
-      chartHover: "rgba(117, 188, 194, 0.16)"
     }
   },
   {
@@ -193,7 +193,7 @@ export const SANZO_WADA_THEMES: SanzoWadaTheme[] = [
   }
 ];
 
-export const DEFAULT_THEME_ID: SanzoWadaTheme["id"] = "318";
+export const DEFAULT_THEME_ID: SanzoWadaTheme["id"] = "294";
 
 export function getThemeById(id: string | null | undefined): SanzoWadaTheme {
   return SANZO_WADA_THEMES.find((t) => t.id === id) ?? SANZO_WADA_THEMES[0];

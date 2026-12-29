@@ -3,6 +3,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  LabelList,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -12,11 +13,12 @@ import {
 import { apiGet } from "../api/client";
 import {
   ChartCard,
+  CustomChartTooltip,
   RECHARTS_CURSOR_STYLE,
-  RECHARTS_LEGEND_STYLE,
-  RECHARTS_TOOLTIP_STYLE
+  RECHARTS_LEGEND_STYLE
 } from "../components/charts/ThemedRecharts";
 import { ComparisonTable } from "../components/data/ComparisonTable";
+import { HighlightedText } from "../components/data/HighlightedText";
 import type { TickerItem } from "../components/layout/AppShell";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -185,7 +187,9 @@ export function FundamentalView({
                   </div>
                 </div>
               </div>
-              <div className="kpi-sub">{altman_z.interpretation}</div>
+              <div className="kpi-sub">
+                <HighlightedText text={altman_z.interpretation} />
+              </div>
             </div>
 
             <div className="card stack" style={{ gap: 12 }}>
@@ -219,7 +223,9 @@ export function FundamentalView({
                 <h3 className="card-title">Bilanço & Temel Görünüm Özeti</h3>
                 <span className="pill-badge pill-neutral">{data.report.badge}</span>
               </div>
-              <div className="kpi-sub" style={{ fontSize: "0.85rem", lineHeight: 1.55 }}>{data.report.summary}</div>
+              <div className="kpi-sub" style={{ fontSize: "0.86rem", lineHeight: 1.65 }}>
+                <HighlightedText text={data.report.summary} />
+              </div>
               <div className="metric-strip">
                 <div className="metric-strip-item">
                   <span className="kpi-label">F/K</span>
@@ -258,22 +264,27 @@ export function FundamentalView({
                   ))}
               </select>
             </div>
-            <div style={{ flex: 1, minWidth: 240, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-              <strong>Kalite Lideri: {data.peer_comparison.quality_leader}</strong> — {data.peer_comparison.analyst_rationale}
+            <div style={{ flex: 1, minWidth: 240, fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.55 }}>
+              <strong>Kalite Lideri: {data.peer_comparison.quality_leader}</strong> —{" "}
+              <HighlightedText text={data.peer_comparison.analyst_rationale} />
             </div>
           </div>
 
           <ChartCard title={`${compA.ticker} vs ${compB.ticker} Görsel Kıyaslama`} onReset={() => setPeerChartKey((k) => k + 1)}>
-            <div style={{ width: "100%", height: 240 }}>
+            <div style={{ width: "100%", height: 255 }}>
               <ResponsiveContainer key={peerChartKey}>
-                <BarChart data={peerChartData}>
+                <BarChart data={peerChartData} margin={{ top: 18, right: 12, left: 4, bottom: 4 }}>
                   <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" />
                   <XAxis dataKey="metric" stroke={theme.colors.textSecondary} />
                   <YAxis stroke={theme.colors.textMuted} />
-                  <Tooltip contentStyle={RECHARTS_TOOLTIP_STYLE} cursor={RECHARTS_CURSOR_STYLE} />
+                  <Tooltip content={<CustomChartTooltip valueFormat="raw" />} cursor={RECHARTS_CURSOR_STYLE} />
                   <Legend wrapperStyle={RECHARTS_LEGEND_STYLE} />
-                  <Bar dataKey={compA.ticker} fill={theme.colors.accentPrimary} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey={compB.ticker} fill={theme.colors.accentSecondary} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey={compA.ticker} fill={theme.colors.accentPrimary} radius={[5, 5, 0, 0]}>
+                    <LabelList dataKey={compA.ticker} position="top" formatter={(v: number) => v.toFixed(1)} style={{ fill: theme.colors.textSecondary, fontSize: 11, fontWeight: 700 }} />
+                  </Bar>
+                  <Bar dataKey={compB.ticker} fill={theme.colors.accentSecondary} radius={[5, 5, 0, 0]}>
+                    <LabelList dataKey={compB.ticker} position="top" formatter={(v: number) => v.toFixed(1)} style={{ fill: theme.colors.textSecondary, fontSize: 11, fontWeight: 700 }} />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
