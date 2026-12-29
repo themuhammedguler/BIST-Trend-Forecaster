@@ -32,6 +32,10 @@ class SimulationResult:
     win_rate: float
     max_drawdown_pct: float
     daily_timeline: pd.DataFrame
+    ppf_final_value: float = 0.0
+    ppf_return_pct: float = 0.0
+    ppf_alpha_tl: float = 0.0
+    ppf_alpha_pct: float = 0.0
 
 
 def simulate_investment(
@@ -40,6 +44,7 @@ def simulate_investment(
     threshold: float = 0.53,
     initial_capital: float = 100_000.0,
     cost: float = 0.001,
+    ppf_annual_rate: float = 0.42,
 ) -> Optional[SimulationResult]:
     """Model sinyallerine göre TL bazlı portföy yatırım simülasyonunu çalıştırır.
 
@@ -144,6 +149,12 @@ def simulate_investment(
     bh_values = bh_shares * closes
     timeline_df["buy_hold_value"] = bh_values
 
+    # --- Para Piyasası Fonu (PPF) Kıyaslama Eğrisi ---
+    safe_ppf_rate = max(0.0, float(ppf_annual_rate))
+    daily_ppf_rate = (1.0 + safe_ppf_rate) ** (1.0 / 252.0) - 1.0
+    ppf_values = initial_capital * ((1.0 + daily_ppf_rate) ** np.arange(n, dtype=float))
+    timeline_df["ppf_value"] = ppf_values
+
     # Özet Metrikler
     final_val = float(timeline_df["portfolio_value"].iloc[-1])
     net_profit = final_val - initial_capital
@@ -153,6 +164,11 @@ def simulate_investment(
     bh_net_profit = bh_final - initial_capital
     bh_return_pct = (bh_final / initial_capital - 1.0) * 100.0
     alpha = final_val - bh_final
+
+    ppf_final = float(ppf_values[-1])
+    ppf_return_pct = (ppf_final / initial_capital - 1.0) * 100.0
+    ppf_alpha_tl = final_val - ppf_final
+    ppf_alpha_pct = return_pct - ppf_return_pct
 
     # Maksimum Değer Kaybı (Max Drawdown %)
     running_max = timeline_df["portfolio_value"].cummax()
@@ -180,4 +196,8 @@ def simulate_investment(
         win_rate=round(win_rate_val, 4),
         max_drawdown_pct=round(max_dd_pct, 2),
         daily_timeline=timeline_df,
+        ppf_final_value=round(ppf_final, 2),
+        ppf_return_pct=round(ppf_return_pct, 2),
+        ppf_alpha_tl=round(ppf_alpha_tl, 2),
+        ppf_alpha_pct=round(ppf_alpha_pct, 2),
     )

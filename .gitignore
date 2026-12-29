@@ -12,4 +12,7 @@ mlartifacts/
 .env.*
 !.env.example
 .streamlit/secrets.toml
+web/node_modules/
+web/dist/
+data/visitor_analytics.json
 

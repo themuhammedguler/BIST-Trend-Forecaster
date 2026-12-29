@@ -24,7 +24,8 @@ import pandas as pd
 import xgboost as xgb
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 
 from api.schemas import (
     ComponentHealth,
@@ -33,6 +34,7 @@ from api.schemas import (
     ObservabilitySummaryResponse,
     PredictionResponse,
 )
+from api.spa_routes import router as spa_router
 from src.core import config
 from src.data import features, live_data, live_market
 from src.mlops import drift, health_diagnostics, tracker
@@ -89,13 +91,45 @@ app = FastAPI(
 )
 
 _raw_origins = os.getenv("BIST_CORS_ORIGINS", "").strip()
-if _raw_origins:
+_cors_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+if os.getenv("BIST_DEV_CORS", "").strip() == "1":
+    for dev_origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+        if dev_origin not in _cors_origins:
+            _cors_origins.append(dev_origin)
+if _cors_origins:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[o.strip() for o in _raw_origins.split(",") if o.strip()],
-        allow_methods=["GET"],
-        allow_headers=["Authorization", "X-API-Key", "Content-Type"],
+        allow_origins=_cors_origins,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "X-API-Key", "X-Admin-Key", "Content-Type"],
     )
+
+app.include_router(spa_router)
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def get_favicon() -> FileResponse:
+    """Tarayıcı sekmesi için marka favicon.ico dosyasını sunar."""
+    for candidate in (
+        os.path.join(config.BASE_DIR, "web", "public", "favicon.ico"),
+        os.path.join(config.BASE_DIR, "assets", "favicon.ico"),
+    ):
+        if os.path.exists(candidate):
+            return FileResponse(candidate, media_type="image/x-icon")
+    raise HTTPException(status_code=404, detail="favicon.ico bulunamadı.")
+
+
+@app.get("/brand/avatar.png", include_in_schema=False)
+def get_brand_avatar() -> FileResponse:
+    """Marka avatar logosunu PNG olarak sunar."""
+    for candidate in (
+        os.path.join(config.BASE_DIR, "assets", "avatar.png"),
+        os.path.join(config.BASE_DIR, "web", "public", "avatar.png"),
+        os.path.join(config.BASE_DIR, "assets", "logo.png"),
+    ):
+        if os.path.exists(candidate):
+            return FileResponse(candidate, media_type="image/png")
+    raise HTTPException(status_code=404, detail="Marka logosu bulunamadı.")
 
 
 def _get_cached_health(include_live_feed: bool = False) -> dict[str, Any]:
@@ -418,3 +452,45 @@ def get_prometheus_metrics() -> str:
         gauge_val = health_diagnostics.component_status_to_gauge(comp_status)
         lines.append(f'bist_component_health{{component="{comp_name}"}} {gauge_val:.1f}')
     return "\n".join(lines) + "\n"
+
+
+_WEB_DIST_DIR = os.path.join(config.BASE_DIR, "web", "dist")
+_WEB_ASSETS_DIR = os.path.join(_WEB_DIST_DIR, "assets")
+if os.path.isdir(_WEB_ASSETS_DIR):
+    app.mount("/assets", StaticFiles(directory=_WEB_ASSETS_DIR), name="web-assets")
+
+_RESERVED_PREFIXES = (
+    "api/",
+    "health",
+    "predict/",
+    "drift",
+    "metrics",
+    "docs",
+    "redoc",
+    "openapi.json",
+    "favicon.ico",
+    "brand/",
+)
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_react_spa(full_path: str) -> FileResponse:
+    """Derlenmiş React 19 SPA statik dosyalarını ve istemci rotalarını sunar."""
+    if any(full_path == p.rstrip("/") or full_path.startswith(p) for p in _RESERVED_PREFIXES):
+        raise HTTPException(status_code=404, detail="Kaynak bulunamadı.")
+    if not os.path.isdir(_WEB_DIST_DIR):
+        raise HTTPException(
+            status_code=404,
+            detail="React SPA henüz derlenmedi (`cd web && npm run build`).",
+        )
+    candidate = os.path.normpath(os.path.join(_WEB_DIST_DIR, full_path))
+    if (
+        full_path
+        and candidate.startswith(os.path.normpath(_WEB_DIST_DIR))
+        and os.path.isfile(candidate)
+    ):
+        return FileResponse(candidate)
+    index_html = os.path.join(_WEB_DIST_DIR, "index.html")
+    if os.path.isfile(index_html):
+        return FileResponse(index_html)
+    raise HTTPException(status_code=404, detail="SPA index.html bulunamadı.")

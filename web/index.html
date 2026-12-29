@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr" data-theme="294">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0E141B" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="BIST AI" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>BIST Trend Forecaster | BIST 100 Yapay Zeka Terminali</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("bist_theme_id");
+          var valid = ["294", "172", "145", "063", "318", "089", "219"];
+          if (saved && valid.indexOf(saved) !== -1) {
+            document.documentElement.dataset.theme = saved;
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

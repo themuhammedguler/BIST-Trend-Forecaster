@@ -1,0 +1,26 @@
+{
+  "name": "BIST Trend Forecaster",
+  "short_name": "BIST AI",
+  "description": "Borsa İstanbul BIST 100 Yapay Zeka Yön Tahmin ve Kantitatif Analiz Terminali",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0E141B",
+  "theme_color": "#0E141B",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
