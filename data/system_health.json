@@ -2,8 +2,8 @@
   "status": "ok",
   "service": "bist-trend-forecaster",
   "version": "4.0.0",
-  "checked_at": "2026-12-29T21:53:04.137747+00:00",
-  "total_latency_ms": 3249.6,
+  "checked_at": "2026-12-30T21:29:12.890610+00:00",
+  "total_latency_ms": 1172.4,
   "data_cutoff_date": "2026-02-06",
   "train_rows": 168510,
   "test_rows": 21979,
@@ -38,7 +38,7 @@
   "components": {
     "xgb_primary_1d": {
       "status": "ok",
-      "latency_ms": 11.5,
+      "latency_ms": 10.2,
       "message": "XGBoost 1G yüklü (24 öznitelik, test_acc=0.5464)",
       "details": {
         "version": "1.0",
@@ -51,7 +51,7 @@
     },
     "ensemble_3model": {
       "status": "ok",
-      "latency_ms": 53.5,
+      "latency_ms": 45.4,
       "message": "3-Model Ensemble aktif (catboost, lightgbm, xgboost)",
       "details": {
         "loaded_models": [
@@ -68,7 +68,7 @@
     },
     "multi_horizon_models": {
       "status": "ok",
-      "latency_ms": 22.2,
+      "latency_ms": 32.0,
       "message": "Çoklu vade modelleri (5G, 20G) yüklü ve hazır",
       "details": {
         "loaded": [
@@ -79,7 +79,7 @@
     },
     "market_dataset": {
       "status": "ok",
-      "latency_ms": 409.2,
+      "latency_ms": 332.6,
       "message": "201,939 satır · 100/100 BIST 100 + Makro (son tarih: 2026-12-28)",
       "details": {
         "row_count": 201939,
@@ -92,7 +92,7 @@
     },
     "feature_pipeline": {
       "status": "ok",
-      "latency_ms": 60.0,
+      "latency_ms": 41.1,
       "message": "24 öznitelik temiz üretildi (AEFES.IS)",
       "details": {
         "sample_ticker": "AEFES.IS",
@@ -101,18 +101,18 @@
     },
     "audit_ledger": {
       "status": "ok",
-      "latency_ms": 2.9,
-      "message": "1506 kayıt · son tarih 2026-12-29 (0.0s önce)",
+      "latency_ms": 2.1,
+      "message": "1606 kayıt · son tarih 2026-12-30 (0.0s önce)",
       "details": {
-        "total_entries": 1506,
-        "latest_date": "2026-12-29",
-        "latest_created_at": "2026-12-29T21:52:59.675514+00:00",
+        "total_entries": 1606,
+        "latest_date": "2026-12-30",
+        "latest_created_at": "2026-12-30T21:29:09.898657+00:00",
         "age_hours": 0.0
       }
     },
     "concept_drift_14d": {
       "status": "ok",
-      "latency_ms": 361.9,
+      "latency_ms": 252.8,
       "message": "14G model isabeti sağlıklı (%55.0, 280 örnek)",
       "details": {
         "concept_status": "Sağlıklı",
@@ -124,7 +124,7 @@
     },
     "external_market_feed": {
       "status": "ok",
-      "latency_ms": 2328.0,
+      "latency_ms": 455.7,
       "message": "Canlı yfinance akışı aktif (XU100.IS: 4 bar)",
       "details": {
         "probe_ticker": "XU100.IS",
