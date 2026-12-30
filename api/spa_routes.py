@@ -21,7 +21,7 @@ from src.core import config, rate_limiter, session_calendar
 from src.data import features, live_market
 from src.fundamental import fundamental_rag, kap_llm, kap_news
 from src.mlops import diagnosis, drift, health_diagnostics, mlflow_tracking, tracker
-from src.modeling import calibration, explain, multi_horizon
+from src.modeling import calibration, cross_sectional, explain, multi_horizon
 from src.modeling import metadata as model_metadata
 from src.quant import (
     backtest,
@@ -599,6 +599,7 @@ def _score_from_historical_csv(
     raw_df: pd.DataFrame,
     model: Any,
     live_quotes: dict[str, live_market.LiveQuote] | None = None,
+    scanner_model: Any | None = None,
 ) -> pd.DataFrame:
     """Son 120 bar + güncel canlı kotasyonlarla BIST 100 taramasını hızlıca üretir."""
     frames, macro_df = _get_indexed_dataset(raw_df)
@@ -666,8 +667,11 @@ def _score_from_historical_csv(
 
     feat_df = features.add_features(stock_df, macro_df=macro_recent, drop_incomplete_target=False)
     latest = feat_df.sort_values("Date").groupby("ticker").tail(1).copy()
-    X_all = features.align_model_features(model, latest)
-    probs = model.predict_proba(X_all)[:, 1]
+    if scanner_model is not None:
+        probs = cross_sectional.score_cross_sectional_snapshot(latest, scanner_model)
+    else:
+        X_all = features.align_model_features(model, latest)
+        probs = model.predict_proba(X_all)[:, 1]
     latest["_prob"] = probs
 
     records = []
@@ -724,8 +728,11 @@ def get_market_scanner(
     ):
         return _SCANNER_CACHE["response"]
 
+    from api import main as api_main
+
     raw_df, primary, ens, _ = _get_dataset_and_models()
     active_model = ens if (ens is not None and len(ens.models) >= 2) else primary
+    scanner_model = api_main._load_scanner_model()
 
     if (
         not refresh
@@ -740,10 +747,14 @@ def get_market_scanner(
         if live:
             scan_df, failed = scanner.scan_market(config.TICKERS, active_model, include_macro=True)
             if scan_df.empty:
-                scan_df = _score_from_historical_csv(raw_df, active_model, live_quotes=pulse_quotes)
+                scan_df = _score_from_historical_csv(
+                    raw_df, active_model, live_quotes=pulse_quotes, scanner_model=scanner_model
+                )
                 failed = []
         else:
-            scan_df = _score_from_historical_csv(raw_df, active_model, live_quotes=pulse_quotes)
+            scan_df = _score_from_historical_csv(
+                raw_df, active_model, live_quotes=pulse_quotes, scanner_model=scanner_model
+            )
             failed = []
 
         sorted_q = sorted(pulse_quotes.values(), key=lambda x: x.change_pct, reverse=True)
@@ -806,9 +817,11 @@ def get_market_scanner(
         else 50.0
     )
     regime_label = (
-        "Alıcı Ağırlıklı Rejim"
-        if bull_cnt > bear_cnt and avg_prob_pct >= 51.0
-        else ("Savunmacı / Temkinli Rejim" if bear_cnt > bull_cnt else "Dengeli / Yatay Rejim")
+        "Fırsat Ağırlıklı Kesit"
+        if bull_cnt > bear_cnt * 1.25
+        else (
+            "Seçici / Temkinli Kesit" if bear_cnt > bull_cnt * 1.25 else "Dengeli Kesitsel Dağılım"
+        )
     )
 
     sector_summary = []

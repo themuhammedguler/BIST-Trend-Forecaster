@@ -61,7 +61,7 @@ def _load_dotenv_once() -> None:
 
 _load_dotenv_once()
 from src.mlops import drift, health_diagnostics, tracker  # noqa: E402
-from src.modeling import ensemble, multi_horizon  # noqa: E402
+from src.modeling import cross_sectional, ensemble, multi_horizon  # noqa: E402
 from src.modeling import metadata as model_metadata  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -106,6 +106,7 @@ async def _lifespan(_app: FastAPI):
         _load_primary_model()
         _load_ensemble()
         _load_horizon_models()
+        _load_scanner_model()
         threading.Thread(target=spa_routes._prewarm_heavy_caches, daemon=True).start()
     except Exception as exc:
         logger.warning("Başlangıç model ön-ısıtması tamamlanamadı: %s", exc)
@@ -191,6 +192,11 @@ def _load_primary_model() -> xgb.XGBClassifier | None:
 def _load_ensemble() -> ensemble.EnsemblePredictor | None:
     primary = _load_primary_model()
     return ensemble.load_ensemble_predictor(xgb_model=primary)
+
+
+@lru_cache(maxsize=1)
+def _load_scanner_model():
+    return cross_sectional.load_cross_sectional_model()
 
 
 @lru_cache(maxsize=1)

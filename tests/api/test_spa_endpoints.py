@@ -105,13 +105,16 @@ def test_risk_desk_endpoint_returns_valid_kelly_and_levels():
 
 def test_scanner_endpoint_returns_breadth_and_rows():
     body = spa_routes.get_market_scanner(
-        refresh=False, capital=100_000.0, max_weight=0.35, live=False
+        refresh=True, capital=100_000.0, max_weight=0.35, live=False
     )
     assert len(body["rows"]) == 100
     assert "breadth" in body
     assert {"bull", "neutral", "bear", "avg_prob_pct", "regime_label"} <= set(
         body["breadth"].keys()
     )
+    probs = [r["prob_pct"] for r in body["rows"]]
+    assert max(probs) - min(probs) >= 6.0
+    assert (body["breadth"]["bull"] + body["breadth"]["bear"]) >= 5
 
 
 def test_walk_forward_returns_net_return_sweep_and_bist100_calibration():
