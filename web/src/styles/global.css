@@ -626,7 +626,7 @@ input[type="checkbox"] {
 .shap-axis-legend {
   display: flex;
   justify-content: space-between;
-  padding: 0 88px 0 184px;
+  padding: 0 6px 0 190px;
   font-size: 0.73rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -640,10 +640,10 @@ input[type="checkbox"] {
 
 .shap-row {
   display: grid;
-  grid-template-columns: 176px 1fr 82px;
+  grid-template-columns: 176px 1fr;
   align-items: center;
   gap: 14px;
-  padding: 8px 4px;
+  padding: 7px 4px;
   border-radius: 7px;
   transition: background 0.14s ease;
 }
@@ -670,7 +670,7 @@ input[type="checkbox"] {
 
 .shap-bar-track {
   position: relative;
-  height: 14px;
+  height: 22px;
   border-radius: 7px;
   background: var(--bg-canvas);
   overflow: hidden;
@@ -690,8 +690,8 @@ input[type="checkbox"] {
 .shap-bar-pos {
   position: absolute;
   left: 50%;
-  top: 2px;
-  bottom: 2px;
+  top: 5px;
+  bottom: 5px;
   background: var(--bull);
   border-radius: 0 4px 4px 0;
   transition: width 0.25s ease;
@@ -700,27 +700,30 @@ input[type="checkbox"] {
 .shap-bar-neg {
   position: absolute;
   right: 50%;
-  top: 2px;
-  bottom: 2px;
+  top: 5px;
+  bottom: 5px;
   background: var(--bear);
   border-radius: 4px 0 0 4px;
   transition: width 0.25s ease;
 }
 
-.shap-val {
-  text-align: right;
-  font-size: 0.82rem;
+.shap-tip-label {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  z-index: 3;
 }
 
 @media (max-width: 640px) {
   .shap-axis-legend {
-    padding: 0 74px 0 128px;
+    padding: 0 4px 0 128px;
   }
   .shap-row {
-    grid-template-columns: 120px 1fr 70px;
+    grid-template-columns: 118px 1fr;
     gap: 8px;
   }
 }

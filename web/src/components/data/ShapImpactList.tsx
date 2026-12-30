@@ -19,7 +19,8 @@ export function ShapImpactList({
 
   const renderRow = (item: ShapItem, isOther = false) => {
     const isPos = item.impact_pct >= 0;
-    const magPct = Math.min(50, Math.max(2, (Math.abs(item.impact_pct) / maxAbs) * 50));
+    // Maksimum %38 genişlik: her iki uçta etiket için %12 güvenli boşluk bırakır
+    const magPct = Math.min(38, Math.max(1.5, (Math.abs(item.impact_pct) / maxAbs) * 38));
     const formattedVal = `${item.impact_pct > 0 ? "+" : ""}${item.impact_pct.toFixed(1)} puan`;
 
     return (
@@ -27,20 +28,30 @@ export function ShapImpactList({
         <span className="shap-label" title={item.label}>
           {item.label}
         </span>
-        <div className="shap-bar-track" aria-hidden="true">
+        <div className="shap-bar-track" aria-label={`${item.label}: ${formattedVal}`}>
           <div className="shap-center-axis" />
           {isPos ? (
-            <div className="shap-bar-pos" style={{ width: `${magPct}%` }} />
+            <>
+              <div className="shap-bar-pos" style={{ width: `${magPct}%` }} />
+              <span
+                className="shap-tip-label"
+                style={{ left: `calc(50% + ${magPct}% + 8px)`, color: "var(--bull)" }}
+              >
+                {formattedVal}
+              </span>
+            </>
           ) : (
-            <div className="shap-bar-neg" style={{ width: `${magPct}%` }} />
+            <>
+              <div className="shap-bar-neg" style={{ width: `${magPct}%` }} />
+              <span
+                className="shap-tip-label"
+                style={{ right: `calc(50% + ${magPct}% + 8px)`, color: "var(--bear)" }}
+              >
+                {formattedVal}
+              </span>
+            </>
           )}
         </div>
-        <span
-          className="shap-val"
-          style={{ color: isPos ? "var(--bull)" : "var(--bear)" }}
-        >
-          {formattedVal}
-        </span>
       </div>
     );
   };
