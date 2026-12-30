@@ -591,6 +591,140 @@ input[type="checkbox"] {
   transition: width 0.25s ease;
 }
 
+.dual-prob-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+
+.dual-prob-up {
+  height: 100%;
+  background: var(--bull);
+  border-radius: 999px 0 0 999px;
+  transition: width 0.25s ease;
+}
+
+.dual-prob-down {
+  height: 100%;
+  background: var(--bear);
+  border-radius: 0 999px 999px 0;
+  transition: width 0.25s ease;
+}
+
+.dual-prob-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.77rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.shap-axis-legend {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 88px 0 184px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.shap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shap-row {
+  display: grid;
+  grid-template-columns: 176px 1fr 82px;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 4px;
+  border-radius: 7px;
+  transition: background 0.14s ease;
+}
+
+.shap-row:hover {
+  background: var(--bg-elevated);
+}
+
+.shap-row-other {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-subtle);
+  opacity: 0.82;
+}
+
+.shap-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shap-bar-track {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--bg-canvas);
+  overflow: hidden;
+}
+
+.shap-center-axis {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--border-prominent);
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.shap-bar-pos {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  bottom: 2px;
+  background: var(--bull);
+  border-radius: 0 4px 4px 0;
+  transition: width 0.25s ease;
+}
+
+.shap-bar-neg {
+  position: absolute;
+  right: 50%;
+  top: 2px;
+  bottom: 2px;
+  background: var(--bear);
+  border-radius: 4px 0 0 4px;
+  transition: width 0.25s ease;
+}
+
+.shap-val {
+  text-align: right;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .shap-axis-legend {
+    padding: 0 74px 0 128px;
+  }
+  .shap-row {
+    grid-template-columns: 120px 1fr 70px;
+    gap: 8px;
+  }
+}
+
 .pill-badge {
   display: inline-flex;
   align-items: center;

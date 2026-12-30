@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   Area,
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   ComposedChart,
-  LabelList,
   Legend,
   Line,
   ReferenceLine,
@@ -25,12 +21,13 @@ import {
 import {
   ChartCard,
   CustomChartTooltip,
-  formatPct,
   RECHARTS_CURSOR_STYLE,
   RECHARTS_LEGEND_STYLE
 } from "../components/charts/ThemedRecharts";
 import { ComparisonTable } from "../components/data/ComparisonTable";
+import { DirectionProbBar, type SignalDirection } from "../components/data/DirectionProbBar";
 import { HighlightedText } from "../components/data/HighlightedText";
+import { ShapImpactList } from "../components/data/ShapImpactList";
 import { SignedMetric } from "../components/data/SignedMetric";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -132,7 +129,6 @@ export function TechnicalView({
   const [data, setData] = useState<AnalysisPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [shapKey, setShapKey] = useState(0);
   const [btKey, setBtKey] = useState(0);
 
   useEffect(() => {
@@ -173,12 +169,6 @@ export function TechnicalView({
   }
   if (!data) return null;
 
-  const sigColor =
-    data.signal_code === "UP"
-      ? "var(--bull)"
-      : data.signal_code === "DOWN"
-        ? "var(--bear)"
-        : "var(--warn)";
   const sigPill =
     data.signal_code === "UP"
       ? "pill-bull"
@@ -222,20 +212,12 @@ export function TechnicalView({
             <span className="kpi-label">1G MODEL SİNYALİ</span>
             <span className={`pill-badge ${sigPill}`}>{data.next_session}</span>
           </div>
-          <div style={{ fontSize: "1.14rem", fontWeight: 800, color: sigColor, margin: "8px 0 8px" }}>
-            {data.signal_label}
-          </div>
-          <div className="progress-track" style={{ marginBottom: 7 }}>
-            <div
-              className="progress-fill"
-              style={{
-                width: `${Math.min(100, Math.max(4, data.effective_probability_pct))}%`,
-                background: sigColor
-              }}
-            />
-          </div>
-          <div className="kpi-sub">
-            Yükseliş İhtimali: <strong>%{data.effective_probability_pct.toFixed(1)}</strong> · Eşik %{Math.round(confidence * 100)}
+          <DirectionProbBar
+            probUpPct={data.effective_probability_pct}
+            direction={data.signal_code}
+          />
+          <div className="kpi-sub" style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
+            Güven Eşiği: %{Math.round(confidence * 100)}
           </div>
         </div>
 
@@ -299,7 +281,7 @@ export function TechnicalView({
           <section className="stack" data-tour-id="tech-horizons">
             <div className="grid-3">
               {data.horizons.map((h) => {
-                const c = h.signal === 1 ? "var(--bull)" : h.signal === -1 ? "var(--bear)" : "var(--warn)";
+                const dir: SignalDirection = h.signal === 1 ? "UP" : h.signal === -1 ? "DOWN" : "NEUTRAL";
                 const pill = h.signal === 1 ? "pill-bull" : h.signal === -1 ? "pill-bear" : "pill-warn";
                 return (
                   <div className="card" key={h.key}>
@@ -307,14 +289,8 @@ export function TechnicalView({
                       <span className="kpi-label">{h.title}</span>
                       <span className={`pill-badge ${pill}`}>{h.label}</span>
                     </div>
-                    <div className="kpi-value" style={{ fontSize: "1.34rem" }}>%{h.probability_pct.toFixed(1)}</div>
-                    <div className="progress-track" style={{ marginBottom: 10 }}>
-                      <div
-                        className="progress-fill"
-                        style={{ width: `${Math.min(100, Math.max(4, h.probability_pct))}%`, background: c }}
-                      />
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "var(--text-muted)" }}>
+                    <DirectionProbBar probUpPct={h.probability_pct} direction={dir} compact />
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "var(--text-muted)", paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
                       <span>%95 Fiyat Koridoru</span>
                       <span>±%{h.corridor_pct}</span>
                     </div>
@@ -349,42 +325,11 @@ export function TechnicalView({
           </section>
 
           <section className="card stack" data-tour-id="tech-shap">
-            <ChartCard
-              title="Model Neden Bu Kararı Verdi? (Top-8 TreeSHAP)"
-              subtitle={data.shap.summary}
-              onReset={() => setShapKey((k) => k + 1)}
-              extra={
-                <span className="pill-badge pill-neutral">
-                  Baz %{data.shap.base_prob_pct} → Tahmin %{data.shap.final_prob_pct}
-                </span>
-              }
-            >
-              <div style={{ width: "100%", height: 280 }}>
-                <ResponsiveContainer key={shapKey}>
-                  <BarChart data={data.shap.items} layout="vertical" margin={{ left: 16, right: 54, top: 6, bottom: 6 }}>
-                    <CartesianGrid stroke={theme.colors.chartGrid} strokeDasharray="3 3" horizontal={false} />
-                    <XAxis type="number" stroke={theme.colors.textMuted} tickFormatter={(v) => formatPct(v)} />
-                    <YAxis type="category" dataKey="label" width={155} stroke={theme.colors.textSecondary} tick={{ fontSize: 12 }} />
-                    <ReferenceLine x={0} stroke={theme.colors.borderProminent} strokeWidth={1.5} />
-                    <Tooltip
-                      content={<CustomChartTooltip valueFormat="points" />}
-                      cursor={RECHARTS_CURSOR_STYLE}
-                    />
-                    <Bar dataKey="impact_pct" name="Olasılık Etkisi" radius={[0, 5, 5, 0]}>
-                      {data.shap.items.map((entry, i) => (
-                        <Cell key={i} fill={entry.impact_pct >= 0 ? theme.colors.bull : theme.colors.bear} />
-                      ))}
-                      <LabelList
-                        dataKey="impact_pct"
-                        position="right"
-                        formatter={(v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}p`}
-                        style={{ fill: theme.colors.textSecondary, fontSize: 11, fontWeight: 700 }}
-                      />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
+            <ShapImpactList
+              baseProbPct={data.shap.base_prob_pct}
+              finalProbPct={data.shap.final_prob_pct}
+              items={data.shap.items}
+            />
 
             <div className="metric-strip">
               <div className="metric-strip-item">

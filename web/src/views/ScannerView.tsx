@@ -264,7 +264,7 @@ export function ScannerView({
               <div className="seg-group">
                 {(
                   [
-                    ["prob_pct", "Olasılık"],
+                    ["prob_pct", "Yükseliş İht."],
                     ["change_pct", "Değişim"],
                     ["price", "Fiyat"],
                     ["ticker", "A-Z"]
@@ -285,7 +285,7 @@ export function ScannerView({
                     <th>Sektör</th>
                     <th>Fiyat</th>
                     <th>Değişim</th>
-                    <th>Olasılık</th>
+                    <th>Yükseliş İht.</th>
                     <th>Sinyal</th>
                   </tr>
                 </thead>
@@ -373,7 +373,7 @@ export function ScannerView({
                       <th>Hisse</th>
                       <th>Sektör</th>
                       <th>Fiyat</th>
-                      <th>Olasılık</th>
+                      <th>Yükseliş İht.</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -399,7 +399,7 @@ export function ScannerView({
                       <th>Hisse</th>
                       <th>Sektör</th>
                       <th>Fiyat</th>
-                      <th>Olasılık</th>
+                      <th>Yükseliş İht.</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -508,7 +508,7 @@ export function ScannerView({
                         <th>Hisse</th>
                         <th>Fiyat</th>
                         <th>Değişim</th>
-                        <th>Olasılık</th>
+                        <th>Yükseliş İht.</th>
                         <th>Sinyal</th>
                       </tr>
                     </thead>
