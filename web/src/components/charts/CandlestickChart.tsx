@@ -49,6 +49,14 @@ interface CandlestickChartProps {
 type RangeKey = "1M" | "3M" | "6M" | "1Y" | "3Y" | "ALL";
 type ChartMode = "candle" | "area";
 
+function formatDateDMY(iso: string): string {
+  const parts = iso.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  }
+  return iso;
+}
+
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace("#", "").trim();
   if (clean.length !== 6) return `rgba(148, 163, 184, ${alpha})`;
@@ -146,6 +154,7 @@ export function CandlestickChart({
       },
       localization: {
         locale: "tr-TR",
+        dateFormat: "dd-MM-yyyy",
         priceFormatter: (price: number) => `${price.toFixed(2)} ₺`
       },
       grid: {
@@ -399,7 +408,9 @@ export function CandlestickChart({
 
       {hoverInfo && (
         <div className="chart-legend-strip">
-          <span style={{ color: "var(--text-muted)", fontWeight: 700 }}>{hoverInfo.time}</span>
+          <span style={{ color: "var(--text-muted)", fontWeight: 700 }}>
+            {formatDateDMY(hoverInfo.time)}
+          </span>
           <span>Açılış: <strong>{hoverInfo.open.toFixed(2)}</strong></span>
           <span>Yüksek: <strong>{hoverInfo.high.toFixed(2)}</strong></span>
           <span>Düşük: <strong>{hoverInfo.low.toFixed(2)}</strong></span>
