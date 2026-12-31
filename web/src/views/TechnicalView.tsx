@@ -51,6 +51,7 @@ interface AnalysisPayload {
   effective_probability_pct: number;
   shock_assessment: { is_shock: boolean; severity: string; reasons: string[]; guard_note: string };
   hybrid_decision: {
+    verdict?: string;
     badge: string;
     composite_score: number;
     alignment: string;
@@ -108,9 +109,9 @@ interface AnalysisPayload {
 }
 
 const SHORT_MODEL_LABELS: Record<string, string> = {
-  xgboost: "XGB",
-  lightgbm: "LGBM",
-  catboost: "Cat"
+  xgboost: "XGBoost",
+  lightgbm: "LightGBM",
+  catboost: "CatBoost"
 };
 
 export function TechnicalView({
@@ -245,34 +246,78 @@ export function TechnicalView({
 
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-            <span className="kpi-label">HİBRİT KARAR & TOPLULUK</span>
-            <span className="pill-badge pill-neutral">{data.hybrid_decision.composite_score}/100</span>
-          </div>
-          <div style={{ fontSize: "1.06rem", fontWeight: 800, margin: "8px 0 6px" }}>
-            {data.hybrid_decision.badge}
+            <span className="kpi-label">TEKNİK + TEMEL HİBRİT KARAR</span>
+            <span className="pill-badge pill-neutral">Skor {data.hybrid_decision.composite_score}/100</span>
           </div>
           <div
             style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 3,
-              marginTop: 4,
-              fontSize: "0.82rem",
-              fontVariantNumeric: "tabular-nums"
+              fontSize: "1.04rem",
+              fontWeight: 800,
+              margin: "8px 0 4px",
+              color:
+                data.hybrid_decision.verdict === "STRONG_BUY"
+                  ? "var(--bull)"
+                  : data.hybrid_decision.verdict === "STRONG_SELL"
+                    ? "var(--bear)"
+                    : data.hybrid_decision.verdict === "VALUE_DIP"
+                      ? "var(--accent-primary)"
+                      : "var(--text-primary)"
             }}
           >
-            {modelVotesList.map((m) => (
-              <div
-                key={m.label}
-                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", maxWidth: 120 }}
-              >
-                <span style={{ color: "var(--text-secondary)", fontWeight: 600 }}>{m.label}</span>
-                <strong style={{ color: "var(--text-primary)" }}>%{m.pct.toFixed(0)}</strong>
-              </div>
-            ))}
+            {data.hybrid_decision.badge}
+          </div>
+          {data.hybrid_decision.summary && (
+            <div
+              style={{
+                fontSize: "0.78rem",
+                color: "var(--text-secondary)",
+                lineHeight: 1.4,
+                marginBottom: 8
+              }}
+            >
+              {data.hybrid_decision.summary}
+            </div>
+          )}
+          <div
+            style={{
+              borderTop: "1px solid var(--border-subtle)",
+              paddingTop: 8,
+              marginTop: 6
+            }}
+          >
+            <div
+              style={{
+                fontSize: "0.69rem",
+                fontWeight: 700,
+                color: "var(--text-muted)",
+                letterSpacing: "0.04em",
+                marginBottom: 4
+              }}
+            >
+              3-MODEL YÜKSELİŞ OYU
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 3,
+                fontSize: "0.82rem",
+                fontVariantNumeric: "tabular-nums"
+              }}
+            >
+              {modelVotesList.map((m) => (
+                <div
+                  key={m.label}
+                  style={{ display: "flex", justifyContent: "space-between", alignItems: "center", maxWidth: 165 }}
+                >
+                  <span style={{ color: "var(--text-secondary)", fontWeight: 600 }}>{m.label}</span>
+                  <strong style={{ color: "var(--text-primary)" }}>%{m.pct.toFixed(0)}</strong>
+                </div>
+              ))}
+            </div>
           </div>
           {data.audit_snapshot.completed_1d > 0 && data.audit_snapshot.hit_rate_1d_pct !== null && (
-            <div className="kpi-sub" style={{ marginTop: 4, color: "var(--text-muted)" }}>
+            <div className="kpi-sub" style={{ marginTop: 6, color: "var(--text-muted)" }}>
               1G Gerçekleşen İsabet: <strong>%{data.audit_snapshot.hit_rate_1d_pct}</strong> ({data.audit_snapshot.completed_1d} seans)
             </div>
           )}
