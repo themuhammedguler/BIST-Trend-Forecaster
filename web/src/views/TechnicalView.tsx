@@ -187,46 +187,26 @@ export function TechnicalView({
   return (
     <div className={`stack ${loading ? "loading-dim" : ""}`}>
       <section className="grid-3" data-tour-id="tech-hero">
-        <div
-          className="card"
-          style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}
-        >
-          <div>
-            <div className="kpi-label">{data.ticker} SON FİYAT</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
-              <div className="kpi-value" style={{ margin: 0 }}>
-                {data.current_price.toFixed(2)} TL
-              </div>
-              <SignedMetric value={data.change_pct} />
+        <div className="card">
+          <div className="kpi-label">{data.ticker} SON FİYAT</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+            <div className="kpi-value" style={{ margin: 0 }}>
+              {data.current_price.toFixed(2)} TL
             </div>
+            <SignedMetric value={data.change_pct} />
           </div>
           <div
             style={{
-              borderTop: "1px solid var(--border-subtle)",
-              paddingTop: 10,
-              fontSize: "0.86rem",
+              marginTop: 6,
+              fontSize: "0.85rem",
+              fontWeight: 600,
               color: "var(--text-primary)",
-              fontVariantNumeric: "tabular-nums",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap"
+              fontVariantNumeric: "tabular-nums"
             }}
           >
-            {data.live_quote ? (
-              <>
-                <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>Gün içi aralık</span>
-                <strong style={{ color: "var(--text-primary)", fontWeight: 700 }}>
-                  {data.live_quote.low.toFixed(2)} — {data.live_quote.high.toFixed(2)} TL
-                </strong>
-              </>
-            ) : (
-              <>
-                <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>Son seans tarihi</span>
-                <strong style={{ color: "var(--text-primary)", fontWeight: 700 }}>{data.as_of_date}</strong>
-              </>
-            )}
+            {data.live_quote
+              ? `${data.live_quote.low.toFixed(2)} — ${data.live_quote.high.toFixed(2)} TL`
+              : data.as_of_date}
           </div>
         </div>
 

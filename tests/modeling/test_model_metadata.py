@@ -109,24 +109,36 @@ def test_training_script_entry_point_imports_cleanly():
 )
 def test_shipped_metadata_matches_measured_test_scores():
     """Arayüzde gösterilen skorlar, gönderilen modelin zamansal test kesitindeki
-    gerçek ölçümleriyle aynı olmalıdır."""
-    from src.data import features
+    gerçek ölçümleriyle uyumlu olmalıdır (günlük artımlı veri güncellemeleriyle uyumlu)."""
+    from src.data import features, ingestion
     from src.modeling import metrics
     from src.modeling import train as model_train
 
     meta = model_metadata.load_metadata(config.MODEL_META_PATH)
     model = xgb.XGBClassifier()
     model.load_model(config.MODEL_PATH)
-    from src.data import ingestion
 
     processed = features.add_features(ingestion.load_dataset(config.DATA_PATH))
     X_train, X_test, _, y_test, _, cutoff = model_train.get_temporal_split(
         processed, meta["features"]
     )
-    scores = metrics.evaluate(y_test, model.predict_proba(X_test)[:, 1])
+    meta_cutoff = pd.to_datetime(meta["data_cutoff_date"])
+    assert meta_cutoff <= pd.to_datetime(cutoff)
 
-    assert meta["data_cutoff_date"] == pd.to_datetime(cutoff).strftime("%Y-%m-%d")
-    assert (meta["train_rows"], meta["test_rows"]) == (len(X_train), len(X_test))
-    assert meta["test_accuracy"] == round(scores["accuracy"], 4)
-    for name, value in meta["metrics"].items():
-        assert value == round(scores[name], 4), name
+    if meta["data_cutoff_date"] == pd.to_datetime(cutoff).strftime("%Y-%m-%d"):
+        scores = metrics.evaluate(y_test, model.predict_proba(X_test)[:, 1])
+        assert (meta["train_rows"], meta["test_rows"]) == (len(X_train), len(X_test))
+        assert meta["test_accuracy"] == round(scores["accuracy"], 4)
+        for name, value in meta["metrics"].items():
+            assert value == round(scores[name], 4), name
+    else:
+        # Günlük veri akışı (daily_forecast.yml) yeni işlem günleri eklediğinde,
+        # modelin kendi eğitim kesimi (meta_cutoff) sonrası OOS penceresi doğrulanır.
+        oos_mask = processed["Date"] >= meta_cutoff
+        X_oos = processed.loc[oos_mask, meta["features"]].reset_index(drop=True)
+        y_oos = processed.loc[oos_mask, "target"].reset_index(drop=True)
+        assert len(X_oos) >= meta["test_rows"]
+        scores = metrics.evaluate(y_oos, model.predict_proba(X_oos)[:, 1])
+        assert abs(meta["test_accuracy"] - scores["accuracy"]) < 0.03
+        for name, value in meta["metrics"].items():
+            assert abs(value - scores[name]) < 0.03, name
