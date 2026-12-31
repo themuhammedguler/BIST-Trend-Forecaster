@@ -247,7 +247,7 @@ def get_ticker_sector(ticker: str) -> str:
 
 # Eğitim için kaç yıllık veri çekilsin?
 START_DATE = "2018-01-01"
-END_DATE = "2025-12-08"  # Bugüne kadar
+END_DATE = "today"  # Her çalışmada bugüne (yfinance exclusive olduğu için +1 gün) kadar çekilir
 
 # Yön sinyali için nötr bant: bu aralıktaki olasılıklar yazı-turadan ayırt edilemez
 # prob >= HIGH -> yükseliş, prob <= LOW -> düşüş, arası -> nötr / belirsiz

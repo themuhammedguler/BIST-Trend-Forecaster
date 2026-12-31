@@ -169,13 +169,6 @@ export function TechnicalView({
   }
   if (!data) return null;
 
-  const sigPill =
-    data.signal_code === "UP"
-      ? "pill-bull"
-      : data.signal_code === "DOWN"
-        ? "pill-bear"
-        : "pill-warn";
-
   const ind = data.indicators;
   const rsiTag =
     ind.rsi >= 70
@@ -210,7 +203,7 @@ export function TechnicalView({
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
             <span className="kpi-label">1G MODEL SİNYALİ</span>
-            <span className={`pill-badge ${sigPill}`}>{data.next_session}</span>
+            <span className="pill-badge pill-neutral">{data.next_session}</span>
           </div>
           <DirectionProbBar
             probUpPct={data.effective_probability_pct}

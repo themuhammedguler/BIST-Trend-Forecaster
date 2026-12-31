@@ -3,7 +3,7 @@ import argparse
 import glob
 import os
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 
@@ -155,7 +155,20 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
             incremental=False,
         )
 
-    date_series = pd.to_datetime(existing_df["Date"])
+    # USDTRY gibi 24/5 işlem gören makro seriler BIST hisse tarihinden ileride olabilir;
+    # bu yüzden artımlı başlangıç tarihini hisse senetlerinin son tarihine göre belirle.
+    macro_clean = {
+        t.replace(".IS", "").replace("=X", "") for t in getattr(config, "MACRO_TICKERS", [])
+    }
+    if "ticker" in existing_df.columns and macro_clean:
+        equity_dates = pd.to_datetime(
+            existing_df.loc[~existing_df["ticker"].isin(macro_clean), "Date"]
+        )
+        date_series = (
+            equity_dates if not equity_dates.empty else pd.to_datetime(existing_df["Date"])
+        )
+    else:
+        date_series = pd.to_datetime(existing_df["Date"])
     latest_date = date_series.max()
     if pd.isna(latest_date):
         print("Geçerli bir son tarih tespit edilemedi, tam indirmeye dönülüyor...")
@@ -170,7 +183,9 @@ def fetch_incremental(start_date=None, end_date=None, output_path=None, include_
     inc_start = (latest_date + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     inc_end = end_date or config.END_DATE
     if inc_end is None or inc_end in ("today", "latest"):
-        inc_end = date.today().isoformat()
+        # yfinance `end` parametresi exclusive olduğu için bugünün kapanışını da
+        # dahil etmek üzere +1 gün kullanılır
+        inc_end = (date.today() + timedelta(days=1)).isoformat()
 
     if inc_start > inc_end:
         print(
@@ -269,7 +284,7 @@ def fetch_data(
     start = start_date or config.START_DATE
     end = end_date or config.END_DATE
     if end is None or end in ("today", "latest"):
-        end = date.today().isoformat()
+        end = (date.today() + timedelta(days=1)).isoformat()
     out_path = output_path or config.DATA_PATH
 
     print(f"Veri çekme işlemi başladı ({start} - {end})... Bu işlem biraz sürebilir.")
@@ -313,8 +328,8 @@ if __name__ == "__main__":
     parser.add_argument("--start-date", default=None, help="Başlangıç tarihi (YYYY-MM-DD)")
     parser.add_argument(
         "--end-date",
-        default=None,
-        help="Bitiş tarihi (YYYY-MM-DD) veya 'today' / 'latest'",
+        default="today",
+        help="Bitiş tarihi (YYYY-MM-DD) veya 'today' / 'latest' (varsayılan: today)",
     )
     parser.add_argument("--output-path", default=None, help="Çıktı CSV dosya yolu")
     parser.add_argument(
@@ -331,7 +346,7 @@ if __name__ == "__main__":
 
     end_d = args.end_date
     if end_d in ("today", "latest"):
-        end_d = date.today().isoformat()
+        end_d = (date.today() + timedelta(days=1)).isoformat()
 
     fetch_data(
         start_date=args.start_date,
