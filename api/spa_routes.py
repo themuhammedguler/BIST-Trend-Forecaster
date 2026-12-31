@@ -672,13 +672,22 @@ def _score_from_historical_csv(
     else:
         X_all = features.align_model_features(model, latest)
         probs = model.predict_proba(X_all)[:, 1]
+    cs_sig = cross_sectional.compute_cross_sectional_signals(
+        probs, z_threshold=cross_sectional.DEFAULT_Z_THRESHOLD
+    )
     latest["_prob"] = probs
+    latest["_z_score"] = cs_sig["z_score"].to_numpy()
+    latest["percentile"] = cs_sig["percentile"].to_numpy()
+    latest["signal_code"] = cs_sig["signal_code"].to_numpy()
 
     records = []
     for _, row in latest.iterrows():
         sym = str(row["ticker"]).upper().replace(".IS", "")
         full_t = f"{sym}.IS"
         prob = float(row["_prob"])
+        z_val = float(row["_z_score"])
+        pct_rank = float(row["percentile"])
+        sig_code = str(row["signal_code"])
         price = _safe_float(row["close"])
         q = live_quotes.get(sym) if live_quotes else None
         if q is not None and q.last_price > 0:
@@ -695,8 +704,13 @@ def _score_from_historical_csv(
                 "Son Fiyat (TL)": round(price, 2),
                 "Günlük Değişim (%)": round(chg, 2),
                 "Yükseliş Olasılığı (%)": round(prob * 100.0, 1),
-                "Tahmin": "YUKARI" if prob > 0.5 else "DÜŞÜŞ",
+                "Tahmin": "YUKARI"
+                if sig_code == signals.UP
+                else ("DÜŞÜŞ" if sig_code == signals.DOWN else "NÖTR"),
                 "_prob": prob,
+                "_z_score": round(z_val, 2),
+                "percentile": round(pct_rank, 1),
+                "signal_code": sig_code,
                 "_volatility": vol,
                 "volatility": round(vol, 4),
             }
@@ -745,7 +759,12 @@ def get_market_scanner(
         pulse_quotes = _get_cached_live_quotes(force_refresh=refresh)
 
         if live:
-            scan_df, failed = scanner.scan_market(config.TICKERS, active_model, include_macro=True)
+            scan_df, failed = scanner.scan_market(
+                config.TICKERS,
+                active_model,
+                include_macro=True,
+                scanner_model=scanner_model,
+            )
             if scan_df.empty:
                 scan_df = _score_from_historical_csv(
                     raw_df, active_model, live_quotes=pulse_quotes, scanner_model=scanner_model
@@ -789,9 +808,11 @@ def get_market_scanner(
         out = []
         for _, r in df.iterrows():
             raw_prob = _safe_float(r.get("_prob"), _safe_float(r["Yükseliş Olasılığı (%)"]) / 100.0)
-            sig = signals.classify_signal(
-                raw_prob, config.PROB_THRESHOLD_LOW, config.PROB_THRESHOLD_HIGH
-            )
+            sig = str(r.get("signal_code") or "")
+            if sig not in (signals.UP, signals.DOWN, signals.NEUTRAL):
+                sig = signals.classify_signal(
+                    raw_prob, config.PROB_THRESHOLD_LOW, config.PROB_THRESHOLD_HIGH
+                )
             sig_label = (
                 "Yükseliş" if sig == signals.UP else ("Düşüş" if sig == signals.DOWN else "Nötr")
             )
@@ -802,6 +823,8 @@ def get_market_scanner(
                     "price": round(_safe_float(r["Son Fiyat (TL)"]), 2),
                     "change_pct": round(_safe_float(r["Günlük Değişim (%)"]), 2),
                     "prob_pct": round(_safe_float(r["Yükseliş Olasılığı (%)"]), 1),
+                    "z_score": round(_safe_float(r.get("_z_score", 0.0)), 2),
+                    "percentile": round(_safe_float(r.get("percentile", 50.0)), 1),
                     "signal": sig_label,
                 }
             )
@@ -837,6 +860,14 @@ def get_market_scanner(
             )
         sector_summary.sort(key=lambda x: x["avg_prob_pct"], reverse=True)
 
+    dist_stats = (
+        cross_sectional.compute_distribution_stats(
+            scan_df["_prob"].to_numpy(), z_threshold=cross_sectional.DEFAULT_Z_THRESHOLD
+        )
+        if not scan_df.empty and "_prob" in scan_df.columns
+        else cross_sectional.compute_distribution_stats([])
+    )
+
     response_payload = {
         "pulse": pulse,
         "breadth": {
@@ -845,7 +876,9 @@ def get_market_scanner(
             "bear": bear_cnt,
             "avg_prob_pct": avg_prob_pct,
             "regime_label": regime_label,
+            "z_threshold": cross_sectional.DEFAULT_Z_THRESHOLD,
         },
+        "distribution": dist_stats,
         "rows": rows_serialized,
         "top_bull": _serialize_rows(top_bull),
         "top_bear": _serialize_rows(top_bear),

@@ -193,7 +193,12 @@ def calculate_portfolio_allocation(
     else:
         filtered["_p"] = filtered[prob_col]
 
-    bulls = filtered[filtered["_p"] >= min_threshold].sort_values(by="_p", ascending=False)
+    use_cs_signal = "signal_code" in filtered.columns and (filtered["signal_code"] == "up").any()
+    if use_cs_signal:
+        sort_col = "_z_score" if "_z_score" in filtered.columns else "_p"
+        bulls = filtered[filtered["signal_code"] == "up"].sort_values(by=sort_col, ascending=False)
+    else:
+        bulls = filtered[filtered["_p"] >= min_threshold].sort_values(by="_p", ascending=False)
     if bulls.empty:
         return pd.DataFrame(
             columns=[
@@ -213,11 +218,14 @@ def calculate_portfolio_allocation(
     for _, row in top_assets.iterrows():
         p = float(row["_p"])
         vol = float(row.get("volatility", row.get("_volatility", DEFAULT_TARGET_VOLATILITY)))
+        # Kesitsel üst dilimle seçilen hisselerde ham olasılık sabit 0.53'ün
+        # hemen altındaysa da orantılı ağırlık üretebilmek için etkin eşik uyarlanır
+        eff_min_thresh = min(min_threshold, p) if use_cs_signal else min_threshold
         rec = recommend_position_size(
             ticker=str(row["Hisse"]),
-            prob=p,
+            prob=max(p, 0.505) if use_cs_signal else p,
             volatility=vol,
-            min_threshold=min_threshold,
+            min_threshold=eff_min_thresh,
             fraction=fraction,
             target_volatility=target_volatility,
         )

@@ -22,8 +22,11 @@ from sklearn.metrics import accuracy_score, roc_auc_score
 
 from src.core import config
 from src.data import features, ingestion
+from src.quant import signals
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_Z_THRESHOLD = 0.85
 
 MARKET_WIDE_FEATURES = {
     "day_of_week",
@@ -178,6 +181,80 @@ def score_cross_sectional_snapshot(
             ranked[col] = 0.0
     X = ranked[CS_FEATURES].replace([np.inf, -np.inf], np.nan).fillna(0.0)
     return model.predict_proba(X)[:, 1]
+
+
+def compute_cross_sectional_signals(
+    probs: np.ndarray | pd.Series,
+    z_threshold: float = DEFAULT_Z_THRESHOLD,
+) -> pd.DataFrame:
+    """Günlük kesitteki ham olasılıkları Z-skoru ve 0–100 yüzdelik sıraya dönüştürür.
+
+    Sabit olasılık eşikleri yerine kesitsel dağılımın standart sapmasına göre:
+      - z_score >= +z_threshold -> signals.UP (Alım / Yükseliş)
+      - z_score <= -z_threshold -> signals.DOWN (Risk / Düşüş)
+      - arası -> signals.NEUTRAL (Nötr)
+    """
+    arr = np.asarray(probs, dtype=float).ravel()
+    n = len(arr)
+    if n == 0:
+        return pd.DataFrame(columns=["raw_prob", "z_score", "percentile", "signal_code"])
+
+    mean_p = float(np.mean(arr))
+    std_p = float(np.std(arr))
+    if std_p < 1e-6 or n < 3:
+        z_scores = np.zeros(n, dtype=float)
+    else:
+        z_scores = np.clip((arr - mean_p) / std_p, -3.5, 3.5)
+
+    pct_series = pd.Series(arr).rank(pct=True, method="average") * 100.0
+    sig_codes = [
+        signals.UP if z >= z_threshold else (signals.DOWN if z <= -z_threshold else signals.NEUTRAL)
+        for z in z_scores
+    ]
+    return pd.DataFrame(
+        {
+            "raw_prob": arr,
+            "z_score": np.round(z_scores, 3),
+            "percentile": np.round(pct_series.to_numpy(dtype=float), 1),
+            "signal_code": sig_codes,
+        }
+    )
+
+
+def compute_distribution_stats(
+    probs: np.ndarray | pd.Series,
+    z_threshold: float = DEFAULT_Z_THRESHOLD,
+) -> dict[str, Any]:
+    """Kesit olasılıklarının dağılım özetini (min, max, mean, std, kantiller) döner."""
+    arr = np.asarray(probs, dtype=float).ravel()
+    if len(arr) == 0:
+        return {
+            "method": "cross_sectional_zscore",
+            "z_threshold": round(float(z_threshold), 2),
+            "min": 0.5,
+            "max": 0.5,
+            "mean": 0.5,
+            "std": 0.0,
+            "q10": 0.5,
+            "q25": 0.5,
+            "q50": 0.5,
+            "q75": 0.5,
+            "q90": 0.5,
+        }
+    q10, q25, q50, q75, q90 = np.quantile(arr, [0.10, 0.25, 0.50, 0.75, 0.90])
+    return {
+        "method": "cross_sectional_zscore",
+        "z_threshold": round(float(z_threshold), 2),
+        "min": round(float(arr.min()), 4),
+        "max": round(float(arr.max()), 4),
+        "mean": round(float(arr.mean()), 4),
+        "std": round(float(arr.std()), 4),
+        "q10": round(float(q10), 4),
+        "q25": round(float(q25), 4),
+        "q50": round(float(q50), 4),
+        "q75": round(float(q75), 4),
+        "q90": round(float(q90), 4),
+    }
 
 
 if __name__ == "__main__":

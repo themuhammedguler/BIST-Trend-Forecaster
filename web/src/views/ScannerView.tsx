@@ -31,6 +31,8 @@ interface ScanRow {
   price: number;
   change_pct: number;
   prob_pct: number;
+  z_score?: number;
+  percentile?: number;
   signal: string;
 }
 
@@ -45,6 +47,15 @@ interface ScannerPayload {
     bear: number;
     avg_prob_pct: number;
     regime_label: string;
+    z_threshold?: number;
+  };
+  distribution?: {
+    method: string;
+    z_threshold: number;
+    min: number;
+    max: number;
+    mean: number;
+    std: number;
   };
   rows: ScanRow[];
   top_bull: ScanRow[];
@@ -179,7 +190,7 @@ export function ScannerView({
             <span style={{ color: "var(--bear)" }}>{bearCount} Risk</span>
           </div>
           <div className="kpi-sub">
-            Ort. %{avgProb.toFixed(1)} · {data.breadth?.regime_label ?? `${filtered.length} hisse`}
+            Ort. %{avgProb.toFixed(1)} · ±{(data.breadth?.z_threshold ?? 0.85).toFixed(2)}σ kesitsel eşik
           </div>
         </div>
         <div className="card">
@@ -285,7 +296,8 @@ export function ScannerView({
                     <th>Sektör</th>
                     <th>Fiyat</th>
                     <th>Değişim</th>
-                    <th title="Kesitsel Alfa Modeli: Hissenin BIST 100 ortalamasını yenme ihtimali">Fırsat İht.</th>
+                    <th title="Kesitsel Alfa Modeli: Hissenin BIST 100 medyanını yenme ihtimali">Alfa İht.</th>
+                    <th title="Kesit içi standart sapma (Z-Skor) ve 0–100 yüzdelik sıra">Göreceli Skor</th>
                     <th>Sinyal</th>
                   </tr>
                 </thead>
@@ -315,6 +327,18 @@ export function ScannerView({
                           {r.change_pct >= 0 ? "+" : ""}{r.change_pct.toFixed(2)}%
                         </td>
                         <td style={{ fontWeight: 700 }}>%{r.prob_pct.toFixed(1)}</td>
+                        <td style={{ fontVariantNumeric: "tabular-nums", color: "var(--text-secondary)", fontSize: "0.82rem" }}>
+                          {r.z_score !== undefined ? (
+                            <>
+                              <strong style={{ color: r.z_score >= 0.85 ? "var(--bull)" : r.z_score <= -0.85 ? "var(--bear)" : "var(--text-primary)" }}>
+                                Z {r.z_score >= 0 ? "+" : ""}{r.z_score.toFixed(2)}
+                              </strong>
+                              {r.percentile !== undefined && <span> · %{Math.round(r.percentile)}</span>}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                         <td><span className={`pill-badge ${pill}`}>{r.signal}</span></td>
                       </tr>
                     );

@@ -4,6 +4,7 @@ import pandas as pd
 
 from src.core import config, network
 from src.data import features, live_data, live_market
+from src.modeling import cross_sectional
 
 
 def predict_single_ticker(ticker, model):
@@ -67,10 +68,10 @@ def _symbol_frame(batch, symbol):
     return live_data.extract_symbol_frame(batch, symbol)
 
 
-def scan_market(tickers, model, include_macro=False):
+def scan_market(tickers, model, include_macro=False, scanner_model=None):
     """
-    Verilen hisse listesini tarar, modelden geçirir ve artış olasılığına göre
-    azalan sırada sıralanmış bir DataFrame döndürür.
+    Verilen hisse listesini tarar, kesitsel alfa modeli (veya yedek yön modeli)
+    ile puanlar ve Z-skoru / yüzdelik sıralamalı DataFrame döndürür.
 
     Tüm semboller tek bir toplu Yahoo Finance isteğiyle indirilir.
 
@@ -80,6 +81,7 @@ def scan_market(tickers, model, include_macro=False):
     """
     records = []
     failed = []
+    prepared: list[tuple[str, pd.DataFrame, pd.DataFrame, object]] = []
     symbols = {ticker: live_data.yahoo_symbol(ticker) for ticker in tickers}
     batch = None
     if symbols:
@@ -119,11 +121,9 @@ def scan_market(tickers, model, include_macro=False):
                 live_q,
                 macro_data=batch if include_macro else None,
             )
-        # Model hataları (XGBoost öznitelik uyumsuzluğunda da ValueError fırlatır)
-        # veri hatası sayılmamalı; bu yüzden try bloğunun dışında.
-        records.append(_build_record(ticker, df_processed, df, model, live_quote=live_q))
+        prepared.append((ticker, df_processed, df, live_q))
 
-    if not records:
+    if not prepared:
         return pd.DataFrame(
             columns=[
                 "Hisse",
@@ -137,7 +137,33 @@ def scan_market(tickers, model, include_macro=False):
             ]
         ), failed
 
+    # Yeterli genişlikte canlı kesitte (veya açıkça scanner_model verilmişse) kesitsel alfa
+    # modelini kullan; küçük birim testlerde geçirilen sahte model davranışı korunur.
+    cs_model = scanner_model
+    if cs_model is None and len(prepared) >= 10:
+        cs_model = cross_sectional.load_cross_sectional_model()
+
+    if cs_model is not None:
+        latest_all = pd.concat([p[1].iloc[[-1]] for p in prepared], ignore_index=True)
+        cs_probs = cross_sectional.score_cross_sectional_snapshot(latest_all, cs_model)
+        for (ticker, df_processed, df, live_q), prob in zip(prepared, cs_probs):
+            rec = _build_record(ticker, df_processed, df, model, live_quote=live_q)
+            p_val = float(prob)
+            rec["Yükseliş Olasılığı (%)"] = round(p_val * 100, 1)
+            rec["Tahmin"] = "YUKARI 🚀" if p_val > 0.5 else "DÜŞÜŞ 🔻"
+            rec["_prob"] = p_val
+            records.append(rec)
+    else:
+        for ticker, df_processed, df, live_q in prepared:
+            # Model hataları (XGBoost öznitelik uyumsuzluğunda da ValueError fırlatır)
+            # veri hatası sayılmamalı; bu yüzden try bloğunun dışında.
+            records.append(_build_record(ticker, df_processed, df, model, live_quote=live_q))
+
     df_scan = pd.DataFrame(records)
+    cs_sig = cross_sectional.compute_cross_sectional_signals(df_scan["_prob"].to_numpy())
+    df_scan["_z_score"] = cs_sig["z_score"].to_numpy()
+    df_scan["percentile"] = cs_sig["percentile"].to_numpy()
+    df_scan["signal_code"] = cs_sig["signal_code"].to_numpy()
     df_scan.sort_values(by="_prob", ascending=False, inplace=True)
     df_scan.reset_index(drop=True, inplace=True)
     return df_scan, failed
