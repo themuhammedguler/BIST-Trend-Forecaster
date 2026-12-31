@@ -93,7 +93,7 @@ def evaluate_hybrid_decision(
         return HybridDecision(
             ticker=clean_ticker,
             verdict="STRONG_BUY",
-            badge="🚀 GÜÇLÜ AL / YÜKSEK UYUM",
+            badge="GÜÇLÜ AL / YÜKSEK UYUM",
             composite_score=composite,
             summary=(
                 "Hem makine öğrenmesi teknik göstergeleri yükseliş sinyali veriyor "
@@ -109,7 +109,7 @@ def evaluate_hybrid_decision(
         return HybridDecision(
             ticker=clean_ticker,
             verdict="VALUE_DIP",
-            badge="⚖️ FIRSAT / DİVERJANS",
+            badge="FIRSAT / DİVERJANS",
             composite_score=composite,
             summary=(
                 "Şirketin bilançosu ve kârlılığı oldukça pozitif; ancak hisse fiyatta "
@@ -125,7 +125,7 @@ def evaluate_hybrid_decision(
         return HybridDecision(
             ticker=clean_ticker,
             verdict="SPECULATIVE_MOMENTUM",
-            badge="⚡ SPEKÜLATİF MOMENTUM",
+            badge="SPEKÜLATİF MOMENTUM",
             composite_score=composite,
             summary=(
                 "Kısa vadeli teknik grafik yukarı yönlü hareket etse de, KAP ve bilanço "
@@ -141,7 +141,7 @@ def evaluate_hybrid_decision(
         return HybridDecision(
             ticker=clean_ticker,
             verdict="STRONG_SELL",
-            badge="🔻 GÜÇLÜ SAT / ÇİFTE RİSK",
+            badge="GÜÇLÜ SAT / ÇİFTE RİSK",
             composite_score=composite,
             summary=(
                 "Hem teknik analiz düşüş eğiliminde hem de şirket temel göstergeleri "
@@ -156,7 +156,7 @@ def evaluate_hybrid_decision(
     return HybridDecision(
         ticker=clean_ticker,
         verdict="NEUTRAL",
-        badge="⏸️ NÖTR / DENGELİ",
+        badge="NÖTR / DENGELİ",
         composite_score=composite,
         summary=(
             "Teknik ve temel göstergeler arasında belirgin bir tek yönlü uzlaşma yok; "
