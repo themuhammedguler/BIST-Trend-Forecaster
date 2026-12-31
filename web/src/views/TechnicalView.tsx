@@ -186,7 +186,7 @@ export function TechnicalView({
 
   return (
     <div className={`stack ${loading ? "loading-dim" : ""}`}>
-      <section className="grid-3" data-tour-id="tech-hero">
+      <section className="grid-2" data-tour-id="tech-hero">
         <div className="card">
           <div className="kpi-label">{data.ticker} SON FİYAT</div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
@@ -208,19 +208,25 @@ export function TechnicalView({
               ? `${data.live_quote.low.toFixed(2)} — ${data.live_quote.high.toFixed(2)} TL`
               : data.as_of_date}
           </div>
-        </div>
 
-        <div className="card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-            <span className="kpi-label">1G MODEL SİNYALİ</span>
-            <span className="pill-badge pill-neutral">{data.next_session}</span>
-          </div>
-          <DirectionProbBar
-            probUpPct={data.effective_probability_pct}
-            direction={data.signal_code}
-          />
-          <div className="kpi-sub" style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
-            Güven Eşiği: %{Math.round(confidence * 100)}
+          <div
+            style={{
+              borderTop: "1px solid var(--border-subtle)",
+              marginTop: 12,
+              paddingTop: 12
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+              <span className="kpi-label">1G MODEL SİNYALİ</span>
+              <span className="pill-badge pill-neutral">{data.next_session}</span>
+            </div>
+            <DirectionProbBar
+              probUpPct={data.effective_probability_pct}
+              direction={data.signal_code}
+            />
+            <div className="kpi-sub" style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
+              Güven Eşiği: %{Math.round(confidence * 100)}
+            </div>
           </div>
         </div>
 
