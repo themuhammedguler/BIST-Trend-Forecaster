@@ -179,10 +179,9 @@ export function TechnicalView({
           ? { text: "Pozitif", cls: "pill-bull" }
           : { text: "Zayıf", cls: "pill-warn" };
 
-  const modelVotesSummary = Object.entries(data.ensemble_votes)
+  const modelVotesList = Object.entries(data.ensemble_votes)
     .filter(([k]) => k in SHORT_MODEL_LABELS)
-    .map(([k, v]) => `${SHORT_MODEL_LABELS[k]} %${v.toFixed(0)}`)
-    .join(" · ");
+    .map(([k, v]) => ({ label: SHORT_MODEL_LABELS[k], pct: v }));
 
   return (
     <div className={`stack ${loading ? "loading-dim" : ""}`}>
@@ -252,7 +251,26 @@ export function TechnicalView({
           <div style={{ fontSize: "1.06rem", fontWeight: 800, margin: "8px 0 6px" }}>
             {data.hybrid_decision.badge}
           </div>
-          <div className="kpi-sub">{modelVotesSummary}</div>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 3,
+              marginTop: 4,
+              fontSize: "0.82rem",
+              fontVariantNumeric: "tabular-nums"
+            }}
+          >
+            {modelVotesList.map((m) => (
+              <div
+                key={m.label}
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", maxWidth: 120 }}
+              >
+                <span style={{ color: "var(--text-secondary)", fontWeight: 600 }}>{m.label}</span>
+                <strong style={{ color: "var(--text-primary)" }}>%{m.pct.toFixed(0)}</strong>
+              </div>
+            ))}
+          </div>
           {data.audit_snapshot.completed_1d > 0 && data.audit_snapshot.hit_rate_1d_pct !== null && (
             <div className="kpi-sub" style={{ marginTop: 4, color: "var(--text-muted)" }}>
               1G Gerçekleşen İsabet: <strong>%{data.audit_snapshot.hit_rate_1d_pct}</strong> ({data.audit_snapshot.completed_1d} seans)
