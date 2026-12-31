@@ -101,19 +101,48 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
           </div>
           <div
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: "0.76rem",
-              color: "var(--text-muted)",
-              marginTop: 12,
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(118px, 1fr))",
+              gap: 10,
+              marginTop: 16,
               fontVariantNumeric: "tabular-nums"
             }}
           >
-            <span>S2: {data.pivot.s2 ?? "—"} TL</span>
-            <span>S1: {data.pivot.s1 ?? "—"} TL</span>
-            <span>Pivot: {data.pivot.pivot ?? "—"} TL</span>
-            <span>R1: {data.pivot.r1 ?? "—"} TL</span>
-            <span>R2: {data.pivot.r2 ?? "—"} TL</span>
+            {(
+              [
+                ["S2", "Destek 2", data.pivot.s2, "var(--bull)"],
+                ["S1", "Destek 1", data.pivot.s1, "var(--bull)"],
+                ["Pivot", "Denge", data.pivot.pivot, "var(--accent-primary)"],
+                ["R1", "Direnç 1", data.pivot.r1, "var(--bear)"],
+                ["R2", "Direnç 2", data.pivot.r2, "var(--bear)"]
+              ] as Array<[string, string, number | null, string]>
+            ).map(([code, sub, val, accent]) => (
+              <div
+                key={code}
+                style={{
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
+                  borderTop: `2px solid ${accent}`,
+                  borderRadius: 10,
+                  padding: "9px 11px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 3
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 700, color: accent, letterSpacing: "0.02em" }}>
+                    {code}
+                  </span>
+                  <span style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>
+                    {val !== null ? pctDiff(val, data.current_price) : sub}
+                  </span>
+                </div>
+                <div style={{ fontSize: "1.02rem", fontWeight: 700, color: "var(--text-primary)" }}>
+                  {val !== null ? `${val.toFixed(2)} TL` : "—"}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
