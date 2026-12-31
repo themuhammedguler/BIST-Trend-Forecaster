@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiGet } from "../api/client";
 import { HighlightedText } from "../components/data/HighlightedText";
+import { PIVOT_ANCHORS, computePiecewisePivotPosition } from "../components/data/pivotPosition";
 import { SignedMetric } from "../components/data/SignedMetric";
 
 interface RiskDeskPayload {
@@ -59,10 +60,12 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
         ? "pill-bear"
         : "pill-warn";
 
-  const minLevel = data.pivot.s2 ?? data.atr_exits?.stop_loss ?? data.current_price * 0.92;
-  const maxLevel = data.pivot.r2 ?? data.atr_exits?.tp2 ?? data.current_price * 1.08;
-  const span = Math.max(0.01, maxLevel - minLevel);
-  const pricePosPct = Math.min(96, Math.max(4, ((data.current_price - minLevel) / span) * 100));
+  const pivotPos = computePiecewisePivotPosition(data.current_price, data.pivot);
+  const pricePosPct = pivotPos.posPct;
+  const fillLeftPct = Math.min(50, pricePosPct);
+  const fillWidthPct = Math.abs(pricePosPct - 50);
+  const fillColor = pivotPos.abovePivot === false ? "var(--bear)" : "var(--bull)";
+  const tooltipLeftPct = Math.min(88, Math.max(12, pricePosPct));
 
   return (
     <div className={`stack ${loading ? "loading-dim" : ""}`}>
@@ -73,19 +76,71 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
             Son Fiyat: <strong>{data.current_price.toFixed(2)} TL</strong>
           </span>
         </div>
-        <div style={{ padding: "14px 4px 6px" }}>
+        <div style={{ padding: "32px 0 6px" }}>
           <div style={{ position: "relative", height: 8, borderRadius: 999, background: "var(--bg-elevated)" }}>
+            {/* Pivot (%50) -> Mevcut Fiyat Vurgu Şeridi */}
+            {fillWidthPct > 0.2 && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: `${fillLeftPct}%`,
+                  width: `${fillWidthPct}%`,
+                  height: "100%",
+                  borderRadius: 999,
+                  background: fillColor,
+                  opacity: 0.78
+                }}
+              />
+            )}
+
+            {/* 5 Kart Merkezi İçin Referans Noktaları (%10, %30, %50, %70, %90) */}
+            {PIVOT_ANCHORS.map((anchor) => {
+              const isPivot = anchor.key === "pivot";
+              return (
+                <div
+                  key={anchor.key}
+                  title={`${anchor.label} (%${anchor.pct})`}
+                  style={{
+                    position: "absolute",
+                    left: `${anchor.pct}%`,
+                    top: isPivot ? -4 : -2,
+                    transform: "translateX(-50%)",
+                    width: isPivot ? 2.5 : 2,
+                    height: isPivot ? 16 : 12,
+                    borderRadius: 999,
+                    background: isPivot ? "var(--accent-primary)" : "var(--border-prominent)",
+                    opacity: isPivot ? 0.95 : 0.8
+                  }}
+                />
+              );
+            })}
+
+            {/* Fiyat İşaretçisi Üst Etiketi (Tooltip / Rozet) */}
             <div
               style={{
                 position: "absolute",
-                left: 0,
-                width: `${pricePosPct}%`,
-                height: "100%",
-                borderRadius: 999,
-                background: "var(--border-prominent)"
+                left: `${tooltipLeftPct}%`,
+                top: -30,
+                transform: "translateX(-50%)",
+                background: "var(--bg-elevated)",
+                border: "1px solid var(--border-prominent)",
+                borderRadius: 6,
+                padding: "2px 8px",
+                fontSize: "0.73rem",
+                fontWeight: 600,
+                color: "var(--text-primary)",
+                whiteSpace: "nowrap",
+                fontVariantNumeric: "tabular-nums",
+                pointerEvents: "none"
               }}
-            />
+            >
+              <strong>{data.current_price.toFixed(2)} TL</strong>
+              <span style={{ color: "var(--text-secondary)", marginLeft: 5 }}>· {pivotPos.zoneLabel}</span>
+            </div>
+
+            {/* Mevcut Fiyat İşaretçisi (Turuncu Halka) */}
             <div
+              title={`${data.current_price.toFixed(2)} TL · ${pivotPos.zoneLabel} (%${pricePosPct.toFixed(1)})`}
               style={{
                 position: "absolute",
                 left: `${pricePosPct}%`,
@@ -95,14 +150,16 @@ export function RiskDeskView({ ticker }: { ticker: string }) {
                 height: 20,
                 borderRadius: "50%",
                 background: "var(--bg-surface)",
-                border: "3px solid var(--accent-primary)"
+                border: "3px solid var(--accent-primary)",
+                boxShadow: "0 0 0 2px rgba(0, 0, 0, 0.28)",
+                cursor: "default"
               }}
             />
           </div>
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(118px, 1fr))",
+              gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
               gap: 10,
               marginTop: 16,
               fontVariantNumeric: "tabular-nums"
