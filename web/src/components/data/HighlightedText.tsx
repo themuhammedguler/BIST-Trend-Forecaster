@@ -1,6 +1,6 @@
 import React from "react";
 
-export type HighlightTone = "plain" | "bull" | "bear" | "accent";
+export type HighlightTone = "plain" | "bull" | "bear" | "accent" | "emphasis";
 
 export interface HighlightToken {
   text: string;
@@ -68,12 +68,18 @@ const METRIC_TERMS = [
   "PPF"
 ];
 
+const EMPHASIS_PHRASES = [
+  "belirgin bir yön teyidi bulunmuyor\\.?"
+];
+
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 const COMBINED_REGEX = new RegExp(
   [
+    // Explicit underlined bold emphasis phrases
+    `(?<emphasis>(?:${EMPHASIS_PHRASES.join("|")}))`,
     // Signed numbers / percentages: +%18.5, +12.4%, -%5.4, -3.2%
     "(?<signed>[+-](?:%\\d+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?%))",
     // Unsigned percentages, TL amounts, multipliers: %21.8, 18.5%, 145.20 TL, 1.90x
@@ -101,7 +107,9 @@ export function tokenizeSummary(text: string): HighlightToken[] {
     }
     const groups = match.groups ?? {};
     let tone: HighlightTone = "plain";
-    if (groups.signed) {
+    if (groups.emphasis) {
+      tone = "emphasis";
+    } else if (groups.signed) {
       tone = raw.startsWith("+") ? "bull" : "bear";
     } else if (groups.bull) {
       tone = "bull";
@@ -123,7 +131,13 @@ export function tokenizeSummary(text: string): HighlightToken[] {
 const TONE_STYLE: Record<Exclude<HighlightTone, "plain">, React.CSSProperties> = {
   bull: { color: "var(--bull)", fontWeight: 700 },
   bear: { color: "var(--bear)", fontWeight: 700 },
-  accent: { color: "var(--accent-primary)", fontWeight: 700 }
+  accent: { color: "var(--accent-primary)", fontWeight: 700 },
+  emphasis: {
+    color: "var(--text-primary)",
+    fontWeight: 700,
+    textDecoration: "underline",
+    textUnderlineOffset: "3px"
+  }
 };
 
 export function HighlightedText({ text, className }: { text: string; className?: string }) {
