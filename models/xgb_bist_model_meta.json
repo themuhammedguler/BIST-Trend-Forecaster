@@ -1,16 +1,16 @@
 {
   "version": "1.0",
-  "trained_at": "2026-12-28T23:06:35.087972+00:00",
-  "data_cutoff_date": "2026-02-06",
-  "train_rows": 168510,
-  "test_rows": 21979,
-  "test_accuracy": 0.5464,
+  "trained_at": "2027-01-02T01:50:53.431771+00:00",
+  "data_cutoff_date": "2026-02-12",
+  "train_rows": 168907,
+  "test_rows": 21982,
+  "test_accuracy": 0.5389,
   "metrics": {
-    "accuracy": 0.5464,
-    "balanced_accuracy": 0.543,
-    "roc_auc": 0.5412,
-    "log_loss": 0.6903,
-    "precision": 0.5018
+    "accuracy": 0.5389,
+    "balanced_accuracy": 0.5356,
+    "roc_auc": 0.5399,
+    "log_loss": 0.6906,
+    "precision": 0.4943
   },
   "features": [
     "rsi",

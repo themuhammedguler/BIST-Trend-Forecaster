@@ -2,11 +2,11 @@
   "status": "ok",
   "service": "bist-trend-forecaster",
   "version": "4.0.0",
-  "checked_at": "2027-01-01T21:45:20.278332+00:00",
-  "total_latency_ms": 1143.5,
-  "data_cutoff_date": "2026-02-06",
-  "train_rows": 168510,
-  "test_rows": 21979,
+  "checked_at": "2027-01-02T01:52:38.742079+00:00",
+  "total_latency_ms": 649.6,
+  "data_cutoff_date": "2026-02-12",
+  "train_rows": 168907,
+  "test_rows": 21982,
   "dependencies": {
     "xgb_primary_1d": "ok",
     "ensemble_3model": "ok",
@@ -14,44 +14,43 @@
     "market_dataset": "ok",
     "feature_pipeline": "ok",
     "audit_ledger": "ok",
-    "concept_drift_14d": "ok",
-    "external_market_feed": "ok"
+    "concept_drift_14d": "ok"
   },
   "failing_components": [],
   "degraded_components": [],
   "summary": {
-    "healthy": 8,
+    "healthy": 7,
     "degraded": 0,
     "error": 0,
-    "total": 8
+    "total": 7
   },
   "metrics": {
-    "healthy_components": 8.0,
+    "healthy_components": 7.0,
     "degraded_components": 0.0,
     "failing_components": 0.0,
-    "total_components": 8.0,
+    "total_components": 7.0,
     "health_ratio": 1.0,
-    "accuracy": 0.5464,
-    "roc_auc": 0.5412,
+    "accuracy": 0.5389,
+    "roc_auc": 0.5399,
     "hit_rate_14d_pct": 56.6
   },
   "components": {
     "xgb_primary_1d": {
       "status": "ok",
-      "latency_ms": 11.7,
-      "message": "XGBoost 1G yüklü (24 öznitelik, test_acc=0.5464)",
+      "latency_ms": 9.6,
+      "message": "XGBoost 1G yüklü (24 öznitelik, test_acc=0.5389)",
       "details": {
         "version": "1.0",
         "feature_count": 24,
-        "test_accuracy": 0.5464,
-        "roc_auc": 0.5412,
-        "data_cutoff_date": "2026-02-06",
-        "trained_at": "2026-12-28T23:06:35.087972+00:00"
+        "test_accuracy": 0.5389,
+        "roc_auc": 0.5399,
+        "data_cutoff_date": "2026-02-12",
+        "trained_at": "2027-01-02T01:50:53.431771+00:00"
       }
     },
     "ensemble_3model": {
       "status": "ok",
-      "latency_ms": 51.8,
+      "latency_ms": 39.5,
       "message": "3-Model Ensemble aktif (catboost, lightgbm, xgboost)",
       "details": {
         "loaded_models": [
@@ -61,14 +60,14 @@
         ],
         "weights": {
           "xgboost": 0.3,
-          "lightgbm": 0.2,
-          "catboost": 0.5
+          "lightgbm": 0.25,
+          "catboost": 0.45
         }
       }
     },
     "multi_horizon_models": {
       "status": "ok",
-      "latency_ms": 32.8,
+      "latency_ms": 14.5,
       "message": "Çoklu vade modelleri (5G, 20G) yüklü ve hazır",
       "details": {
         "loaded": [
@@ -79,7 +78,7 @@
     },
     "market_dataset": {
       "status": "ok",
-      "latency_ms": 455.4,
+      "latency_ms": 212.9,
       "message": "202,347 satır · 100/100 BIST 100 + Makro (son tarih: 2027-01-01)",
       "details": {
         "row_count": 202347,
@@ -92,7 +91,7 @@
     },
     "feature_pipeline": {
       "status": "ok",
-      "latency_ms": 62.0,
+      "latency_ms": 121.8,
       "message": "24 öznitelik temiz üretildi (AEFES.IS)",
       "details": {
         "sample_ticker": "AEFES.IS",
@@ -101,18 +100,18 @@
     },
     "audit_ledger": {
       "status": "ok",
-      "latency_ms": 3.5,
-      "message": "1806 kayıt · son tarih 2027-01-01 (0.0s önce)",
+      "latency_ms": 2.4,
+      "message": "1806 kayıt · son tarih 2027-01-01 (4.1s önce)",
       "details": {
         "total_entries": 1806,
         "latest_date": "2027-01-01",
         "latest_created_at": "2027-01-01T21:45:16.901582+00:00",
-        "age_hours": 0.0
+        "age_hours": 4.1
       }
     },
     "concept_drift_14d": {
       "status": "ok",
-      "latency_ms": 380.7,
+      "latency_ms": 248.7,
       "message": "14G model isabeti sağlıklı (%56.6, 424 örnek)",
       "details": {
         "concept_status": "Sağlıklı",
@@ -120,15 +119,6 @@
         "hit_rate_1d_pct": 56.6,
         "avg_return_1d_pct": 1.02,
         "needs_retraining": false
-      }
-    },
-    "external_market_feed": {
-      "status": "ok",
-      "latency_ms": 144.9,
-      "message": "Canlı yfinance akışı aktif (XU100.IS: 5 bar)",
-      "details": {
-        "probe_ticker": "XU100.IS",
-        "bars": 5
       }
     }
   }
